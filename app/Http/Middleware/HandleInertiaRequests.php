@@ -34,6 +34,11 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'flash' => [
+                'message' => fn () => $request->session()->get('message'),
+                // Resumen del último envío de estado (EstadoController@store).
+                'envio' => fn () => $request->session()->get('envio'),
+            ],
         ];
     }
 }

@@ -5,9 +5,13 @@
  */
 
 import axios from 'axios';
-window.axios = axios;
+import { setupAxiosLoading } from './lib/loading';
 
+window.axios = axios;
 window.axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
+
+// Conectar interceptores globales de carga
+setupAxiosLoading(window.axios);
 
 /**
  * Echo exposes an expressive API for subscribing to channels and listening

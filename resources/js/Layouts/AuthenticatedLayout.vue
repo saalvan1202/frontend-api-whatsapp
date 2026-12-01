@@ -1,152 +1,83 @@
 <script setup>
-import { ref } from 'vue';
-import ApplicationLogo from '@/Components/ApplicationLogo.vue';
-import Dropdown from '@/Components/Dropdown.vue';
-import DropdownLink from '@/Components/DropdownLink.vue';
-import NavLink from '@/Components/NavLink.vue';
-import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
-import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { Link, usePage } from '@inertiajs/vue3';
+import AppSidebar from '@/Components/AppSidebar.vue';
+import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/Components/ui/sidebar';
+import { Separator } from '@/Components/ui/separator';
+import { Moon, Sun, UserRound, LogOut } from 'lucide-vue-next';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/Components/ui/dropdown-menu';
+import { isDark, toggleTheme } from '@/composables/useTheme';
 
-const showingNavigationDropdown = ref(false);
+const user = computed(() => usePage().props.auth.user);
+const initial = computed(() => (user.value?.name || '?').charAt(0).toUpperCase());
 </script>
 
 <template>
-    <div>
-        <div class="min-h-screen bg-gray-100">
-            <nav class="bg-white border-b border-gray-100">
-                <!-- Primary Navigation Menu -->
-                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div class="flex justify-between h-16">
-                        <div class="flex">
-                            <!-- Logo -->
-                            <div class="shrink-0 flex items-center">
-                                <Link :href="route('dashboard')">
-                                    <ApplicationLogo
-                                        class="block h-9 w-auto fill-current text-gray-800"
-                                    />
+    <SidebarProvider class="min-h-screen bg-surface font-sans antialiased">
+        <AppSidebar />
+
+        <SidebarInset class="flex flex-col min-h-screen bg-surface relative">
+            <!-- Header -->
+            <header class="flex h-16 shrink-0 items-center gap-2 border-b border-border/70 bg-card/85 backdrop-blur-md sticky top-0 z-10">
+                <div class="flex items-center gap-3 px-4 sm:px-6 w-full">
+                    <SidebarTrigger class="-ml-1 text-ink hover:bg-surface-2 transition-colors" />
+                    <Separator orientation="vertical" class="h-5 bg-border" />
+                    <div class="flex-1 min-w-0">
+                        <slot name="header" />
+                    </div>
+
+                    <button
+                        type="button"
+                        @click="toggleTheme()"
+                        :aria-label="isDark ? 'Activar modo claro' : 'Activar modo oscuro'"
+                        :title="isDark ? 'Modo claro' : 'Modo oscuro'"
+                        class="flex size-9 items-center justify-center rounded-full text-ink/70 hover:bg-surface-2 hover:text-ink transition-colors"
+                    >
+                        <Sun v-if="isDark" class="size-[18px]" />
+                        <Moon v-else class="size-[18px]" />
+                    </button>
+
+                    <!-- Menú de usuario: solo el avatar -->
+                    <DropdownMenu>
+                        <DropdownMenuTrigger
+                            class="flex size-9 items-center justify-center rounded-full bg-cacao text-crema font-display font-bold ring-offset-2 ring-offset-card hover:ring-2 hover:ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition dark:bg-vino-claro dark:text-white"
+                            aria-label="Menú de usuario"
+                        >
+                            {{ initial }}
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" :side-offset="8" class="w-60 rounded-xl border-border bg-popover p-1 text-ink shadow-soft">
+                            <div class="px-3 py-2.5">
+                                <p class="truncate text-sm font-semibold text-ink">{{ user?.name }}</p>
+                                <p class="truncate text-xs text-ink/55">{{ user?.email }}</p>
+                            </div>
+                            <DropdownMenuSeparator class="bg-border" />
+                            <DropdownMenuItem as-child class="cursor-pointer rounded-lg focus:bg-surface focus:text-ink">
+                                <Link :href="route('profile.edit')" class="flex items-center gap-2 px-3 py-2">
+                                    <UserRound class="size-4 text-vino" />
+                                    <span class="font-medium">Ver perfil</span>
                                 </Link>
-                            </div>
-
-                            <!-- Navigation Links -->
-                            <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
-                                <NavLink :href="route('dashboard')" :active="route().current('dashboard')">
-                                    Dashboard
-                                </NavLink>
-                            </div>
-                        </div>
-
-                        <div class="hidden sm:flex sm:items-center sm:ms-6">
-                            <!-- Settings Dropdown -->
-                            <div class="ms-3 relative">
-                                <Dropdown align="right" width="48">
-                                    <template #trigger>
-                                        <span class="inline-flex rounded-md">
-                                            <button
-                                                type="button"
-                                                class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-500 bg-white hover:text-gray-700 focus:outline-none transition ease-in-out duration-150"
-                                            >
-                                                {{ $page.props.auth.user.name }}
-
-                                                <svg
-                                                    class="ms-2 -me-0.5 h-4 w-4"
-                                                    xmlns="http://www.w3.org/2000/svg"
-                                                    viewBox="0 0 20 20"
-                                                    fill="currentColor"
-                                                >
-                                                    <path
-                                                        fill-rule="evenodd"
-                                                        d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-                                                        clip-rule="evenodd"
-                                                    />
-                                                </svg>
-                                            </button>
-                                        </span>
-                                    </template>
-
-                                    <template #content>
-                                        <DropdownLink :href="route('profile.edit')"> Profile </DropdownLink>
-                                        <DropdownLink :href="route('logout')" method="post" as="button">
-                                            Log Out
-                                        </DropdownLink>
-                                    </template>
-                                </Dropdown>
-                            </div>
-                        </div>
-
-                        <!-- Hamburger -->
-                        <div class="-me-2 flex items-center sm:hidden">
-                            <button
-                                @click="showingNavigationDropdown = !showingNavigationDropdown"
-                                class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none focus:bg-gray-100 focus:text-gray-500 transition duration-150 ease-in-out"
-                            >
-                                <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
-                                    <path
-                                        :class="{
-                                            hidden: showingNavigationDropdown,
-                                            'inline-flex': !showingNavigationDropdown,
-                                        }"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M4 6h16M4 12h16M4 18h16"
-                                    />
-                                    <path
-                                        :class="{
-                                            hidden: !showingNavigationDropdown,
-                                            'inline-flex': showingNavigationDropdown,
-                                        }"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M6 18L18 6M6 6l12 12"
-                                    />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Responsive Navigation Menu -->
-                <div
-                    :class="{ block: showingNavigationDropdown, hidden: !showingNavigationDropdown }"
-                    class="sm:hidden"
-                >
-                    <div class="pt-2 pb-3 space-y-1">
-                        <ResponsiveNavLink :href="route('dashboard')" :active="route().current('dashboard')">
-                            Dashboard
-                        </ResponsiveNavLink>
-                    </div>
-
-                    <!-- Responsive Settings Options -->
-                    <div class="pt-4 pb-1 border-t border-gray-200">
-                        <div class="px-4">
-                            <div class="font-medium text-base text-gray-800">
-                                {{ $page.props.auth.user.name }}
-                            </div>
-                            <div class="font-medium text-sm text-gray-500">{{ $page.props.auth.user.email }}</div>
-                        </div>
-
-                        <div class="mt-3 space-y-1">
-                            <ResponsiveNavLink :href="route('profile.edit')"> Profile </ResponsiveNavLink>
-                            <ResponsiveNavLink :href="route('logout')" method="post" as="button">
-                                Log Out
-                            </ResponsiveNavLink>
-                        </div>
-                    </div>
-                </div>
-            </nav>
-
-            <!-- Page Heading -->
-            <header class="bg-white shadow" v-if="$slots.header">
-                <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-                    <slot name="header" />
+                            </DropdownMenuItem>
+                            <DropdownMenuItem as-child class="cursor-pointer rounded-lg text-destructive focus:bg-destructive/10 focus:text-destructive">
+                                <Link :href="route('logout')" method="post" as="button" class="flex w-full items-center gap-2 px-3 py-2 text-left">
+                                    <LogOut class="size-4" />
+                                    <span class="font-medium">Cerrar sesión</span>
+                                </Link>
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
             </header>
 
             <!-- Page Content -->
-            <main>
+            <div class="flex-1 max-w-7xl mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 relative z-0 overflow-y-auto custom-scrollbar">
                 <slot />
-            </main>
-        </div>
-    </div>
+            </div>
+        </SidebarInset>
+    </SidebarProvider>
 </template>

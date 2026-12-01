@@ -1,0 +1,16 @@
+<script setup>
+import { cn } from "@/lib/utils";
+const props = defineProps({ class: { type: String, default: "" } });
+</script>
+<template>
+  <ul
+    data-sidebar="menu-sub"
+    :class="cn(
+      'mx-3.5 flex min-w-0 translate-x-px flex-col gap-1 border-l border-sidebar-border py-0.5 pl-2.5',
+      'group-data-[collapsible=icon]:hidden',
+      props.class
+    )"
+  >
+    <slot />
+  </ul>
+</template>
