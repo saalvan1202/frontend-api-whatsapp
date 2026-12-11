@@ -5,7 +5,7 @@ import { computed, ref, watch } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
-    ArrowRightLeft, CircleDot, History, Inbox, Loader2, MessageCircle, Phone, Send, Sparkles, StickyNote, Trash2, UserRound,
+    ArrowRightLeft, CircleDot, History, Inbox, Loader2, MessageCircle, Phone, Send, Sparkles, StickyNote, Tag, Trash2, UserRound,
 } from 'lucide-vue-next';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/Components/ui/sheet';
 import { ESTADOS_CASO, PRIORIDADES, color, dinero, errorDe, fechaHora, hace } from './util';
@@ -31,7 +31,7 @@ const abierto = computed({
 const cargando = ref(false);
 const error = ref('');
 const datos = ref(null); // { caso, embudo, etapas, eventos, otrosCasos }
-const form = ref({ titulo: '', valor: '', prioridad: '', campos: {} });
+const form = ref({ titulo: '', descripcion: '', valor: '', prioridad: '', campos: {} });
 const guardando = ref(false);
 const nota = ref('');
 const enviandoNota = ref(false);
@@ -41,6 +41,7 @@ const caso = computed(() => datos.value?.caso);
 const llenarForm = (c) => {
     form.value = {
         titulo: c.titulo,
+        descripcion: c.descripcion ?? '',
         valor: c.valor ?? '',
         prioridad: c.prioridad ?? '',
         campos: { ...(c.campos || {}) },
@@ -74,6 +75,7 @@ const cambiado = computed(() => {
     if (!c) return false;
     const campos = JSON.stringify(Object.fromEntries(Object.entries(form.value.campos).filter(([, v]) => v !== '' && v !== null)));
     return form.value.titulo !== c.titulo
+        || (form.value.descripcion || '') !== (c.descripcion || '')
         || String(form.value.valor ?? '') !== String(c.valor ?? '')
         || (form.value.prioridad || null) !== (c.prioridad || null)
         || campos !== JSON.stringify(c.campos || {});
@@ -101,6 +103,7 @@ const guardar = async () => {
     try {
         const { data } = await axios.patch(route('crm.casos.update', caso.value.id), {
             titulo: form.value.titulo,
+            descripcion: form.value.descripcion || null,
             valor: form.value.valor === '' ? null : form.value.valor,
             prioridad: form.value.prioridad || null,
             campos: form.value.campos,
@@ -181,6 +184,14 @@ const ubicar = async (idEmbudo) => {
     }
 };
 
+// "¿Por qué está aquí?"
+const ORIGENES = {
+    ia: { icono: Sparkles, texto: 'Lo clasificó la IA' },
+    palabra: { icono: Tag, texto: 'Entró por palabra clave' },
+    manual: { icono: UserRound, texto: 'Lo ubicó una persona' },
+};
+const origen = computed(() => ORIGENES[caso.value?.clasificacion?.origen]);
+
 const ICONOS = { creado: CircleDot, etapa: ArrowRightLeft, asignado: UserRound, campo: History, nota: StickyNote, automatizacion: Send, clasificado: Sparkles };
 </script>
 
@@ -235,8 +246,24 @@ const ICONOS = { creado: CircleDot, etapa: ArrowRightLeft, asignado: UserRound, 
                         </label>
                     </section>
 
+                    <!-- Por qué está aquí -->
+                    <section v-if="!enCola && origen" class="rounded-2xl border border-border bg-surface/50 p-4">
+                        <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-ink/40">¿Por qué está en {{ datos.embudo?.nombre }}?</p>
+                        <p class="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                            <component :is="origen.icono" class="size-4 text-vino" /> {{ origen.texto }}
+                            <span v-if="caso.clasificacion.en" class="font-normal text-ink/40">· {{ fechaHora(caso.clasificacion.en) }}</span>
+                        </p>
+                        <p v-if="caso.clasificacion.motivo" class="mt-1 text-sm text-ink/70">{{ caso.clasificacion.motivo }}</p>
+                        <details v-if="caso.clasificacion.mensajes?.length" class="mt-2 text-sm">
+                            <summary class="cursor-pointer text-xs font-semibold text-ink/50 hover:text-ink">Mensajes del cliente que se usaron ({{ caso.clasificacion.mensajes.length }})</summary>
+                            <div class="mt-2 space-y-1">
+                                <p v-for="(m, i) in caso.clasificacion.mensajes" :key="i" class="rounded-lg bg-card px-2.5 py-1.5 text-ink/80">{{ m }}</p>
+                            </div>
+                        </details>
+                    </section>
+
                     <!-- Etapas -->
-                    <section v-else>
+                    <section v-if="!enCola">
                         <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-ink/40">Etapa</p>
                         <div class="flex flex-wrap gap-1.5">
                             <button
@@ -263,6 +290,17 @@ const ICONOS = { creado: CircleDot, etapa: ArrowRightLeft, asignado: UserRound, 
 
                     <!-- Datos -->
                     <section class="grid gap-4 sm:grid-cols-3">
+                        <label class="block text-sm sm:col-span-3">
+                            <span class="mb-1 block text-xs font-semibold text-ink/50">Descripción: qué pide el cliente</span>
+                            <textarea
+                                v-model="form.descripcion"
+                                rows="3"
+                                maxlength="2000"
+                                :disabled="!puedeGestionar"
+                                placeholder="Se completa sola cuando la IA clasifica el caso. También puedes escribirla."
+                                class="w-full resize-y rounded-xl border-border bg-surface text-sm text-ink focus:border-vino focus:ring-vino/30"
+                            ></textarea>
+                        </label>
                         <label class="block text-sm">
                             <span class="mb-1 block text-xs font-semibold text-ink/50">Responsable</span>
                             <select

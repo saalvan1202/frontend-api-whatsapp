@@ -35,6 +35,8 @@ class Crm
                 'id_contacto' => $datos['id_contacto'] ?? null,
                 'instancia' => $datos['instancia'] ?? null,
                 'titulo' => $datos['titulo'],
+                'descripcion' => $datos['descripcion'] ?? null,
+                'clasificacion' => ['origen' => 'manual', 'motivo' => $autor ? 'Lo creó '.$autor->nombreCompleto().'.' : null, 'en' => now()->toIso8601String()],
                 'id_asignado' => $datos['id_asignado'] ?? null,
                 'valor' => $datos['valor'] ?? null,
                 'prioridad' => $datos['prioridad'] ?? null,
@@ -88,10 +90,13 @@ class Crm
         $etapa ??= $embudo->etapas()->where('tipo', 'abierta')->first() ?? $embudo->etapas()->firstOrFail();
         $desde = $caso->id_embudo ? $caso->embudo?->nombre : 'la cola';
 
-        $clasificacion = $caso->clasificacion ?? [];
-        if ($caso->estado === 'cola') {
-            $clasificacion = array_merge($clasificacion, ['estado' => 'identificado', 'origen' => $origen, 'motivo' => $motivo, 'en' => now()->toIso8601String()]);
+        // "¿Por qué está aquí?": se guarda quién lo puso en este embudo y por qué.
+        if ($origen === 'manual' && ! $motivo) {
+            $motivo = $autor ? 'Lo envió '.$autor->nombreCompleto().'.' : null;
         }
+        $clasificacion = array_merge($caso->clasificacion ?? [], [
+            'estado' => 'identificado', 'origen' => $origen, 'motivo' => $motivo, 'en' => now()->toIso8601String(), 'desde' => $desde,
+        ]);
 
         $caso->update([
             'id_embudo' => $embudo->id,
@@ -154,10 +159,18 @@ class Crm
     public function actualizar(Caso $caso, array $datos, ?User $autor): void
     {
         $cambios = [];
+        $clasificacion = $caso->clasificacion ?? [];
         if (array_key_exists('titulo', $datos) && $datos['titulo'] !== $caso->titulo) {
             $cambios[] = 'título';
             $caso->titulo = $datos['titulo'];
+            $clasificacion['titulo_auto'] = false; // ya no lo reemplaza la IA
         }
+        if (array_key_exists('descripcion', $datos) && ($datos['descripcion'] ?: null) !== $caso->descripcion) {
+            $cambios[] = 'descripción';
+            $caso->descripcion = $datos['descripcion'] ?: null;
+            $clasificacion['descripcion_auto'] = false;
+        }
+        $caso->clasificacion = $clasificacion ?: null;
         if (array_key_exists('valor', $datos) && (float) $datos['valor'] !== (float) $caso->valor) {
             $cambios[] = 'valor';
             $caso->valor = $datos['valor'];

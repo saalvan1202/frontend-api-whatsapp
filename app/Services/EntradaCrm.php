@@ -87,7 +87,7 @@ class EntradaCrm
     }
 
     /** Lo ejecuta el job ClasificarCaso. $token evita clasificar con mensajes viejos si llegaron otros después. */
-    public function clasificar(int $casoId, string $token): void
+    public function clasificar(int $casoId, string $token, bool $puedeReintentar = false): void
     {
         $caso = Caso::find($casoId);
         if (! $caso || $caso->estado !== 'cola' || ($caso->clasificacion['token'] ?? null) !== $token) {
@@ -108,6 +108,9 @@ class EntradaCrm
             foreach ($embudo->palabrasClave() as $palabra) {
                 $p = self::normalizar($palabra);
                 if ($p !== '' && preg_match('/(?<![\p{L}\p{N}])'.preg_quote($p, '/').'(?![\p{L}\p{N}])/u', $texto)) {
+                    // Sin IA: el asunto es lo que escribió el cliente (sin los saludos).
+                    $pedido = collect($mensajes)->reject(fn ($m) => self::esSaludo($m))->implode(' · ');
+                    $this->describir($caso, mb_substr($pedido, 0, 80).(mb_strlen($pedido) > 80 ? '…' : ''), "El cliente escribió: «{$pedido}».");
                     $this->crm->ubicar($caso, $embudo, null, null, 'palabra', "mencionó «{$palabra}»");
 
                     return;
@@ -139,6 +142,12 @@ class EntradaCrm
             $embudos->map(fn (Embudo $e) => ['id' => $e->id, 'nombre' => $e->nombre, 'descripcion' => $e->descripcionIa()])->all(),
             $mensajes,
         );
+        // IA saturada: el job lo reintenta más tarde sin gastar un intento del caso.
+        if (isset($r['error']) && ($r['temporal'] ?? false) && $puedeReintentar) {
+            $this->sinIdentificar($caso, 'La IA está ocupada; se reintentará en unos segundos.');
+            throw new \App\Exceptions\IaOcupada($r['error']);
+        }
+
         $c = $caso->clasificacion;
         $c['intentos'] = $intentos + 1;
         $caso->clasificacion = $c;
@@ -149,6 +158,9 @@ class EntradaCrm
             return;
         }
 
+        // Aunque no se identifique el embudo, el asunto y el resumen dicen qué pide el cliente.
+        $this->describir($caso, $r['asunto'], $r['resumen']);
+
         $embudo = $r['embudo'] ? $embudos->firstWhere('id', $r['embudo']) : null;
         if ($embudo && $r['confianza'] >= self::CONFIANZA_MINIMA) {
             $caso->save();
@@ -158,6 +170,25 @@ class EntradaCrm
         }
 
         $this->sinIdentificar($caso, ($r['motivo'] ?: 'La IA no identificó el tipo de caso.').($embudo ? ' (poca seguridad: '.round($r['confianza'] * 100).' %)' : ''));
+    }
+
+    /** Título y descripción del caso. No pisa un título que ya editó una persona. */
+    private function describir(Caso $caso, ?string $asunto, ?string $resumen): void
+    {
+        $generico = str_starts_with($caso->titulo, 'Conversación con ') || ($caso->clasificacion['titulo_auto'] ?? false);
+        if ($asunto && $generico) {
+            $caso->titulo = mb_substr($asunto, 0, 150);
+            $c = $caso->clasificacion ?? [];
+            $c['titulo_auto'] = true;
+            $caso->clasificacion = $c;
+        }
+        if ($resumen && (! $caso->descripcion || ($caso->clasificacion['descripcion_auto'] ?? false))) {
+            $caso->descripcion = $resumen;
+            $c = $caso->clasificacion ?? [];
+            $c['descripcion_auto'] = true;
+            $caso->clasificacion = $c;
+        }
+        $caso->save();
     }
 
     private function sinIdentificar(Caso $caso, string $motivo): void

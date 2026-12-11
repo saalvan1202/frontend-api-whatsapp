@@ -139,6 +139,7 @@ const alActualizar = (c) => {
                                 <span v-else-if="c.clasificacion?.motivo" class="truncate text-ink/40">{{ c.clasificacion.motivo }}</span>
                                 <span v-if="c.valor" class="ml-auto tabular-nums">{{ dinero(c.valor) }}</span>
                             </p>
+                            <p v-if="c.descripcion" class="mt-1 line-clamp-2 text-xs text-ink/60">{{ c.descripcion }}</p>
                             <p v-if="c.asignado" class="mt-1 text-xs text-ink/40">Responsable: {{ c.asignado.nombre }}</p>
                         </button>
                     </div>

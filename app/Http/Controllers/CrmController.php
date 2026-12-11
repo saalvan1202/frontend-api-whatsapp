@@ -109,6 +109,7 @@ class CrmController extends Controller
             'id_embudo' => 'required|integer',
             'id_etapa' => 'nullable|integer',
             'titulo' => 'required|string|max:150',
+            'descripcion' => 'nullable|string|max:2000',
             'instancia' => 'nullable|string|max:100',
             'jid' => 'nullable|string|max:120',
             'telefono' => 'nullable|string|max:25',
@@ -150,6 +151,7 @@ class CrmController extends Controller
         $caso = $this->crm->crear($embudo, [
             'id_etapa' => $data['id_etapa'] ?? null,
             'titulo' => trim($data['titulo']),
+            'descripcion' => trim((string) ($data['descripcion'] ?? '')) ?: null,
             'id_contacto' => $contacto?->id,
             'instancia' => $dispositivo?->instancia,
             'id_asignado' => $asignado ? $this->miembro($user, (int) $asignado)->id : null,
@@ -198,6 +200,7 @@ class CrmController extends Controller
         $this->visible($caso, $user);
         $data = $request->validate([
             'titulo' => 'sometimes|required|string|max:150',
+            'descripcion' => 'sometimes|nullable|string|max:2000',
             'valor' => 'sometimes|nullable|numeric|min:0|max:9999999999',
             'prioridad' => ['sometimes', 'nullable', Rule::in(Caso::PRIORIDADES)],
             'campos' => 'sometimes|array',
@@ -305,8 +308,9 @@ class CrmController extends Controller
             'id' => $c->id,
             'codigo' => $c->codigo(),
             'titulo' => $c->titulo,
+            'descripcion' => $c->descripcion,
             'idEmbudo' => $c->id_embudo,
-            'clasificacion' => $c->clasificacion ? array_intersect_key($c->clasificacion, array_flip(['estado', 'motivo', 'origen', 'mensajes', 'intentos', 'ultimo'])) : null,
+            'clasificacion' => $c->clasificacion ? array_intersect_key($c->clasificacion, array_flip(['estado', 'motivo', 'origen', 'mensajes', 'intentos', 'ultimo', 'en', 'desde'])) : null,
             'idEtapa' => $c->id_etapa,
             'estado' => $c->estado,
             'valor' => $c->valor !== null ? (float) $c->valor : null,

@@ -19,7 +19,7 @@ class ColaEntradaTest extends TestCase
     private User $admin;
     private Embudo $ventas;
     private Embudo $soporte;
-    private array $respuestaIa = ['embudo_id' => 0, 'confianza' => 0.2, 'motivo' => 'No queda claro.'];
+    private ?array $respuestaIa = ['embudo_id' => 0, 'confianza' => 0.2, 'motivo' => 'No queda claro.'];
 
     protected function setUp(): void
     {
@@ -30,7 +30,10 @@ class ColaEntradaTest extends TestCase
             'services.gemini.key' => 'clave-prueba',
         ]);
         Http::fake([
-            'generativelanguage.googleapis.com/*' => fn () => Http::response(['candidates' => [['content' => ['parts' => [['text' => json_encode($this->respuestaIa)]]]]]]),
+            // respuestaIa null = Gemini saturado (503).
+            'generativelanguage.googleapis.com/*' => fn () => $this->respuestaIa === null
+                ? Http::response(['error' => ['message' => 'high demand']], 503)
+                : Http::response(['candidates' => [['content' => ['parts' => [['text' => json_encode($this->respuestaIa)]]]]]]),
             '*' => Http::response([]),
         ]);
 
@@ -73,7 +76,7 @@ class ColaEntradaTest extends TestCase
         $this->assertSame('sin_identificar', $caso->clasificacion['estado']);
         $this->assertSame(0, $this->llamadasIa()); // un saludo no gasta IA
 
-        $this->respuestaIa = ['embudo_id' => $this->ventas->id, 'confianza' => 0.92, 'motivo' => 'Pide información de un plan.'];
+        $this->respuestaIa = ['embudo_id' => $this->ventas->id, 'confianza' => 0.92, 'motivo' => 'Pide información de un plan.', 'asunto' => 'Información del plan premium', 'resumen' => 'El cliente quiere saber qué incluye el plan premium.'];
         $this->escribe('quiero información sobre el plan premium');
 
         $caso->refresh();
@@ -82,6 +85,13 @@ class ColaEntradaTest extends TestCase
         $this->assertSame('Nuevo contacto', $caso->etapa->nombre);
         $this->assertSame('VEN-0001', $caso->codigo());
         $this->assertSame('ia', $caso->clasificacion['origen']);
+        $this->assertSame('Pide información de un plan.', $caso->clasificacion['motivo']);
+        $this->assertSame('Información del plan premium', $caso->titulo);
+        $this->assertSame('El cliente quiere saber qué incluye el plan premium.', $caso->descripcion);
+        $this->actingAs($this->admin)->getJson("/crm/casos/{$caso->id}")
+            ->assertJsonPath('caso.descripcion', 'El cliente quiere saber qué incluye el plan premium.')
+            ->assertJsonPath('caso.clasificacion.origen', 'ia')
+            ->assertJsonPath('caso.clasificacion.desde', 'la cola');
         $this->assertSame(1, $this->llamadasIa());
         $this->assertTrue($caso->eventos()->where('tipo', 'clasificado')->exists());
 
@@ -110,6 +120,26 @@ class ColaEntradaTest extends TestCase
         $this->assertStringContainsString('40 %', $caso->fresh()->clasificacion['motivo']);
     }
 
+    public function test_ia_saturada_se_reintenta_sin_gastar_intentos(): void
+    {
+        $this->respuestaIa = null;
+        $this->escribe('hola');
+        $caso = Caso::sole();
+        $caso->update(['clasificacion' => ['mensajes' => ['quiero comprar'], 'intentos' => 0, 'token' => 't']]);
+
+        try {
+            app(\App\Services\EntradaCrm::class)->clasificar($caso->id, 't', true);
+            $this->fail('Debió pedir reintento.');
+        } catch (\App\Exceptions\IaOcupada) {
+        }
+        $this->assertSame(0, $caso->fresh()->clasificacion['intentos']);
+        $this->assertStringContainsString('reintentará', $caso->fresh()->clasificacion['motivo']);
+
+        // En el último reintento ya no espera: queda sin identificar y cuenta el intento.
+        app(\App\Services\EntradaCrm::class)->clasificar($caso->id, 't', false);
+        $this->assertSame(1, $caso->fresh()->clasificacion['intentos']);
+    }
+
     public function test_palabras_clave_antes_que_la_ia(): void
     {
         $this->soporte->update(['entrada' => ['palabras' => ['no funciona', 'Reclamo']]]);
@@ -118,6 +148,9 @@ class ColaEntradaTest extends TestCase
         $caso = Caso::sole();
         $this->assertSame($this->soporte->id, $caso->id_embudo);
         $this->assertSame('palabra', $caso->clasificacion['origen']);
+        $this->assertSame('mencionó «no funciona»', $caso->clasificacion['motivo']);
+        $this->assertSame('Buenas, mi app NO FUNCIONA desde ayer', $caso->titulo);
+        $this->assertStringContainsString('NO FUNCIONA', $caso->descripcion);
         $this->assertSame(0, $this->llamadasIa());
     }
 
@@ -169,6 +202,12 @@ class ColaEntradaTest extends TestCase
         $this->postJson("/crm/casos/{$caso->id}/ubicar", ['id_embudo' => $this->soporte->id])
             ->assertOk()->assertJsonPath('caso.codigo', 'SOP-0001')->assertJsonPath('caso.estado', 'abierto');
         $this->assertSame($this->admin->id, $caso->fresh()->id_asignado);
+        $this->assertSame('manual', $caso->fresh()->clasificacion['origen']);
+        $this->assertStringStartsWith('Lo envió ', $caso->fresh()->clasificacion['motivo']);
+
+        // Si una persona cambia el título, la IA ya no lo reemplaza.
+        $this->patchJson("/crm/casos/{$caso->id}", ['titulo' => 'Mi título', 'descripcion' => 'Escrita a mano'])->assertOk();
+        $this->assertFalse($caso->fresh()->clasificacion['titulo_auto']);
 
         // Cambiar de embudo un caso abierto.
         $this->postJson("/crm/casos/{$caso->id}/ubicar", ['id_embudo' => $this->ventas->id])->assertJsonPath('caso.codigo', 'VEN-0001');

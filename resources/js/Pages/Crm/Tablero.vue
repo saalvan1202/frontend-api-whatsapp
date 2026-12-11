@@ -93,7 +93,7 @@ const errores = ref({});
 const creando = ref(false);
 const abrirNuevo = (etapa = null) => {
     nuevo.value = {
-        titulo: '', nombre: '', telefono: '51', instancia: props.dispositivos[0]?.instancia || '',
+        titulo: '', descripcion: '', nombre: '', telefono: '51', instancia: props.dispositivos[0]?.instancia || '',
         id_etapa: etapa?.id || props.etapas.find((e) => e.tipo === 'abierta')?.id, id_asignado: '', valor: '', prioridad: '',
     };
     errores.value = {};
@@ -108,6 +108,7 @@ const crear = async () => {
             id_embudo: props.embudo.id,
             id_etapa: n.id_etapa,
             titulo: n.titulo,
+            descripcion: n.descripcion || null,
             nombre: n.nombre || null,
             telefono: n.telefono && n.telefono !== '51' ? n.telefono : null,
             instancia: n.instancia || null,
@@ -274,7 +275,9 @@ const crearEmbudo = (plantilla) => {
                                         {{ (ESTADO_COLA[c.clasificacion?.estado] || ESTADO_COLA.pendiente)[0] }}
                                     </span>
                                 </div>
-                                <p class="mt-1 flex items-center gap-1.5 font-semibold text-ink">
+                                <p v-if="!c.titulo.startsWith('Conversación con')" class="mt-1 font-semibold text-ink">{{ c.titulo }}</p>
+                                <p v-if="c.descripcion" class="mt-0.5 text-sm text-ink/70">{{ c.descripcion }}</p>
+                                <p class="mt-1 flex items-center gap-1.5 text-sm font-semibold text-ink/80">
                                     <UserRound class="size-4 text-ink/40" /> {{ c.contacto?.etiqueta || 'Contacto' }}
                                     <span class="ml-auto flex items-center gap-1 text-[11px] font-normal text-ink/40"><Clock class="size-3" />{{ hace(c.creado) }}</span>
                                 </p>
@@ -345,6 +348,7 @@ const crearEmbudo = (plantilla) => {
                             >
                                 <p class="text-[11px] font-bold tabular-nums text-ink/35">{{ c.codigo }}</p>
                                 <p class="line-clamp-2 text-sm font-semibold text-ink">{{ c.titulo }}</p>
+                                <p v-if="c.descripcion" class="mt-0.5 line-clamp-2 text-xs text-ink/60">{{ c.descripcion }}</p>
                                 <p v-if="c.contacto" class="mt-0.5 flex items-center gap-1 truncate text-xs text-ink/50"><UserRound class="size-3" /> {{ c.contacto.etiqueta }}</p>
                                 <div class="mt-2 flex items-center gap-2">
                                     <span v-if="c.valor" class="text-xs font-semibold tabular-nums text-ink">{{ dinero(c.valor) }}</span>
@@ -386,6 +390,10 @@ const crearEmbudo = (plantilla) => {
                     <span class="mb-1 block font-semibold text-ink">Título</span>
                     <input v-model="nuevo.titulo" required maxlength="150" placeholder="Ej: Cotización de página web" class="w-full rounded-xl border-border bg-surface text-ink focus:border-vino focus:ring-vino/30" />
                     <span v-if="errores.titulo" class="mt-1 block text-xs text-red-600">{{ errores.titulo[0] }}</span>
+                </label>
+                <label class="block text-sm">
+                    <span class="mb-1 block font-semibold text-ink">Descripción <span class="font-normal text-ink/50">(qué pide el cliente)</span></span>
+                    <textarea v-model="nuevo.descripcion" rows="2" maxlength="2000" class="w-full resize-none rounded-xl border-border bg-surface text-ink focus:border-vino focus:ring-vino/30"></textarea>
                 </label>
 
                 <div class="grid gap-4 sm:grid-cols-2">
