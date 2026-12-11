@@ -2,26 +2,9 @@
     <Head :title="noLeidosTotal ? `(${noLeidosTotal}) Chat` : 'Chat'" />
 
     <AuthenticatedLayout completo>
-        <template #header>
-            <div class="flex items-center gap-3">
-                <h2 class="font-display text-xl text-ink font-medium">Chat</h2>
-                <span v-if="!esAdmin && $page.props.auth.area" class="rounded-full bg-vino-subtle px-2.5 py-0.5 text-xs font-semibold text-vino">{{ $page.props.auth.area }}</span>
-                <select
-                    v-if="dispositivos.length > 1"
-                    :value="instancia"
-                    class="ml-auto max-w-56 rounded-xl border-border bg-surface py-1.5 text-sm text-ink focus:border-vino focus:ring-vino/30"
-                    title="Dispositivo"
-                    @change="cambiarInstancia($event.target.value)"
-                >
-                    <option v-for="d in dispositivos" :key="d.instancia" :value="d.instancia">
-                        {{ d.nombre || d.instancia }}{{ d.numero ? ` · +${d.numero}` : '' }}{{ d.estado !== 'open' ? ' (desconectado)' : '' }}
-                    </option>
-                </select>
-            </div>
-        </template>
 
         <!-- Sin dispositivos -->
-        <div v-if="!instancia" class="flex h-[calc(100svh-4rem)] flex-col items-center justify-center gap-3 p-6 text-center">
+        <div v-if="!instancia" class="flex h-[calc(100svh-3.5rem)] flex-col items-center justify-center gap-3 p-6 text-center md:h-svh">
             <MessageCircle class="size-12 text-ink/30" />
             <p class="text-lg font-semibold text-ink">
                 {{ !apiOnline ? 'La API de WhatsApp no responde' : esAdmin ? 'Aún no tienes dispositivos' : 'Aún no tienes números asignados' }}
@@ -34,7 +17,7 @@
             <Link v-if="apiOnline && esAdmin" :href="route('dispositivos')" class="rounded-full bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino-hover">Ir a dispositivos</Link>
         </div>
 
-        <div v-else class="flex h-[calc(100svh-4rem)] overflow-hidden bg-surface">
+        <div v-else class="flex h-[calc(100svh-3.5rem)] overflow-hidden bg-surface md:h-svh">
             <!-- ═════ Panel izquierdo: chats, contactos y estados ═════ -->
             <aside
                 class="flex w-full shrink-0 flex-col border-r border-border bg-card md:w-[22rem] lg:w-[24rem]"
@@ -44,6 +27,23 @@
                     <AlertTriangle class="size-4 shrink-0" />
                     El dispositivo está desconectado: no llegarán mensajes nuevos.
                     <Link v-if="esAdmin" :href="route('dispositivos.conectar', instancia)" class="ml-auto font-semibold underline">Conectar</Link>
+                </div>
+
+                <!-- Título, área del colaborador y número (antes en la barra superior) -->
+                <div class="flex items-center gap-2 px-4 pt-4">
+                    <h1 class="text-xl font-normal text-ink">Chat</h1>
+                    <span v-if="!esAdmin && $page.props.auth.area" class="rounded-full bg-vino-subtle px-2.5 py-0.5 text-xs font-medium text-vino">{{ $page.props.auth.area }}</span>
+                    <select
+                        v-if="dispositivos.length > 1"
+                        :value="instancia"
+                        class="ml-auto min-w-0 max-w-[13rem] truncate rounded-full border-border bg-surface py-1.5 pl-3 pr-8 text-xs text-ink focus:border-vino focus:ring-vino/30"
+                        title="Número de WhatsApp"
+                        @change="cambiarInstancia($event.target.value)"
+                    >
+                        <option v-for="d in dispositivos" :key="d.instancia" :value="d.instancia">
+                            {{ d.nombre || d.instancia }}{{ d.numero ? ` · +${d.numero}` : '' }}{{ d.estado !== 'open' ? ' (desconectado)' : '' }}
+                        </option>
+                    </select>
                 </div>
 
                 <!-- Pestañas -->

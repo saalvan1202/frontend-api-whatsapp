@@ -14,12 +14,20 @@ import {
     Building2,
     UserCog,
     KanbanSquare,
+    ChevronsUpDown,
+    UserRound,
+    Moon,
+    Sun,
+    LogOut,
 } from 'lucide-vue-next';
 import Whatsapp from '@/Icons/Whatsapp.vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import {
     Sidebar,
     SidebarContent,
+    SidebarFooter,
+    SidebarTrigger,
+    useSidebar,
     SidebarGroup,
     SidebarGroupContent,
     SidebarGroupLabel,
@@ -36,6 +44,19 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/Components/ui/collapsible';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/Components/ui/dropdown-menu';
+import { isDark, toggleTheme } from '@/composables/useTheme';
+
+// Usuario del pie del menú (perfil, tema y cerrar sesión)
+const usuario = computed(() => usePage().props.auth.user);
+const inicial = computed(() => (usuario.value?.name || '?').charAt(0).toUpperCase());
+const { isMobile, state } = useSidebar();
 
 // Un colaborador solo ve el chat y su perfil; el resto es del administrador de la cuenta.
 const esAdmin = computed(() => usePage().props.auth.esAdmin);
@@ -207,5 +228,57 @@ const resources = computed(() => (esAdmin.value
                 </SidebarGroupContent>
             </SidebarGroup>
         </SidebarContent>
+
+        <!-- Pie fijo: usuario con su menú y el botón para contraer el menú lateral -->
+        <SidebarFooter class="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:px-1.5">
+            <div class="flex items-center gap-1.5 group-data-[collapsible=icon]:flex-col-reverse group-data-[collapsible=icon]:gap-2">
+                <DropdownMenu>
+                    <DropdownMenuTrigger
+                        class="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1.5 text-left outline-none transition hover:bg-surface focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-surface group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:p-0"
+                        aria-label="Menú de usuario"
+                    >
+                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-pino text-sm font-medium text-white dark:bg-brote dark:text-abismo">{{ inicial }}</span>
+                        <span class="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
+                            <span class="block truncate text-sm text-ink">{{ usuario?.name }}</span>
+                            <span class="block truncate text-xs text-ink/50">{{ usuario?.email }}</span>
+                        </span>
+                        <ChevronsUpDown class="size-4 shrink-0 text-ink/40 group-data-[collapsible=icon]:hidden" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                        :side="isMobile ? 'top' : 'right'"
+                        align="end"
+                        :side-offset="state === 'collapsed' ? 14 : 18"
+                        class="w-60 rounded-2xl border-border bg-popover p-1.5 text-ink shadow-soft"
+                    >
+                        <div class="flex items-center gap-3 px-2.5 py-2">
+                            <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-pino text-sm font-medium text-white dark:bg-brote dark:text-abismo">{{ inicial }}</span>
+                            <span class="min-w-0">
+                                <span class="block truncate text-sm text-ink">{{ usuario?.name }}</span>
+                                <span class="block truncate text-xs text-ink/50">{{ usuario?.email }}</span>
+                            </span>
+                        </div>
+                        <DropdownMenuSeparator class="bg-border" />
+                        <DropdownMenuItem as-child class="cursor-pointer rounded-lg px-2.5 py-2 text-sm font-normal text-ink/80 focus:bg-surface focus:text-ink">
+                            <Link :href="route('profile.edit')" class="flex items-center gap-2.5">
+                                <UserRound class="size-4 text-ink/50" /> Ir a mi perfil
+                            </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem class="cursor-pointer gap-2.5 rounded-lg px-2.5 py-2 text-sm font-normal text-ink/80 focus:bg-surface focus:text-ink" @select.prevent="toggleTheme()">
+                            <Sun v-if="isDark" class="size-4 text-ink/50" />
+                            <Moon v-else class="size-4 text-ink/50" />
+                            {{ isDark ? 'Modo claro' : 'Modo oscuro' }}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator class="bg-border" />
+                        <DropdownMenuItem as-child class="cursor-pointer rounded-lg px-2.5 py-2 text-sm font-normal text-ink/60 focus:bg-surface focus:text-ink">
+                            <Link :href="route('logout')" method="post" as="button" class="flex w-full items-center gap-2.5 text-left">
+                                <LogOut class="size-4 text-ink/45" /> Cerrar sesión
+                            </Link>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+
+                <SidebarTrigger class="hidden size-9 shrink-0 rounded-full text-ink/55 hover:bg-surface hover:text-ink md:inline-flex" title="Contraer o expandir el menú" />
+            </div>
+        </SidebarFooter>
     </Sidebar>
 </template>

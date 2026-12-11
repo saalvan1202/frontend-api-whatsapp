@@ -190,10 +190,10 @@ const quotedExample = `{
             <Cabecera antetitulo="Recursos · v1.0" titulo="Documentación" acento="API" descripcion="Envía mensajes de WhatsApp desde tus sistemas con tus instancias conectadas." />
         </template>
 
-        <div class="flex gap-6 min-h-[calc(100vh-9rem)] relative pb-10">
+        <div class="flex gap-6 min-h-[calc(100vh-5rem)] relative pb-10">
 
             <!-- ══════════════ SIDEBAR ══════════════ -->
-            <aside class="w-60 shrink-0 sticky top-[4.5rem] self-start h-fit hidden lg:block">
+            <aside class="w-60 shrink-0 sticky top-6 self-start h-fit hidden lg:block">
                 <nav class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
                     <div class="px-4 py-3 border-b border-gray-100 bg-[#0B2E2B]">
                         <span class="text-[11px] font-medium text-[#8DBE6E] uppercase tracking-[0.32em]">Endpoints</span>
