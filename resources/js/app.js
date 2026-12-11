@@ -13,7 +13,7 @@ window.withLoading = withLoading;
 window.startLoading = startLoading;
 window.stopLoading = stopLoading;
 
-const appName = import.meta.env.VITE_APP_NAME || 'Prime Code';
+const appName = import.meta.env.VITE_APP_NAME || 'Hilead';
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,

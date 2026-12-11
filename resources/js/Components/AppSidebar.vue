@@ -16,6 +16,7 @@ import {
     KanbanSquare,
 } from 'lucide-vue-next';
 import Whatsapp from '@/Icons/Whatsapp.vue';
+import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import {
     Sidebar,
     SidebarContent,
@@ -103,26 +104,8 @@ const resources = computed(() => (esAdmin.value
         <!-- Logo Section -->
         <SidebarHeader class="h-20 flex items-center justify-center flex-shrink-0">
             <Link :href="esAdmin ? route('dashboard') : route('chat')" class="flex items-center justify-center w-full px-4 group-data-[collapsible=icon]:px-0">
-                <img
-                    src="/images/brand/prime-code-logo.png"
-                    alt="Prime Code"
-                    class="h-12 w-auto object-contain group-data-[collapsible=icon]:hidden dark:hidden"
-                >
-                <img
-                    src="/images/brand/prime-code-logo-dark.png"
-                    alt="Prime Code"
-                    class="hidden h-12 w-auto object-contain dark:block group-data-[collapsible=icon]:!hidden"
-                >
-                <img
-                    src="/images/brand/prime-code-icon.png"
-                    alt="Prime Code"
-                    class="hidden size-8 object-contain group-data-[collapsible=icon]:block dark:!hidden"
-                >
-                <img
-                    src="/images/brand/prime-code-icon-dark.png"
-                    alt="Prime Code"
-                    class="hidden size-8 object-contain dark:group-data-[collapsible=icon]:block"
-                >
+                <ApplicationLogo show-text class="text-[28px] group-data-[collapsible=icon]:hidden" />
+                <ApplicationLogo class="hidden text-[26px] group-data-[collapsible=icon]:inline-flex" />
             </Link>
         </SidebarHeader>
 

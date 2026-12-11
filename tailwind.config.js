@@ -15,8 +15,15 @@ export default {
     theme: {
     	extend: {
     		fontFamily: {
-    			sans: ['"IBM Plex Sans"', ...defaultTheme.fontFamily.sans],
-    			display: ['"Chakra Petch"', '"IBM Plex Sans"', ...defaultTheme.fontFamily.sans]
+    			// Identidad Hilead: Poppins en todo (ver Documentacion/identidad-visual.html)
+    			sans: ['Poppins', ...defaultTheme.fontFamily.sans],
+    			display: ['Poppins', ...defaultTheme.fontFamily.sans]
+    		},
+    		// Poppins pesa más que otras fuentes: la negrita se aligera para que la app respire como la referencia.
+    		fontWeight: {
+    			bold: '600',
+    			extrabold: '600',
+    			black: '700'
     		},
     		borderRadius: {
     			lg: 'var(--radius)',
@@ -26,35 +33,42 @@ export default {
     			'brand-lg': '16px'
     		},
     		boxShadow: {
-    			'cta': '0 8px 20px rgba(123, 30, 46, 0.22)',
-    			'cta-hover': '0 12px 28px rgba(123, 30, 46, 0.32)',
-    			'navy': '0 10px 30px rgba(36, 26, 28, 0.15)',
-    			'soft': '0 1px 2px rgba(36, 26, 28, 0.04), 0 8px 24px rgba(36, 26, 28, 0.06)',
+    			'cta': '0 8px 20px rgba(14, 79, 71, 0.22)',
+    			'cta-hover': '0 12px 28px rgba(14, 79, 71, 0.30)',
+    			'navy': '0 10px 30px rgba(11, 46, 43, 0.15)',
+    			'soft': '0 1px 2px rgba(11, 46, 43, 0.04), 0 8px 24px rgba(11, 46, 43, 0.06)',
     		},
     		colors: {
-    			// Identidad Prime Code (Paleta y tipografía)
-    			cacao: { DEFAULT: '#241A1C', soft: '#3A2B2E' },
+    			// Identidad Hilead. Los nombres (vino, cacao, crema, celeste) se conservan para no tocar
+    			// cada página, pero sus valores ya son la paleta verde: vino = Pino, cacao = Abismo,
+    			// crema = Niebla verde, celeste = Brote.
+    			pino: { DEFAULT: '#0E4F47', claro: '#2E8B7E' },
+    			abismo: '#0B2E2B',
+    			salvia: '#7F9870',
+    			brote: '#8DBE6E',
+    			viva: '#4FA640',
+    			cacao: { DEFAULT: '#0B2E2B', soft: '#123A36' },
     			// Tokens que cambian con el tema (ver --ink / --surface en app.css)
     			ink: 'rgb(var(--ink) / <alpha-value>)',
     			surface: { DEFAULT: 'rgb(var(--surface) / <alpha-value>)', 2: 'rgb(var(--surface-2) / <alpha-value>)' },
-    			// vino DEFAULT cambia con el tema: Rojo Vino en claro, Vino Claro en oscuro (--vino en app.css)
-    			vino: { DEFAULT: 'rgb(var(--vino) / <alpha-value>)', hover: '#651826', claro: '#D0485E', chart: '#A82B40', subtle: 'rgb(var(--vino) / 0.1)' },
-    			celeste: { DEFAULT: '#86C1FF', hover: '#6AB1FF', chart: '#4A94E3', subtle: 'rgba(134, 193, 255, 0.18)' },
-    			crema: { DEFAULT: '#F2E8DA', light: '#FAF6F0' },
-    			// Alias heredados: prime-red = Rojo Vino, prime-navy = Cacao Noche
+    			// vino = color de marca y cambia con el tema: Pino en claro, Brote en oscuro (--vino en app.css)
+    			vino: { DEFAULT: 'rgb(var(--vino) / <alpha-value>)', fg: 'rgb(var(--vino-fg) / <alpha-value>)', hover: 'rgb(var(--vino-hover) / <alpha-value>)', claro: '#2E8B7E', chart: '#008C7A', subtle: 'rgb(var(--vino) / 0.1)' },
+    			celeste: { DEFAULT: '#8DBE6E', hover: '#7DB05C', chart: '#7DB346', subtle: 'rgba(141, 190, 110, 0.2)' },
+    			crema: { DEFAULT: '#E6EFEE', light: '#F2F7F8' },
+    			// Alias heredados: prime-red = Pino, prime-navy = Abismo
     			'prime-red': {
-    				DEFAULT: '#7B1E2E',
-    				hover: '#651826',
-    				subtle: 'rgba(123, 30, 46, 0.08)',
+    				DEFAULT: '#0E4F47',
+    				hover: '#0A3D37',
+    				subtle: 'rgba(14, 79, 71, 0.08)',
     			},
     			'prime-navy': {
-    				DEFAULT: '#241A1C',
-    				soft: '#3A2B2E',
-    				subtle: 'rgba(36, 26, 28, 0.05)',
+    				DEFAULT: '#0B2E2B',
+    				soft: '#123A36',
+    				subtle: 'rgba(11, 46, 43, 0.05)',
     			},
     			'prime-gray': {
-    				text: '#6E6264',
-    				light: '#FAF6F0',
+    				text: '#5F6669',
+    				light: '#F2F7F8',
     			},
     			background: 'hsl(var(--background) / <alpha-value>)',
     			foreground: 'hsl(var(--foreground) / <alpha-value>)',

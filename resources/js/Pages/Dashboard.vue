@@ -212,7 +212,7 @@ const donutCenter = computed(() => {
                 </div>
 
                 <!-- Dispositivo destacado (tarjeta oscura) -->
-                <div class="col-span-12 xl:col-span-4 relative overflow-hidden rounded-2xl bg-cacao p-6 text-crema shadow-navy dark:ring-1 dark:ring-white/10 dark:bg-[#140E0F]">
+                <div class="col-span-12 xl:col-span-4 relative overflow-hidden rounded-2xl bg-cacao p-6 text-crema shadow-navy dark:ring-1 dark:ring-white/10 dark:bg-[#071F1D]">
                     <img src="/images/brand/prime-code-icon-dark.png" alt="" aria-hidden="true"
                          class="pointer-events-none absolute -right-14 -top-10 w-44 opacity-[0.08]" />
                     <p class="font-display text-lg font-semibold">

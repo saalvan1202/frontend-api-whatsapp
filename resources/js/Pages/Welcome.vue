@@ -167,7 +167,7 @@ const features = [
 
             <!-- Right Showcase Card -->
             <div class="lg:col-span-5">
-                <div class="relative bg-gradient-to-br from-prime-navy via-[#2E2225] to-[#160F11] text-white p-8 sm:p-10 rounded-2xl shadow-2xl border border-white/10 overflow-hidden">
+                <div class="relative bg-gradient-to-br from-prime-navy via-[#123A36] to-[#071F1D] text-white p-8 sm:p-10 rounded-2xl shadow-2xl border border-white/10 overflow-hidden">
                     <!-- Glow Accents -->
                     <div class="absolute -top-20 -right-20 w-48 h-48 bg-prime-red/20 rounded-full blur-3xl pointer-events-none"></div>
                     
@@ -204,7 +204,7 @@ const features = [
         </section>
 
         <!-- Features Grid Section -->
-        <section id="soluciones" class="py-20 bg-[#FAF6F0] border-t border-gray-200">
+        <section id="soluciones" class="py-20 bg-[#F2F7F8] border-t border-gray-200">
             <div class="max-w-7xl mx-auto px-6">
                 <div class="text-center max-w-3xl mx-auto mb-16">
                     <span class="text-xs font-bold text-prime-red tracking-widest uppercase mb-2 block">
@@ -256,7 +256,7 @@ const features = [
         </section>
 
         <!-- Footer -->
-        <footer class="py-10 bg-[#241A1C] text-gray-400 text-xs border-t border-white/5">
+        <footer class="py-10 bg-[#0B2E2B] text-gray-400 text-xs border-t border-white/5">
             <div class="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div class="flex items-center gap-3">
                     <img

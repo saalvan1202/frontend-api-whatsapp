@@ -1,102 +1,105 @@
-@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Identidad Hilead (Documentacion/identidad-visual.html). Fuente Poppins: se carga en resources/views/app.blade.php */
 @layer base {
   :root {
-    /* Prime Code — Cacao Noche #241A1C · Rojo Vino #7B1E2E · Celeste #86C1FF · Vino Claro #D0485E · Crema #F2E8DA */
-    --background: 36 56% 96%;
-    --foreground: 348 16% 12%;
+    /* Niebla #F2F7F8 · Tinta #1F1F1F · Pino #0E4F47 · Brote #8DBE6E · Abismo #0B2E2B */
+    --background: 190 30% 96%;
+    --foreground: 0 0% 12%;
     --card: 0 0% 100%;
-    --card-foreground: 348 16% 12%;
+    --card-foreground: 0 0% 12%;
     --popover: 0 0% 100%;
-    --popover-foreground: 348 16% 12%;
+    --popover-foreground: 0 0% 12%;
 
-    /* Rojo Vino: color principal */
-    --primary: 350 61% 30%;
+    /* Pino: color principal (texto blanco encima: 9.4:1) */
+    --primary: 173 70% 18%;
     --primary-foreground: 0 0% 100%;
 
-    /* Crema: superficies secundarias */
-    --secondary: 35 48% 90%;
-    --secondary-foreground: 348 16% 12%;
+    /* Verde niebla: superficies secundarias */
+    --secondary: 160 22% 92%;
+    --secondary-foreground: 0 0% 12%;
 
-    --muted: 35 40% 94%;
-    --muted-foreground: 350 6% 40%;
+    --muted: 170 20% 94%;
+    --muted-foreground: 198 5% 37%;
 
-    /* Celeste: acento (botones, enlaces, estados) */
-    --accent: 211 100% 76%;
-    --accent-foreground: 348 16% 12%;
+    /* Brote: acento (siempre con texto oscuro encima) */
+    --accent: 97 38% 59%;
+    --accent-foreground: 175 61% 11%;
 
-    --destructive: 0 72% 51%;
+    --destructive: 0 72% 45%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 33 28% 87%;
-    --input: 33 28% 85%;
-    --ring: 350 61% 30%;
+    --border: 167 15% 88%;
+    --input: 164 14% 85%;
+    --ring: 173 70% 18%;
     --radius: 0.75rem;
 
-    --chart-1: 350 59% 41%;
-    --chart-2: 211 73% 59%;
+    /* Gráficas: par validado (CVD, luminosidad y croma) para fondo claro */
+    --chart-1: 172 100% 27%;
+    --chart-2: 90 44% 49%;
 
-    /* Tokens RGB que cambian con el tema: texto, fondo de página y superficie secundaria */
-    --ink: 36 26 28;
-    --surface: 250 246 240;
-    --surface-2: 242 232 218;
-    --vino: 123 30 46;
+    /* Tokens RGB que cambian con el tema: texto, fondo de página, superficie secundaria y marca */
+    --ink: 31 31 31;
+    --surface: 242 247 248;
+    --surface-2: 230 239 236;
+    --vino: 14 79 71;
+    --vino-hover: 10 61 55;
+    --vino-fg: 255 255 255;
 
-    /* Sidebar claro, como el panel de referencia */
     --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 348 16% 12%;
-    --sidebar-primary: 350 61% 30%;
+    --sidebar-foreground: 0 0% 12%;
+    --sidebar-primary: 173 70% 18%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 36 56% 95%;
-    --sidebar-accent-foreground: 350 61% 30%;
-    --sidebar-border: 33 28% 90%;
-    --sidebar-ring: 350 61% 30%;
+    --sidebar-accent: 190 30% 96%;
+    --sidebar-accent-foreground: 173 70% 18%;
+    --sidebar-border: 165 17% 91%;
+    --sidebar-ring: 173 70% 18%;
     --sidebar-width: 16rem;
   }
 
   .dark {
     color-scheme: dark;
-    --ink: 242 232 218;
-    --surface: 28 21 22;
-    --surface-2: 52 40 43;
-    --vino: 208 72 94;
-    --chart-1: 350 59% 55%;
-    --chart-2: 211 81% 64%;
+    /* Fondo Abismo; la marca pasa a Brote (el Pino no se lee sobre oscuro) */
+    --ink: 230 239 238;
+    --surface: 10 39 36;
+    --surface-2: 22 64 60;
+    --vino: 141 190 110;
+    --vino-hover: 163 204 136;
+    --vino-fg: 11 46 43;
+    --chart-1: 173 82% 31%;
+    --chart-2: 88 44% 48%;
 
-    --background: 350 14% 10%;
-    --foreground: 35 48% 92%;
-    --card: 348 14% 15%;
-    --card-foreground: 35 48% 92%;
-    --popover: 348 14% 15%;
-    --popover-foreground: 35 48% 92%;
-    --primary: 350 59% 55%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 348 12% 18%;
-    --secondary-foreground: 35 48% 92%;
-    --muted: 348 12% 18%;
-    --muted-foreground: 30 12% 68%;
-    --accent: 211 100% 76%;
-    --accent-foreground: 348 16% 12%;
+    --background: 174 59% 10%;
+    --foreground: 173 22% 92%;
+    --card: 175 55% 13%;
+    --card-foreground: 173 22% 92%;
+    --popover: 175 55% 13%;
+    --popover-foreground: 173 22% 92%;
+    --primary: 97 38% 59%;
+    --primary-foreground: 175 61% 11%;
+    --secondary: 174 49% 17%;
+    --secondary-foreground: 173 22% 92%;
+    --muted: 174 49% 17%;
+    --muted-foreground: 169 13% 67%;
+    --accent: 97 38% 59%;
+    --accent-foreground: 175 61% 11%;
     --destructive: 0 72% 62%;
     --destructive-foreground: 0 0% 98%;
-    --border: 348 10% 22%;
-    --input: 348 10% 22%;
-    --ring: 211 100% 76%;
-    --sidebar-background: 348 16% 11%;
-    --sidebar-foreground: 35 48% 92%;
-    --sidebar-primary: 350 59% 55%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 348 12% 18%;
-    --sidebar-accent-foreground: 35 48% 92%;
-    --sidebar-border: 348 10% 20%;
-    --sidebar-ring: 211 100% 76%;
+    --border: 173 42% 20%;
+    --input: 173 42% 20%;
+    --ring: 97 38% 59%;
+    --sidebar-background: 174 57% 11%;
+    --sidebar-foreground: 173 22% 92%;
+    --sidebar-primary: 97 38% 59%;
+    --sidebar-primary-foreground: 175 61% 11%;
+    --sidebar-accent: 174 49% 17%;
+    --sidebar-accent-foreground: 173 22% 92%;
+    --sidebar-border: 173 42% 18%;
+    --sidebar-ring: 97 38% 59%;
   }
 }
-
 @layer base {
   * {
     @apply border-border;
@@ -107,7 +110,7 @@
   }
 
   h1, h2, h3, .font-display {
-    font-family: 'Chakra Petch', 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+    font-family: 'Poppins', ui-sans-serif, system-ui, sans-serif;
     letter-spacing: -0.01em;
   }
 
@@ -117,15 +120,15 @@
 }
 
 /* ==========================================================================
-   PRIME CODE BRAND UTILITIES & COMPONENTS
+   HILEAD: UTILIDADES Y COMPONENTES DE MARCA
    ========================================================================== */
 
 /* Brand CTA Button */
 .btn-cta {
-  background-color: #7B1E2E;
-  color: #FFFFFF;
-  font-weight: 700;
-  box-shadow: 0 8px 20px rgba(123, 30, 46, 0.22);
+  background-color: rgb(var(--vino));
+  color: rgb(var(--vino-fg));
+  font-weight: 600;
+  box-shadow: 0 8px 20px rgba(14, 79, 71, 0.22);
   transition: all 250ms cubic-bezier(0.4, 0, 0.2, 1);
   display: inline-flex;
   align-items: center;
@@ -134,18 +137,18 @@
   border-radius: 10px;
 }
 .btn-cta:hover {
-  background-color: #651826;
+  background-color: rgb(var(--vino-hover));
   transform: translateY(-2px);
-  box-shadow: 0 12px 28px rgba(123, 30, 46, 0.32);
+  box-shadow: 0 12px 28px rgba(14, 79, 71, 0.30);
 }
 
 /* Brand Feature Card */
 .prime-card {
   position: relative;
-  background: #FFFFFF;
-  border: 1px solid #EAE0D2;
-  border-radius: 16px;
-  box-shadow: 0 4px 12px rgba(36, 26, 28, 0.05);
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 20px;
+  box-shadow: 0 4px 12px rgba(11, 46, 43, 0.05);
   overflow: hidden;
   transition: transform 250ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1), border-color 250ms cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -156,14 +159,14 @@
   left: 0;
   right: 0;
   height: 3px;
-  background: linear-gradient(90deg, #7B1E2E 0%, #D0485E 50%, #86C1FF 100%);
+  background: linear-gradient(90deg, #0E4F47 0%, #4FA640 55%, #8DBE6E 100%);
   opacity: 0;
   transition: opacity 250ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 .prime-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 16px 32px rgba(36, 26, 28, 0.10);
-  border-color: rgba(36, 26, 28, 0.2);
+  box-shadow: 0 16px 32px rgba(11, 46, 43, 0.10);
+  border-color: rgb(var(--vino) / 0.25);
 }
 .prime-card:hover::before {
   opacity: 1;
@@ -182,11 +185,11 @@
   animation: primeWavePulse 1.2s infinite ease-in-out;
 }
 .wave-dot-red {
-  background-color: #7B1E2E;
+  background-color: rgb(var(--vino));
   animation-delay: 0s;
 }
 .wave-dot-navy {
-  background-color: #241A1C;
+  background-color: #4FA640;
   animation-delay: 0.25s;
 }
 
@@ -205,7 +208,7 @@
 .divider-brand {
   height: 3px;
   width: 48px;
-  background-color: #7B1E2E;
+  background-color: rgb(var(--vino));
   border-radius: 9999px;
 }
 
@@ -217,11 +220,11 @@
   background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(36, 26, 28, 0.2);
+  background: rgb(var(--ink) / 0.2);
   border-radius: 10px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #7B1E2E;
+  background: rgb(var(--vino));
 }
 
 /* ==========================================================================
@@ -250,8 +253,14 @@
 .dark .border-slate-50, .dark .border-slate-100, .dark .border-slate-200,
 .dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]) { border-color: hsl(var(--border)); }
 
-/* Los botones celeste mantienen el texto oscuro en ambos temas */
-.dark .bg-celeste.text-ink, .dark .bg-celeste .text-ink { color: #241A1C; }
+/* Los botones celeste (Brote) mantienen el texto oscuro en ambos temas */
+.dark .bg-celeste.text-ink, .dark .bg-celeste .text-ink { color: #0B2E2B; }
+
+/* En oscuro la marca es Brote (verde claro): el texto blanco encima no se lee, pasa a Abismo. */
+.dark .bg-vino.text-white, .dark .bg-vino .text-white,
+.dark .bg-vino\/90.text-white, .dark .hover\:bg-vino:hover.text-white,
+.dark .bg-vino-hover.text-white, .dark .bg-prime-red.text-white,
+.dark .bg-primary.text-white { color: rgb(var(--vino-fg)); }
 
 /* Inputs nativos */
 .dark input:not([type=checkbox]):not([type=radio]), .dark select, .dark textarea {

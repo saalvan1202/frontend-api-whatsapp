@@ -26,7 +26,7 @@ const initial = computed(() => (user.value?.name || '?').charAt(0).toUpperCase()
     <SidebarProvider class="min-h-screen bg-surface font-sans antialiased">
         <AppSidebar />
 
-        <SidebarInset class="flex flex-col min-h-screen bg-surface relative">
+        <SidebarInset class="flex min-w-0 flex-col min-h-screen bg-surface relative">
             <!-- Header -->
             <header class="flex h-16 shrink-0 items-center gap-2 border-b border-border/70 bg-card/85 backdrop-blur-md sticky top-0 z-10">
                 <div class="flex items-center gap-3 px-4 sm:px-6 w-full">

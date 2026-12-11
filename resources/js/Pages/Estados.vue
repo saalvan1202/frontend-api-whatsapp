@@ -42,9 +42,10 @@ const FUENTES = [
     { id: 5, label: 'Oswald', css: "'Oswald', sans-serif" },
 ];
 const COLORES = [
-    { hex: '#7B1E2E', label: 'Rojo Vino' },
-    { hex: '#241A1C', label: 'Cacao Noche' },
-    { hex: '#D0485E', label: 'Vino Claro' },
+    { hex: '#0E4F47', label: 'Verde pino' },
+    { hex: '#0B2E2B', label: 'Abismo' },
+    { hex: '#4FA640', label: 'Hoja viva' },
+    { hex: '#7B1E2E', label: 'Vino' },
     { hex: '#1D4ED8', label: 'Azul' },
     { hex: '#0F766E', label: 'Verde azulado' },
     { hex: '#6D28D9', label: 'Morado' },
@@ -64,7 +65,7 @@ const form = useForm({
     instancia: inicial?.instancia ?? '',
     tipo: 'text',
     texto: '',
-    color_fondo: '#7B1E2E',
+    color_fondo: '#0E4F47',
     fuente: 0,
     origen: 'archivo',
     archivo: null,
@@ -220,7 +221,7 @@ function reutilizar(e) {
     setTimeout(() => {
         form.texto = e.texto ?? '';
         if (e.tipo === 'text') {
-            form.color_fondo = e.color_fondo ?? '#7B1E2E';
+            form.color_fondo = e.color_fondo ?? '#0E4F47';
             form.fuente = e.fuente ?? 0;
         } else if (e.archivo_propio) {
             form.origen = 'previo';
@@ -577,7 +578,7 @@ function reutilizar(e) {
                     <li v-for="e in historial" :key="e.id" class="flex gap-3 rounded-xl border border-border/60 p-3">
                         <!-- miniatura -->
                         <div class="relative h-24 w-16 shrink-0 overflow-hidden rounded-lg"
-                             :style="{ background: e.tipo === 'text' ? e.color_fondo : '#241A1C' }">
+                             :style="{ background: e.tipo === 'text' ? e.color_fondo : '#0B2E2B' }">
                             <p v-if="e.tipo === 'text'" class="line-clamp-5 p-1.5 text-center text-[8px] leading-tight text-white">{{ e.texto }}</p>
                             <img v-else-if="e.tipo === 'image' && e.media" :src="e.media" alt="" class="h-full w-full object-cover" />
                             <div v-else class="flex h-full items-center justify-center text-white/70">

@@ -106,13 +106,13 @@
                                     <div class="mt-8 flex flex-col items-center">
                                         <div class="flex items-center gap-3 bg-slate-50 px-4 py-2 rounded-full border border-slate-100">
                                             <div class="flex gap-1">
-                                                <div class="w-1.5 h-1.5 bg-prime-red rounded-full animate-pulse"></div>
-                                                <div class="w-1.5 h-1.5 bg-prime-red/60 rounded-full animate-pulse delay-75"></div>
-                                                <div class="w-1.5 h-1.5 bg-prime-red/30 rounded-full animate-pulse delay-150"></div>
+                                                <div class="w-1.5 h-1.5 bg-vino rounded-full animate-pulse"></div>
+                                                <div class="w-1.5 h-1.5 bg-vino/60 rounded-full animate-pulse delay-75"></div>
+                                                <div class="w-1.5 h-1.5 bg-vino/30 rounded-full animate-pulse delay-150"></div>
                                             </div>
                                             <span class="text-sm font-bold text-slate-700 tabular-nums">El código expira en {{ timer }}s</span>
                                         </div>
-                                        <button @click="generateNewQR" class="mt-4 text-xs font-bold text-prime-red hover:underline flex items-center gap-1.5" :disabled="isLoading">
+                                        <button @click="generateNewQR" class="mt-4 text-xs font-bold text-vino hover:underline flex items-center gap-1.5" :disabled="isLoading">
                                             <RefreshCw class="size-3" :class="{ 'animate-spin': isLoading }" />
                                             Actualizar ahora
                                         </button>
