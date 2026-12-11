@@ -5,7 +5,7 @@ import { computed, ref, watch } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
-    ArrowRightLeft, CircleDot, ExternalLink, History, Loader2, MessageCircle, Phone, Send, StickyNote, Trash2, UserRound,
+    ArrowRightLeft, CircleDot, History, Inbox, Loader2, MessageCircle, Phone, Send, Sparkles, StickyNote, Trash2, UserRound,
 } from 'lucide-vue-next';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/Components/ui/sheet';
 import { ESTADOS_CASO, PRIORIDADES, color, dinero, errorDe, fechaHora, hace } from './util';
@@ -162,8 +162,26 @@ const eliminar = async () => {
 };
 
 const etapaActual = computed(() => datos.value?.etapas.find((e) => e.id === caso.value?.idEtapa));
+const enCola = computed(() => caso.value?.estado === 'cola');
 
-const ICONOS = { creado: CircleDot, etapa: ArrowRightLeft, asignado: UserRound, campo: History, nota: StickyNote, automatizacion: Send };
+// Enviar a un embudo (desde la cola) o cambiarlo de embudo.
+const ubicando = ref(false);
+const ubicar = async (idEmbudo) => {
+    if (!idEmbudo) return;
+    ubicando.value = true;
+    error.value = '';
+    try {
+        const { data } = await axios.post(route('crm.casos.ubicar', caso.value.id), { id_embudo: Number(idEmbudo) });
+        emit('actualizado', data.caso);
+        await cargar();
+    } catch (e) {
+        error.value = errorDe(e);
+    } finally {
+        ubicando.value = false;
+    }
+};
+
+const ICONOS = { creado: CircleDot, etapa: ArrowRightLeft, asignado: UserRound, campo: History, nota: StickyNote, automatizacion: Send, clasificado: Sparkles };
 </script>
 
 <template>
@@ -174,7 +192,8 @@ const ICONOS = { creado: CircleDot, etapa: ArrowRightLeft, asignado: UserRound, 
             <template v-else-if="datos">
                 <SheetHeader class="space-y-2 border-b border-border p-5 pr-12 text-left">
                     <div class="flex flex-wrap items-center gap-2 text-xs">
-                        <span class="font-semibold text-ink/50">#{{ caso.id }} · {{ datos.embudo.nombre }}</span>
+                        <span class="font-bold tabular-nums text-ink/60">{{ caso.codigo }}</span>
+                        <span class="font-semibold text-ink/50">· {{ datos.embudo?.nombre || 'Cola de entrada' }}</span>
                         <span class="rounded-full px-2 py-0.5 font-semibold" :class="ESTADOS_CASO[caso.estado][1]">{{ ESTADOS_CASO[caso.estado][0] }}</span>
                         <span v-if="caso.estado === 'abierto'" class="text-ink/40">· {{ hace(caso.etapaDesde) }} en «{{ etapaActual?.nombre }}»</span>
                     </div>
@@ -199,8 +218,25 @@ const ICONOS = { creado: CircleDot, etapa: ArrowRightLeft, asignado: UserRound, 
                 <div class="flex-1 space-y-6 overflow-y-auto p-5">
                     <p v-if="error" class="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{{ error }}</p>
 
+                    <!-- En cola: qué escribió y a qué embudo va -->
+                    <section v-if="enCola" class="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-500/30 dark:bg-amber-500/10">
+                        <p class="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-200"><Inbox class="size-4" /> En cola de entrada</p>
+                        <p v-if="caso.clasificacion?.motivo" class="flex items-start gap-1.5 text-sm text-ink/70"><Sparkles class="mt-0.5 size-3.5 shrink-0" /> {{ caso.clasificacion.motivo }}</p>
+                        <div v-if="caso.clasificacion?.mensajes?.length" class="space-y-1">
+                            <p v-for="(m, i) in caso.clasificacion.mensajes" :key="i" class="rounded-lg bg-card px-2.5 py-1.5 text-sm text-ink/80">{{ m }}</p>
+                        </div>
+                        <label v-if="puedeGestionar" class="flex items-center gap-2 text-sm">
+                            <span class="font-semibold text-ink">Enviar a</span>
+                            <select :disabled="ubicando" class="flex-1 rounded-xl border-border bg-card text-sm text-ink focus:border-vino focus:ring-vino/30" @change="ubicar($event.target.value)">
+                                <option value="">Elegir embudo…</option>
+                                <option v-for="e in datos.embudos" :key="e.id" :value="e.id">{{ e.nombre }}</option>
+                            </select>
+                            <Loader2 v-if="ubicando" class="size-4 animate-spin text-ink/40" />
+                        </label>
+                    </section>
+
                     <!-- Etapas -->
-                    <section>
+                    <section v-else>
                         <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-ink/40">Etapa</p>
                         <div class="flex flex-wrap gap-1.5">
                             <button
@@ -216,6 +252,14 @@ const ICONOS = { creado: CircleDot, etapa: ArrowRightLeft, asignado: UserRound, 
                             </button>
                         </div>
                     </section>
+
+                    <label v-if="!enCola && puedeGestionar && datos.embudos.length > 1" class="flex items-center gap-2 text-xs text-ink/50">
+                        Cambiar de embudo
+                        <select :disabled="ubicando" class="rounded-lg border-border bg-surface py-1 text-xs text-ink focus:border-vino focus:ring-vino/30" @change="ubicar($event.target.value)">
+                            <option value="">—</option>
+                            <option v-for="e in datos.embudos.filter((x) => x.id !== datos.embudo?.id)" :key="e.id" :value="e.id">{{ e.nombre }}</option>
+                        </select>
+                    </label>
 
                     <!-- Datos -->
                     <section class="grid gap-4 sm:grid-cols-3">
@@ -243,7 +287,7 @@ const ICONOS = { creado: CircleDot, etapa: ArrowRightLeft, asignado: UserRound, 
                             </select>
                         </label>
 
-                        <label v-for="c in datos.embudo.campos" :key="c.clave" class="block text-sm" :class="{ 'sm:col-span-3': c.tipo === 'texto' }">
+                        <label v-for="c in (datos.embudo?.campos || [])" :key="c.clave" class="block text-sm" :class="{ 'sm:col-span-3': c.tipo === 'texto' }">
                             <span class="mb-1 block text-xs font-semibold text-ink/50">{{ c.nombre }}</span>
                             <select v-if="c.tipo === 'opcion'" v-model="form.campos[c.clave]" :disabled="!puedeGestionar" class="w-full rounded-xl border-border bg-surface text-sm text-ink focus:border-vino focus:ring-vino/30">
                                 <option :value="undefined">—</option>

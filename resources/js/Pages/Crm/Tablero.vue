@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import axios from 'axios';
-import { Clock, KanbanSquare, Loader2, Plus, Search, Settings2, UserRound } from 'lucide-vue-next';
+import { Clock, Inbox, KanbanSquare, Loader2, Plus, Search, Settings2, Sparkles, UserRound } from 'lucide-vue-next';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AvisoFlash from '@/Components/AvisoFlash.vue';
 import Modal from '@/Components/Modal.vue';
@@ -20,6 +20,9 @@ const props = defineProps({
     filtros: { type: Object, default: () => ({}) },
     puede: { type: Object, default: () => ({}) },
     diasCerrados: { type: Number, default: 30 },
+    vista: { type: String, default: 'embudo' }, // embudo | cola
+    colaTotal: { type: Number, default: null },  // null = sin permiso para ver la cola
+    colaActiva: { type: Boolean, default: false },
 });
 
 const lista = ref([...props.casos]);
@@ -36,7 +39,7 @@ const avisar = (t) => {
 // ── Filtros ──
 const q = ref(props.filtros.q || '');
 const ir = (cambios = {}) => router.get(route('crm'), {
-    embudo: props.embudo?.id,
+    embudo: props.vista === 'cola' ? 'cola' : props.embudo?.id,
     q: q.value || undefined,
     asignado: props.filtros.asignado || undefined,
     ...cambios,
@@ -122,6 +125,34 @@ const crear = async () => {
     }
 };
 
+// ── Cola de entrada: elegir a qué embudo va cada caso ──
+const enviando = ref(null);
+const enviarA = async (caso, idEmbudo) => {
+    if (!idEmbudo) return;
+    enviando.value = caso.id;
+    try {
+        const { data } = await axios.post(route('crm.casos.ubicar', caso.id), { id_embudo: Number(idEmbudo) });
+        lista.value = lista.value.filter((c) => c.id !== caso.id);
+        const destino = props.embudos.find((e) => e.id === Number(idEmbudo));
+        avisoOk.value = `${data.caso.codigo} pasó a ${destino?.nombre}.`;
+        setTimeout(() => { avisoOk.value = ''; }, 4000);
+    } catch (e) {
+        avisar(errorDe(e));
+    } finally {
+        enviando.value = null;
+    }
+};
+const avisoOk = ref('');
+const ESTADO_COLA = {
+    pendiente: ['Clasificando…', 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'],
+    sin_identificar: ['Sin identificar', 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'],
+};
+const alActualizarCola = (c) => {
+    // Si desde el detalle lo mandaron a un embudo, sale de la cola.
+    if (props.vista === 'cola' && c.estado !== 'cola') alEliminar(c.id);
+    else alActualizar(c);
+};
+
 // ── Sin embudos: crear desde plantilla ──
 const creandoEmbudo = ref(null);
 const crearEmbudo = (plantilla) => {
@@ -175,11 +206,21 @@ const crearEmbudo = (plantilla) => {
                 <div class="flex flex-wrap items-center gap-2">
                     <div class="flex max-w-full overflow-x-auto rounded-xl bg-surface p-0.5">
                         <button
+                            v-if="colaTotal !== null"
+                            type="button"
+                            class="flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold transition"
+                            :class="vista === 'cola' ? 'bg-card text-ink shadow-sm' : 'text-ink/60 hover:text-ink'"
+                            @click="ir({ embudo: 'cola', asignado: undefined })"
+                        >
+                            <Inbox class="size-4" /> Cola de entrada
+                            <span v-if="colaTotal" class="rounded-full bg-amber-500 px-1.5 text-[11px] tabular-nums text-white">{{ colaTotal }}</span>
+                        </button>
+                        <button
                             v-for="e in embudos"
                             :key="e.id"
                             type="button"
                             class="flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold transition"
-                            :class="embudo?.id === e.id ? 'bg-card text-ink shadow-sm' : 'text-ink/60 hover:text-ink'"
+                            :class="vista !== 'cola' && embudo?.id === e.id ? 'bg-card text-ink shadow-sm' : 'text-ink/60 hover:text-ink'"
                             @click="ir({ embudo: e.id })"
                         >
                             <span class="size-2 rounded-full" :class="color(e.color).dot"></span>{{ e.nombre }}
@@ -191,7 +232,7 @@ const crearEmbudo = (plantilla) => {
 
                     <div class="ml-auto flex flex-wrap items-center gap-2">
                         <select
-                            v-if="puede.todos"
+                            v-if="puede.todos && vista !== 'cola'"
                             :value="filtros.asignado || ''"
                             class="rounded-xl border-border bg-surface py-1.5 text-sm text-ink focus:border-vino focus:ring-vino/30"
                             @change="ir({ asignado: $event.target.value || undefined })"
@@ -205,14 +246,67 @@ const crearEmbudo = (plantilla) => {
                             <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink/40" />
                             <input v-model="q" type="search" placeholder="Caso, contacto o celular" class="w-56 rounded-xl border-border bg-surface py-1.5 pl-9 text-sm text-ink focus:border-vino focus:ring-vino/30" />
                         </div>
-                        <button v-if="puede.gestionar" type="button" class="flex items-center gap-2 rounded-xl bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90" @click="abrirNuevo()">
+                        <button v-if="puede.gestionar && vista !== 'cola'" type="button" class="flex items-center gap-2 rounded-xl bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90" @click="abrirNuevo()">
                             <Plus class="size-4" /> Nuevo caso
                         </button>
                     </div>
                 </div>
 
+                <!-- Cola de entrada -->
+                <template v-if="vista === 'cola'">
+                    <p v-if="avisoOk" class="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">{{ avisoOk }}</p>
+                    <div v-if="!colaActiva" class="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                        La cola está desactivada: las conversaciones nuevas no entran como casos.
+                        <Link v-if="puede.configurar" :href="route('crm.embudos')" class="font-semibold underline">Activarla</Link>
+                    </div>
+                    <p class="text-sm text-ink/60">
+                        Cada conversación nueva entra aquí. Se identifica sola por palabras clave o con IA; si no, elige tú a qué embudo va.
+                    </p>
+                    <p v-if="!lista.length" class="rounded-2xl border border-dashed border-border bg-card py-12 text-center text-sm text-ink/50">
+                        No hay casos esperando. 🎉
+                    </p>
+                    <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                        <article v-for="c in lista" :key="c.id" class="flex flex-col rounded-2xl border border-border bg-card p-4 shadow-soft">
+                            <button type="button" class="text-left" @click="abiertoId = c.id">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-bold tabular-nums text-ink/40">{{ c.codigo }}</span>
+                                    <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="(ESTADO_COLA[c.clasificacion?.estado] || ESTADO_COLA.pendiente)[1]">
+                                        {{ (ESTADO_COLA[c.clasificacion?.estado] || ESTADO_COLA.pendiente)[0] }}
+                                    </span>
+                                </div>
+                                <p class="mt-1 flex items-center gap-1.5 font-semibold text-ink">
+                                    <UserRound class="size-4 text-ink/40" /> {{ c.contacto?.etiqueta || 'Contacto' }}
+                                    <span class="ml-auto flex items-center gap-1 text-[11px] font-normal text-ink/40"><Clock class="size-3" />{{ hace(c.creado) }}</span>
+                                </p>
+                                <div class="mt-2 space-y-1">
+                                    <p
+                                        v-for="(m, i) in (c.clasificacion?.mensajes || []).slice(-3)"
+                                        :key="i"
+                                        class="line-clamp-2 rounded-lg bg-surface px-2.5 py-1.5 text-sm text-ink/80"
+                                    >{{ m }}</p>
+                                </div>
+                                <p v-if="c.clasificacion?.motivo" class="mt-2 flex items-start gap-1 text-xs text-ink/50">
+                                    <Sparkles class="mt-0.5 size-3 shrink-0" /> {{ c.clasificacion.motivo }}
+                                </p>
+                            </button>
+                            <div v-if="puede.gestionar" class="mt-3 flex items-center gap-2 border-t border-border pt-3">
+                                <span class="text-xs font-semibold text-ink/50">Enviar a</span>
+                                <select
+                                    class="flex-1 rounded-lg border-border bg-surface py-1 text-sm text-ink focus:border-vino focus:ring-vino/30"
+                                    :disabled="enviando === c.id"
+                                    @change="enviarA(c, $event.target.value)"
+                                >
+                                    <option value="">Elegir embudo…</option>
+                                    <option v-for="e in embudos" :key="e.id" :value="e.id">{{ e.nombre }}</option>
+                                </select>
+                                <Loader2 v-if="enviando === c.id" class="size-4 animate-spin text-ink/40" />
+                            </div>
+                        </article>
+                    </div>
+                </template>
+
                 <!-- Tablero -->
-                <div class="-mx-1 flex gap-3 overflow-x-auto px-1 pb-4" style="min-height: 60vh">
+                <div v-else class="-mx-1 flex gap-3 overflow-x-auto px-1 pb-4" style="min-height: 60vh">
                     <section
                         v-for="col in columnas"
                         :key="col.id"
@@ -249,6 +343,7 @@ const crearEmbudo = (plantilla) => {
                                 @dragend="arrastrando = null; sobre = null"
                                 @click="abiertoId = c.id"
                             >
+                                <p class="text-[11px] font-bold tabular-nums text-ink/35">{{ c.codigo }}</p>
                                 <p class="line-clamp-2 text-sm font-semibold text-ink">{{ c.titulo }}</p>
                                 <p v-if="c.contacto" class="mt-0.5 flex items-center gap-1 truncate text-xs text-ink/50"><UserRound class="size-3" /> {{ c.contacto.etiqueta }}</p>
                                 <div class="mt-2 flex items-center gap-2">
@@ -278,7 +373,7 @@ const crearEmbudo = (plantilla) => {
             :puede-gestionar="puede.gestionar"
             :puede-ver-todos="puede.todos"
             @cerrar="abiertoId = null"
-            @actualizado="alActualizar"
+            @actualizado="alActualizarCola"
             @eliminado="alEliminar"
         />
 

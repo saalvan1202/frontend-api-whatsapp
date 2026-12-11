@@ -58,15 +58,16 @@ class CrmTest extends TestCase
         $etapas[0]['nombre'] = 'Saludo';
         $campos = array_merge($e->campos, [['nombre' => 'Presupuesto (S/)', 'tipo' => 'numero', 'opciones' => []]]);
 
-        $this->put("/crm/embudos/{$e->id}", ['nombre' => 'Ventas web', 'color' => 'verde', 'etapas' => $etapas, 'campos' => $campos])->assertSessionHasNoErrors();
+        $this->put("/crm/embudos/{$e->id}", ['nombre' => 'Ventas web', 'prefijo' => 'vw', 'color' => 'verde', 'etapas' => $etapas, 'campos' => $campos])->assertSessionHasNoErrors();
         $e->refresh()->load('etapas');
         $this->assertSame('Saludo', $e->etapas->first()->nombre);
         $this->assertCount(6, $e->etapas);
         $this->assertSame('presupuesto_s', $e->campos[2]['clave']);
+        $this->assertSame('VW', $e->prefijo);
 
         // Sin etapa abierta: error.
         $soloFinales = array_map(fn ($x) => ['tipo' => 'ganada'] + $x, $etapas);
-        $this->put("/crm/embudos/{$e->id}", ['nombre' => 'X', 'color' => 'verde', 'etapas' => $soloFinales])->assertSessionHasErrors('etapas');
+        $this->put("/crm/embudos/{$e->id}", ['nombre' => 'X', 'prefijo' => 'X', 'color' => 'verde', 'etapas' => $soloFinales])->assertSessionHasErrors('etapas');
     }
 
     public function test_no_se_quita_una_etapa_con_casos(): void
@@ -75,7 +76,7 @@ class CrmTest extends TestCase
         $this->crearCaso($this->admin, $e)->assertCreated();
 
         $sinPrimera = $e->etapas->slice(1)->map(fn ($x) => ['id' => $x->id, 'nombre' => $x->nombre, 'color' => $x->color, 'tipo' => $x->tipo])->values()->all();
-        $this->put("/crm/embudos/{$e->id}", ['nombre' => 'Ventas', 'color' => 'verde', 'etapas' => $sinPrimera])->assertSessionHasErrors('etapas');
+        $this->put("/crm/embudos/{$e->id}", ['nombre' => 'Ventas', 'prefijo' => 'VEN', 'color' => 'verde', 'etapas' => $sinPrimera])->assertSessionHasErrors('etapas');
         $this->assertCount(7, $e->etapas()->get());
 
         $this->delete("/crm/embudos/{$e->id}")->assertSessionHasErrors('error');

@@ -26,9 +26,10 @@ class Crm
             ? $embudo->etapas()->whereKey($datos['id_etapa'])->firstOrFail()
             : $embudo->etapas()->where('tipo', 'abierta')->first() ?? $embudo->etapas()->firstOrFail();
 
-        $caso = DB::transaction(function () use ($embudo, $etapa, $datos, $autor) {
+        $caso = $this->conNumero($embudo->id_cuenta, fn (int $numero) => DB::transaction(function () use ($embudo, $etapa, $datos, $autor, $numero) {
             $caso = Caso::create([
                 'id_cuenta' => $embudo->id_cuenta,
+                'numero' => $numero,
                 'id_embudo' => $embudo->id,
                 'id_etapa' => $etapa->id,
                 'id_contacto' => $datos['id_contacto'] ?? null,
@@ -46,12 +47,68 @@ class Crm
             $this->evento($caso, $autor, 'creado', "Caso creado en «{$etapa->nombre}».");
 
             return $caso;
-        });
+        }));
 
         $this->sincronizarChat($caso, $autor);
         event(new CasoEntroAEtapa($caso, null));
 
         return $caso;
+    }
+
+    /** Caso nuevo en la cola de entrada (sin embudo): espera a que se identifique su tipo. */
+    public function crearEnCola(int $cuentaId, Contacto $contacto, string $instancia): Caso
+    {
+        // En transacción: si choca el número, el reintento no deja la conexión en error (PostgreSQL).
+        return $this->conNumero($cuentaId, fn (int $numero) => DB::transaction(function () use ($cuentaId, $contacto, $instancia, $numero) {
+            $caso = Caso::create([
+                'id_cuenta' => $cuentaId,
+                'numero' => $numero,
+                'id_contacto' => $contacto->id,
+                'instancia' => $instancia,
+                'titulo' => mb_substr('Conversación con '.$contacto->etiqueta(), 0, 150),
+                'estado' => 'cola',
+                'etapa_desde' => now(),
+                'clasificacion' => ['estado' => 'pendiente', 'mensajes' => [], 'intentos' => 0],
+            ]);
+            $this->evento($caso, null, 'creado', 'Entró a la cola: conversación nueva.');
+
+            return $caso;
+        }));
+    }
+
+    /**
+     * Lleva un caso a un embudo: desde la cola (identificado por palabra clave, IA o una persona) o desde otro embudo.
+     * Entra a la etapa indicada o a la primera abierta. Los campos que no existen en el nuevo embudo se descartan.
+     */
+    public function ubicar(Caso $caso, Embudo $embudo, ?Etapa $etapa, ?User $autor, string $origen = 'manual', ?string $motivo = null): void
+    {
+        if ($embudo->id_cuenta !== $caso->id_cuenta || ($etapa && $etapa->id_embudo !== $embudo->id)) {
+            throw ValidationException::withMessages(['id_embudo' => 'Ese embudo no es de esta cuenta.']);
+        }
+        $etapa ??= $embudo->etapas()->where('tipo', 'abierta')->first() ?? $embudo->etapas()->firstOrFail();
+        $desde = $caso->id_embudo ? $caso->embudo?->nombre : 'la cola';
+
+        $clasificacion = $caso->clasificacion ?? [];
+        if ($caso->estado === 'cola') {
+            $clasificacion = array_merge($clasificacion, ['estado' => 'identificado', 'origen' => $origen, 'motivo' => $motivo, 'en' => now()->toIso8601String()]);
+        }
+
+        $caso->update([
+            'id_embudo' => $embudo->id,
+            'id_etapa' => $etapa->id,
+            'estado' => Etapa::ESTADO_CASO[$etapa->tipo],
+            'etapa_desde' => now(),
+            'cerrado_en' => $etapa->esFinal() ? now() : null,
+            'campos' => $this->limpiarCampos($embudo, $caso->campos ?? []),
+            'clasificacion' => $clasificacion,
+        ]);
+
+        $quien = ['palabra' => 'Palabra clave', 'ia' => 'IA', 'manual' => null][$origen] ?? null;
+        $texto = "De {$desde} a «{$embudo->nombre}» ({$etapa->nombre})".($quien ? " · {$quien}" : '').($motivo ? ": {$motivo}" : '.');
+        $this->evento($caso, $autor, $origen === 'manual' ? 'etapa' : 'clasificado', $texto, ['embudo' => $embudo->id, 'origen' => $origen]);
+
+        $this->sincronizarChat($caso, $autor);
+        event(new CasoEntroAEtapa($caso->fresh(), null));
     }
 
     public function mover(Caso $caso, Etapa $etapa, ?User $autor): bool
@@ -138,6 +195,20 @@ class Crm
         return CasoEvento::create([
             'id_caso' => $caso->id, 'id_usuario' => $autor?->id, 'tipo' => $tipo, 'texto' => $texto ? mb_substr($texto, 0, 1000) : null, 'datos' => $datos,
         ]);
+    }
+
+    /** Crea con el siguiente número de la cuenta; si otro caso tomó el mismo número a la vez, reintenta. */
+    private function conNumero(int $cuentaId, callable $crear): Caso
+    {
+        for ($intento = 1; ; $intento++) {
+            try {
+                return $crear(Caso::siguienteNumero($cuentaId));
+            } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+                if ($intento >= 3) {
+                    throw $e;
+                }
+            }
+        }
     }
 
     /** Solo guarda los campos definidos en el embudo, con su tipo. */

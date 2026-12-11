@@ -133,6 +133,7 @@ Route::middleware(['auth', 'verified'])->prefix('crm')->name('crm')->group(funct
     Route::get('/casos/{caso}', [CrmController::class, 'show'])->name('.casos.show');
     Route::patch('/casos/{caso}', [CrmController::class, 'update'])->name('.casos.update');
     Route::post('/casos/{caso}/mover', [CrmController::class, 'mover'])->name('.casos.mover');
+    Route::post('/casos/{caso}/ubicar', [CrmController::class, 'ubicar'])->name('.casos.ubicar');
     Route::post('/casos/{caso}/notas', [CrmController::class, 'nota'])->middleware('throttle:60,1')->name('.casos.nota');
     Route::delete('/casos/{caso}', [CrmController::class, 'destroy'])->name('.casos.destroy');
     Route::get('/chat/{instancia}', [CrmController::class, 'chat'])->name('.chat');
@@ -141,6 +142,7 @@ Route::middleware(['auth', 'verified'])->prefix('crm')->name('crm')->group(funct
     Route::post('/embudos', [EmbudoController::class, 'store'])->name('.embudos.store');
     Route::put('/embudos/{embudo}', [EmbudoController::class, 'update'])->name('.embudos.update');
     Route::delete('/embudos/{embudo}', [EmbudoController::class, 'destroy'])->name('.embudos.destroy');
+    Route::patch('/ajustes', [EmbudoController::class, 'ajustes'])->name('.ajustes');
 });
 
 // ───── Chat: admin y colaboradores (cada acción revisa número, chat y permisos) ─────

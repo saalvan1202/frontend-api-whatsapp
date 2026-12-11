@@ -16,6 +16,8 @@ class PlantillasEmbudo
         'ventas' => [
             'nombre' => 'Ventas',
             'descripcion' => 'Desde el primer mensaje hasta el cierre de la venta.',
+            'ia' => 'El cliente quiere comprar, cotizar o pide información de productos, servicios, planes o precios.',
+            'palabras' => ['precio', 'precios', 'cotizacion', 'cotizar', 'comprar', 'costo', 'cuanto cuesta', 'planes'],
             'color' => 'verde',
             'etapas' => [
                 ['Nuevo contacto', 'gris', 'abierta'],
@@ -34,6 +36,8 @@ class PlantillasEmbudo
         'soporte' => [
             'nombre' => 'Soporte',
             'descripcion' => 'Consultas y problemas de clientes hasta resolverlos.',
+            'ia' => 'El cliente ya es cliente y tiene una duda de uso, un problema técnico o algo que no le funciona.',
+            'palabras' => ['no funciona', 'error', 'ayuda', 'soporte', 'falla'],
             'color' => 'azul',
             'etapas' => [
                 ['Recibido', 'gris', 'abierta'],
@@ -48,6 +52,8 @@ class PlantillasEmbudo
         'tickets' => [
             'nombre' => 'Tickets',
             'descripcion' => 'Reclamos y solicitudes con prioridad y seguimiento.',
+            'ia' => 'El cliente hace un reclamo, una queja, pide un reembolso o reporta un problema con un pedido.',
+            'palabras' => ['reclamo', 'queja', 'reembolso', 'devolucion', 'libro de reclamaciones'],
             'color' => 'naranja',
             'etapas' => [
                 ['Abierto', 'gris', 'abierta'],

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Dispositivos;
+use App\Services\EntradaCrm;
 use App\Support\ChatEquipo;
 use App\Support\Contactos;
 use App\Support\ChatEventos;
@@ -69,6 +70,8 @@ class WhatsappWebhookController extends Controller
                 // Si el cliente vuelve a escribir en un chat resuelto, se reabre con la misma persona.
                 if (! $mensaje['deMi'] && $mensaje['tipo'] !== 'reaccion' && $mensaje['jid'] && $mensaje['jid'] !== 'status@broadcast') {
                     ChatEquipo::reabrirSiResuelto($instancia, $mensaje['jid']);
+                    // CRM: conversación nueva → cola de entrada; se clasifica en segundo plano.
+                    app(EntradaCrm::class)->alRecibir($dispositivo, $mensaje);
                 }
             }
         }

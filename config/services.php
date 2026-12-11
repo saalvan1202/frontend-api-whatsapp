@@ -41,4 +41,12 @@ return [
         'webhook_secret' => env('WHATSAPP_WEBHOOK_SECRET'),
     ],
 
+    // Clasificación de la cola de entrada del CRM. Solo backend.
+    'gemini' => [
+        'key' => env('GEMINI_API_KEY'),
+        // Alias que apunta al Flash-Lite más reciente; si no existe, se elige uno de la lista de modelos.
+        'model' => env('GEMINI_MODEL', 'gemini-flash-lite-latest'),
+        'url' => 'https://generativelanguage.googleapis.com/v1beta',
+    ],
+
 ];

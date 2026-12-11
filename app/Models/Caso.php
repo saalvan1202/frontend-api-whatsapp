@@ -14,12 +14,13 @@ class Caso extends Model
     protected $table = 'casos';
 
     protected $fillable = [
-        'id_cuenta', 'id_embudo', 'id_etapa', 'id_contacto', 'instancia', 'titulo', 'id_asignado', 'valor',
-        'prioridad', 'campos', 'estado', 'etapa_desde', 'cerrado_en', 'creado_por',
+        'id_cuenta', 'numero', 'id_embudo', 'id_etapa', 'id_contacto', 'instancia', 'titulo', 'id_asignado', 'valor',
+        'prioridad', 'campos', 'clasificacion', 'estado', 'etapa_desde', 'cerrado_en', 'creado_por',
     ];
 
     protected $casts = [
         'campos' => 'array',
+        'clasificacion' => 'array',
         'valor' => 'decimal:2',
         'etapa_desde' => 'datetime',
         'cerrado_en' => 'datetime',
@@ -50,7 +51,20 @@ class Caso extends Model
         return $this->hasMany(CasoEvento::class, 'id_caso')->orderByDesc('created_at')->orderByDesc('id');
     }
 
-    /** Casos que puede ver el usuario: los de su cuenta; sin "crm.todos", solo los suyos. */
+    /** Identificador del caso con el tipo (prefijo del embudo): VEN-0012. En cola: COLA-0012. */
+    public function codigo(): string
+    {
+        $prefijo = $this->id_embudo ? ($this->embudo?->prefijo ?: 'CAS') : 'COLA';
+
+        return $prefijo.'-'.str_pad((string) $this->numero, 4, '0', STR_PAD_LEFT);
+    }
+
+    public static function siguienteNumero(int $cuentaId): int
+    {
+        return (int) static::where('id_cuenta', $cuentaId)->max('numero') + 1;
+    }
+
+    /** Casos que puede ver el usuario: los de su cuenta; sin "crm.todos", solo los suyos (la cola tampoco). */
     public function scopeVisiblesPara(Builder $query, User $user): Builder
     {
         $query->where('casos.id_cuenta', $user->cuentaId());

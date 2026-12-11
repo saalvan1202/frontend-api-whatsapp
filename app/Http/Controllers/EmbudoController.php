@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Caso;
+use App\Models\CrmAjuste;
 use App\Models\Embudo;
 use App\Models\Etapa;
 use App\Support\PlantillasEmbudo;
@@ -33,7 +34,9 @@ class EmbudoController extends Controller
         $embudos = Embudo::deCuenta($cuenta)->with('etapas')->get()->map(fn (Embudo $e) => [
             'id' => $e->id,
             'nombre' => $e->nombre,
+            'prefijo' => $e->prefijo,
             'descripcion' => $e->descripcion,
+            'entrada' => ['descripcion' => $e->entrada['descripcion'] ?? '', 'palabras' => $e->palabrasClave()],
             'tipo' => $e->tipo,
             'color' => $e->color,
             'activo' => $e->activo,
@@ -49,7 +52,22 @@ class EmbudoController extends Controller
             'plantillas' => PlantillasEmbudo::catalogo(),
             'colores' => PlantillasEmbudo::COLORES,
             'tiposCampo' => PlantillasEmbudo::TIPOS_CAMPO,
+            'ajustes' => CrmAjuste::de($cuenta)->only(['cola_activa', 'ia_activa']),
+            'iaDisponible' => app(\App\Services\Gemini::class)->disponible(),
         ]);
+    }
+
+    /** Cola de entrada (un caso por conversación nueva) y clasificación con IA. */
+    public function ajustes(Request $request)
+    {
+        $cuenta = $this->permitir();
+        $data = $request->validate(['cola_activa' => 'required|boolean', 'ia_activa' => 'required|boolean']);
+
+        CrmAjuste::updateOrCreate(['id_cuenta' => $cuenta], $data);
+
+        return back()->with('message', $data['cola_activa']
+            ? 'Cola de entrada activa: cada conversación nueva entra como caso sin identificar.'.($data['ia_activa'] ? ' La IA la clasificará.' : '')
+            : 'Cola de entrada desactivada.');
     }
 
     /** Nuevo embudo desde una plantilla (ventas, soporte, tickets) o en blanco. */
@@ -71,7 +89,9 @@ class EmbudoController extends Controller
         $embudo = DB::transaction(function () use ($cuenta, $clave, $plantilla, $data) {
             $embudo = Embudo::create([
                 'id_cuenta' => $cuenta,
-                'nombre' => trim($data['nombre'] ?? '') ?: ($plantilla['nombre'] ?? 'Nuevo embudo'),
+                'nombre' => $nombre = trim($data['nombre'] ?? '') ?: ($plantilla['nombre'] ?? 'Nuevo embudo'),
+                'prefijo' => Embudo::prefijoDe($nombre),
+                'entrada' => ['descripcion' => $plantilla['ia'] ?? '', 'palabras' => $plantilla['palabras'] ?? []],
                 'descripcion' => $plantilla['descripcion'] ?? null,
                 'tipo' => $clave ?? 'otro',
                 'color' => $plantilla['color'] ?? 'vino',
@@ -99,7 +119,12 @@ class EmbudoController extends Controller
         $this->propio($embudo);
         $data = $request->validate([
             'nombre' => 'required|string|max:80',
+            'prefijo' => ['required', 'string', 'max:6', 'regex:/^[A-Za-z0-9]+$/'],
             'descripcion' => 'nullable|string|max:255',
+            'entrada' => 'array',
+            'entrada.descripcion' => 'nullable|string|max:500',
+            'entrada.palabras' => 'array|max:40',
+            'entrada.palabras.*' => 'string|max:40',
             'color' => ['required', Rule::in(PlantillasEmbudo::COLORES)],
             'activo' => 'boolean',
             'etapas' => 'required|array|min:2|max:'.self::MAX_ETAPAS,
@@ -115,6 +140,7 @@ class EmbudoController extends Controller
             'campos.*.opciones.*' => 'string|max:60',
         ], [
             'etapas.min' => 'El embudo necesita al menos 2 etapas.',
+            'prefijo.regex' => 'El prefijo solo lleva letras y números (ej: VEN).',
             'etapas.*.nombre.required' => 'Cada etapa necesita un nombre.',
             'campos.*.nombre.required' => 'Cada campo necesita un nombre.',
         ]);
@@ -157,7 +183,12 @@ class EmbudoController extends Controller
 
             $embudo->update([
                 'nombre' => trim($data['nombre']),
+                'prefijo' => strtoupper($data['prefijo']),
                 'descripcion' => $data['descripcion'] ?? null,
+                'entrada' => [
+                    'descripcion' => trim((string) ($data['entrada']['descripcion'] ?? '')),
+                    'palabras' => array_values(array_unique(array_filter(array_map('trim', $data['entrada']['palabras'] ?? [])))),
+                ],
                 'color' => $data['color'],
                 'activo' => $data['activo'] ?? $embudo->activo,
                 'campos' => $campos,

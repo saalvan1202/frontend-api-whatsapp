@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ArrowDown, ArrowLeft, ArrowUp, Headset, KanbanSquare, Pencil, Plus, ShoppingBag, Ticket, Trash2, X } from 'lucide-vue-next';
+import { ArrowDown, ArrowLeft, ArrowUp, Headset, Inbox, KanbanSquare, Pencil, Plus, ShoppingBag, Sparkles, Ticket, Trash2, X } from 'lucide-vue-next';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AvisoFlash from '@/Components/AvisoFlash.vue';
 import Modal from '@/Components/Modal.vue';
@@ -12,7 +12,17 @@ const props = defineProps({
     plantillas: { type: Array, default: () => [] },
     colores: { type: Array, default: () => [] },
     tiposCampo: { type: Array, default: () => [] },
+    ajustes: { type: Object, default: () => ({ cola_activa: false, ia_activa: false }) },
+    iaDisponible: { type: Boolean, default: false },
 });
+
+// ── Cola de entrada ──
+const ajustes = useForm({ ...props.ajustes });
+const guardarAjustes = (campo, valor) => {
+    ajustes[campo] = valor;
+    if (campo === 'cola_activa' && !valor) ajustes.ia_activa = false;
+    ajustes.patch(route('crm.ajustes'), { preserveScroll: true });
+};
 
 const ICONOS = { ventas: ShoppingBag, soporte: Headset, tickets: Ticket, otro: KanbanSquare };
 
@@ -35,13 +45,16 @@ const crear = () => {
 
 // ── Editor ──
 const editando = ref(null);
-const form = useForm({ nombre: '', descripcion: '', color: 'vino', activo: true, etapas: [], campos: [] });
+const form = useForm({ nombre: '', prefijo: '', descripcion: '', color: 'vino', activo: true, etapas: [], campos: [], descripcionIa: '', palabrasTexto: '' });
 
 const editar = (e) => {
     editando.value = e;
     form.clearErrors();
     form.nombre = e.nombre;
+    form.prefijo = e.prefijo || '';
     form.descripcion = e.descripcion || '';
+    form.descripcionIa = e.entrada?.descripcion || '';
+    form.palabrasTexto = (e.entrada?.palabras || []).join(', ');
     form.color = e.color;
     form.activo = e.activo;
     form.etapas = e.etapas.map((x) => ({ ...x }));
@@ -69,8 +82,9 @@ const agregarCampo = () => { form.campos = [...form.campos, { clave: null, nombr
 const quitarCampo = (i) => { form.campos = form.campos.filter((_, k) => k !== i); };
 
 const guardar = () => {
-    form.transform((d) => ({
+    form.transform(({ descripcionIa, palabrasTexto, ...d }) => ({
         ...d,
+        entrada: { descripcion: descripcionIa, palabras: palabrasTexto.split(',').map((p) => p.trim()).filter(Boolean) },
         etapas: d.etapas.map(({ id, nombre, color: c, tipo }) => ({ id, nombre, color: c, tipo })),
         campos: d.campos.map((c) => ({
             clave: c.clave, nombre: c.nombre, tipo: c.tipo,
@@ -105,6 +119,33 @@ const erroresEditor = computed(() => Object.values(form.errors));
         <div class="space-y-6">
             <AvisoFlash />
 
+            <!-- Cola de entrada -->
+            <section class="rounded-2xl border border-border bg-card p-5 shadow-soft">
+                <div class="flex items-start gap-3">
+                    <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300"><Inbox class="size-5" /></span>
+                    <div class="min-w-0 flex-1 space-y-3">
+                        <div>
+                            <h3 class="font-display text-lg font-bold text-ink">Cola de entrada</h3>
+                            <p class="text-sm text-ink/60">
+                                Cada conversación nueva por WhatsApp entra como caso <strong>sin identificar</strong>. Con los mensajes del cliente se decide a qué embudo va:
+                                primero por <strong>palabras clave</strong> (gratis) y, si no alcanza, con <strong>IA</strong>. Lo que no se identifica sigue en la cola para que lo ubique tu equipo.
+                            </p>
+                        </div>
+                        <label class="flex items-center gap-3 text-sm">
+                            <input type="checkbox" :checked="ajustes.cola_activa" :disabled="ajustes.processing" class="rounded border-border text-vino focus:ring-vino/30" @change="guardarAjustes('cola_activa', $event.target.checked)" />
+                            <span><strong class="text-ink">Crear un caso por cada conversación nueva</strong> <span class="text-ink/50">(si el contacto no tiene un caso abierto)</span></span>
+                        </label>
+                        <label class="flex items-center gap-3 text-sm" :class="{ 'opacity-50': !ajustes.cola_activa }">
+                            <input type="checkbox" :checked="ajustes.ia_activa" :disabled="!ajustes.cola_activa || ajustes.processing" class="rounded border-border text-vino focus:ring-vino/30" @change="guardarAjustes('ia_activa', $event.target.checked)" />
+                            <span class="flex items-center gap-1.5"><Sparkles class="size-4 text-vino" /><strong class="text-ink">Clasificar con IA</strong> <span class="text-ink/50">(Google Gemini, máximo 3 consultas por caso; los saludos no la usan)</span></span>
+                        </label>
+                        <p v-if="ajustes.ia_activa && !iaDisponible" class="rounded-xl bg-amber-50 p-2.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+                            Falta configurar la clave de la IA en el servidor (GEMINI_API_KEY). Mientras tanto solo se usan las palabras clave.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
             <div class="flex justify-end">
                 <button type="button" class="flex items-center gap-2 rounded-xl bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90" @click="modalNuevo = true">
                     <Plus class="size-4" /> Nuevo embudo
@@ -124,6 +165,7 @@ const erroresEditor = computed(() => Object.values(form.errors));
                         <div class="min-w-0 flex-1">
                             <h3 class="flex flex-wrap items-center gap-2 font-display text-lg font-bold text-ink">
                                 {{ e.nombre }}
+                                <span class="rounded-md bg-surface px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-ink/50" title="Prefijo del código de sus casos">{{ e.prefijo }}-0001</span>
                                 <span v-if="!e.activo" class="rounded-full bg-ink/10 px-2 py-0.5 text-[11px] font-semibold text-ink/60">Desactivado</span>
                             </h3>
                             <p v-if="e.descripcion" class="text-sm text-ink/60">{{ e.descripcion }}</p>
@@ -190,10 +232,16 @@ const erroresEditor = computed(() => Object.values(form.errors));
                 </div>
 
                 <div class="grid gap-4 sm:grid-cols-[1fr_auto]">
-                    <label class="block text-sm">
-                        <span class="mb-1 block font-semibold text-ink">Nombre</span>
-                        <input v-model="form.nombre" required maxlength="80" class="w-full rounded-xl border-border bg-surface text-ink focus:border-vino focus:ring-vino/30" />
-                    </label>
+                    <div class="grid grid-cols-[1fr_6rem] gap-3">
+                        <label class="block text-sm">
+                            <span class="mb-1 block font-semibold text-ink">Nombre</span>
+                            <input v-model="form.nombre" required maxlength="80" class="w-full rounded-xl border-border bg-surface text-ink focus:border-vino focus:ring-vino/30" />
+                        </label>
+                        <label class="block text-sm" title="Identifica el tipo de caso: VEN-0012">
+                            <span class="mb-1 block font-semibold text-ink">Prefijo</span>
+                            <input v-model="form.prefijo" required maxlength="6" class="w-full rounded-xl border-border bg-surface uppercase text-ink focus:border-vino focus:ring-vino/30" />
+                        </label>
+                    </div>
                     <div class="text-sm">
                         <span class="mb-1 block font-semibold text-ink">Color</span>
                         <div class="flex flex-wrap gap-1.5 pt-1.5">
@@ -213,6 +261,22 @@ const erroresEditor = computed(() => Object.values(form.errors));
                         <input v-model="form.descripcion" maxlength="255" class="w-full rounded-xl border-border bg-surface text-ink focus:border-vino focus:ring-vino/30" />
                     </label>
                 </div>
+
+                <!-- Cómo entra -->
+                <section class="space-y-3 rounded-xl border border-border bg-surface/40 p-4">
+                    <div>
+                        <p class="font-semibold text-ink">¿Qué casos entran a este embudo?</p>
+                        <p class="text-xs text-ink/50">La cola de entrada usa esto para enviar aquí las conversaciones nuevas.</p>
+                    </div>
+                    <label class="block text-sm">
+                        <span class="mb-1 block text-xs font-semibold text-ink/60">Palabras clave (separadas por coma) — si el cliente escribe una, entra aquí sin usar IA</span>
+                        <input v-model="form.palabrasTexto" maxlength="1200" placeholder="precio, cotización, comprar, planes" class="w-full rounded-xl border-border bg-card text-sm text-ink focus:border-vino focus:ring-vino/30" />
+                    </label>
+                    <label class="block text-sm">
+                        <span class="mb-1 flex items-center gap-1 text-xs font-semibold text-ink/60"><Sparkles class="size-3.5" /> Descripción para la IA</span>
+                        <textarea v-model="form.descripcionIa" rows="2" maxlength="500" placeholder="Ej: El cliente quiere comprar, cotizar o pide información de planes o precios." class="w-full resize-none rounded-xl border-border bg-card text-sm text-ink focus:border-vino focus:ring-vino/30"></textarea>
+                    </label>
+                </section>
 
                 <!-- Etapas -->
                 <section>

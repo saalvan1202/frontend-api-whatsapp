@@ -35,13 +35,24 @@ class CrmController extends Controller
         $user = $this->permitir('crm.ver');
         $cuenta = $user->cuentaId();
 
-        $embudos = Embudo::deCuenta($cuenta)->where('activo', true)->get(['id', 'nombre', 'tipo', 'color']);
-        $actual = $embudos->firstWhere('id', (int) $request->query('embudo')) ?? $embudos->first();
+        $embudos = Embudo::deCuenta($cuenta)->where('activo', true)->get(['id', 'nombre', 'prefijo', 'tipo', 'color']);
+        $puedeCola = $user->tienePermiso('crm.todos');
+
+        // Se entra al embudo elegido (o a la cola); se recuerda la última elección.
+        $pedido = $request->query('embudo', session('crm.embudo'));
+        $enCola = $pedido === 'cola' && $puedeCola;
+        $actual = $enCola ? null : ($embudos->firstWhere('id', (int) $pedido) ?? $embudos->first());
+        session(['crm.embudo' => $enCola ? 'cola' : $actual?->id]);
 
         $etapas = [];
         $casos = [];
         $embudo = null;
-        if ($actual) {
+        if ($enCola) {
+            $casos = Caso::visiblesPara($user)->where('estado', 'cola')
+                ->with(['contacto:id,nombre,telefono,jid', 'asignado:id,name,apellido_paterno'])
+                ->orderByDesc('updated_at')->limit(300)->get()
+                ->map(fn (Caso $c) => $this->json($c))->values();
+        } elseif ($actual) {
             $embudo = Embudo::with('etapas')->find($actual->id);
             $etapas = $embudo->etapas->map(fn (Etapa $e) => ['id' => $e->id, 'nombre' => $e->nombre, 'color' => $e->color, 'tipo' => $e->tipo])->values();
 
@@ -61,7 +72,7 @@ class CrmController extends Controller
                         ->orWhereHas('contacto', fn ($c) => $c->whereRaw('LOWER(nombre) LIKE ?', [$like])
                             ->when($digitos !== '', fn ($c) => $c->orWhere('telefono', 'like', "%{$digitos}%"))));
                 })
-                ->with(['contacto:id,nombre,telefono,jid', 'asignado:id,name,apellido_paterno'])
+                ->with(['contacto:id,nombre,telefono,jid', 'asignado:id,name,apellido_paterno', 'embudo:id,prefijo'])
                 ->orderByDesc('updated_at')
                 ->limit(self::MAX_POR_ETAPA * max(1, count($etapas)))
                 ->get()
@@ -77,6 +88,9 @@ class CrmController extends Controller
             'equipo' => $this->equipo($cuenta),
             'dispositivos' => $user->dispositivosPermitidos()->orderBy('created_at')->get(['instancia', 'nombre_perfil', 'numero'])
                 ->map(fn ($d) => ['instancia' => $d->instancia, 'nombre' => $d->nombre_perfil ?: ($d->numero ? '+'.$d->numero : 'Número')]),
+            'vista' => $enCola ? 'cola' : 'embudo',
+            'colaTotal' => $puedeCola ? Caso::where('id_cuenta', $cuenta)->where('estado', 'cola')->count() : null,
+            'colaActiva' => \App\Models\CrmAjuste::de($cuenta)->cola_activa,
             'filtros' => ['q' => $request->query('q', ''), 'asignado' => $request->query('asignado')],
             'puede' => [
                 'gestionar' => $user->tienePermiso('crm.gestionar'),
@@ -144,7 +158,7 @@ class CrmController extends Controller
             'campos' => $data['campos'] ?? [],
         ], $user);
 
-        return response()->json(['caso' => $this->json($caso->fresh(['contacto', 'asignado']))], 201);
+        return response()->json(['caso' => $this->json($caso->fresh(['contacto', 'asignado', 'embudo']))], 201);
     }
 
     /** Detalle para el panel lateral: datos, campos e historial. */
@@ -166,8 +180,9 @@ class CrmController extends Controller
 
         return response()->json([
             'caso' => $this->json($caso),
-            'embudo' => ['id' => $caso->embudo->id, 'nombre' => $caso->embudo->nombre, 'campos' => $caso->embudo->campos ?? []],
-            'etapas' => $caso->embudo->etapas->map(fn ($e) => ['id' => $e->id, 'nombre' => $e->nombre, 'color' => $e->color, 'tipo' => $e->tipo]),
+            'embudo' => $caso->embudo ? ['id' => $caso->embudo->id, 'nombre' => $caso->embudo->nombre, 'campos' => $caso->embudo->campos ?? []] : null,
+            'etapas' => $caso->embudo ? $caso->embudo->etapas->map(fn ($e) => ['id' => $e->id, 'nombre' => $e->nombre, 'color' => $e->color, 'tipo' => $e->tipo]) : [],
+            'embudos' => Embudo::deCuenta($caso->id_cuenta)->where('activo', true)->get(['id', 'nombre', 'color']),
             'eventos' => $eventos,
             'otrosCasos' => $caso->id_contacto
                 ? Caso::visiblesPara($user)->where('id_contacto', $caso->id_contacto)->where('casos.id', '!=', $caso->id)
@@ -215,6 +230,28 @@ class CrmController extends Controller
         return response()->json(['caso' => $this->json($caso->fresh(['contacto', 'asignado']))]);
     }
 
+    /** Envía el caso a un embudo: desde la cola (elegido por una persona) o cambiándolo de embudo. */
+    public function ubicar(Request $request, Caso $caso)
+    {
+        $user = $this->permitir('crm.gestionar');
+        $this->visible($caso, $user);
+        $data = $request->validate(['id_embudo' => 'required|integer', 'id_etapa' => 'nullable|integer']);
+
+        $embudo = Embudo::where('id_cuenta', $user->cuentaId())->findOrFail($data['id_embudo']);
+        $etapa = isset($data['id_etapa']) ? Etapa::where('id_embudo', $embudo->id)->findOrFail($data['id_etapa']) : null;
+        if ($caso->id_embudo === $embudo->id) {
+            return response()->json(['caso' => $this->json($caso->fresh(['contacto', 'asignado', 'embudo']))]);
+        }
+
+        // Al sacarlo de la cola, queda a cargo de quien lo ubicó si no tenía responsable.
+        if ($caso->estado === 'cola' && ! $caso->id_asignado) {
+            $caso->update(['id_asignado' => $user->id]);
+        }
+        $this->crm->ubicar($caso, $embudo, $etapa, $user);
+
+        return response()->json(['caso' => $this->json($caso->fresh(['contacto', 'asignado', 'embudo']))]);
+    }
+
     public function nota(Request $request, Caso $caso)
     {
         $user = $this->permitir('crm.ver');
@@ -244,7 +281,7 @@ class CrmController extends Controller
 
         $contacto = Contacto::where('id_cuenta', $dispositivo->id_usuario)->where('jid', $jid)->first();
         $casos = $contacto
-            ? Caso::visiblesPara($user)->where('id_contacto', $contacto->id)->with(['contacto', 'asignado', 'embudo:id,nombre', 'etapa:id,nombre,color'])
+            ? Caso::visiblesPara($user)->where('id_contacto', $contacto->id)->with(['contacto', 'asignado', 'embudo:id,nombre,prefijo', 'etapa:id,nombre,color'])
                 ->orderByRaw("CASE WHEN estado = 'abierto' THEN 0 ELSE 1 END")->latest()->limit(20)->get()
                 ->map(fn ($c) => $this->json($c) + ['embudo' => $c->embudo?->nombre, 'etapa' => $c->etapa?->nombre, 'etapaColor' => $c->etapa?->color])
             : [];
@@ -266,8 +303,10 @@ class CrmController extends Controller
     {
         return [
             'id' => $c->id,
+            'codigo' => $c->codigo(),
             'titulo' => $c->titulo,
             'idEmbudo' => $c->id_embudo,
+            'clasificacion' => $c->clasificacion ? array_intersect_key($c->clasificacion, array_flip(['estado', 'motivo', 'origen', 'mensajes', 'intentos', 'ultimo'])) : null,
             'idEtapa' => $c->id_etapa,
             'estado' => $c->estado,
             'valor' => $c->valor !== null ? (float) $c->valor : null,

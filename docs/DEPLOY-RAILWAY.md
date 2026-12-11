@@ -64,6 +64,7 @@ MAIL_HOST=live.smtp.mailtrap.io
 MAIL_PORT=587
 MAIL_USERNAME=api
 MAIL_PASSWORD=   # API token de Mailtrap (Producción), no se sube al repo
+GEMINI_API_KEY=  # IA de la cola de entrada del CRM (Google AI Studio), no se sube al repo
 MAIL_ENCRYPTION=tls
 MAIL_FROM_ADDRESS="gerencia@prime-code.net"
 MAIL_FROM_NAME="Prime Code"

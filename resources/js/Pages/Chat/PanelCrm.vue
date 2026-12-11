@@ -130,12 +130,13 @@ const alActualizar = (c) => {
                             @click="detalleId = c.id"
                         >
                             <p class="flex items-start justify-between gap-2">
-                                <span class="font-semibold text-ink">{{ c.titulo }}</span>
+                                <span class="font-semibold text-ink"><span class="mr-1 text-xs tabular-nums text-ink/40">{{ c.codigo }}</span>{{ c.titulo }}</span>
                                 <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="ESTADOS_CASO[c.estado][1]">{{ ESTADOS_CASO[c.estado][0] }}</span>
                             </p>
                             <p class="mt-1 flex items-center gap-2 text-xs text-ink/60">
-                                {{ c.embudo }}
-                                <span class="flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold" :class="color(c.etapaColor).suave">{{ c.etapa }}</span>
+                                {{ c.embudo || 'Cola de entrada' }}
+                                <span v-if="c.etapa" class="flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold" :class="color(c.etapaColor).suave">{{ c.etapa }}</span>
+                                <span v-else-if="c.clasificacion?.motivo" class="truncate text-ink/40">{{ c.clasificacion.motivo }}</span>
                                 <span v-if="c.valor" class="ml-auto tabular-nums">{{ dinero(c.valor) }}</span>
                             </p>
                             <p v-if="c.asignado" class="mt-1 text-xs text-ink/40">Responsable: {{ c.asignado.nombre }}</p>
