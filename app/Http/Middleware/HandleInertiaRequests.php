@@ -33,6 +33,12 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'auth' => [
                 'user' => $request->user(),
+                // Admin de la cuenta o colaborador: el menú y el chat muestran solo lo permitido.
+                'esAdmin' => fn () => $request->user()?->esAdmin() ?? false,
+                'esSuperAdmin' => fn () => $request->user()?->esSuperAdmin() ?? false,
+                'permisos' => fn () => $request->user()?->permisos() ?? [],
+                'area' => fn () => $request->user()?->rol?->nombre,
+                'cuenta' => fn () => $request->user()?->id_cuenta ? $request->user()->cuenta?->nombreCompleto() : null,
             ],
             'flash' => [
                 'message' => fn () => $request->session()->get('message'),

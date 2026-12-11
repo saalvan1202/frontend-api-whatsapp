@@ -112,4 +112,26 @@ return [
 
     'password_timeout' => 10800,
 
+    /*
+    | Validación de la sesión con un código OTP enviado por correo. Se pide al registrarse y cada vez que
+    | se inicia sesión desde un navegador nuevo; ese navegador queda confiable `dias_confianza` días.
+    | Requiere que el correo funcione (MAIL_MAILER). AUTH_OTP=false lo desactiva.
+    */
+    'otp' => [
+        'activo' => env('AUTH_OTP', true),
+        'minutos' => 10,          // vigencia del código
+        'intentos' => 5,          // intentos antes de pedir uno nuevo
+        'dias_confianza' => 30,
+    ],
+
+    // Super admin (usuario "admin"). Se crea con: php artisan db:seed --class=SuperAdminSeeder
+    'super_admin' => [
+        // Correo donde recibe el OTP. Sin él, en su primer ingreso registra uno desde la pantalla del código,
+        // pero solo en entorno local: en producción hay que definirlo (si no, nadie podría tomar la cuenta con admin/admin).
+        'email' => env('SUPER_ADMIN_EMAIL'),
+    ],
+
+    // Días que dura el enlace de invitación de un colaborador.
+    'invitacion_dias' => 3,
+
 ];

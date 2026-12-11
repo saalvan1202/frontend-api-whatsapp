@@ -42,7 +42,7 @@ const submit = () => {
         <FieldLabel for="email">
           Usuario / Correo
         </FieldLabel>
-        <Input id="email" type="email" placeholder="usuario@primecode.io" required v-model="form.email" />
+        <Input id="email" type="text" autocomplete="username" placeholder="usuario@primecode.io o tu usuario" required v-model="form.email" />
       </Field>
 
       <Field>

@@ -14,6 +14,10 @@ import {
 } from '@/Components/ui/dropdown-menu';
 import { isDark, toggleTheme } from '@/composables/useTheme';
 
+defineProps({
+    completo: { type: Boolean, default: false },
+});
+
 const user = computed(() => usePage().props.auth.user);
 const initial = computed(() => (user.value?.name || '?').charAt(0).toUpperCase());
 </script>
@@ -75,7 +79,11 @@ const initial = computed(() => (user.value?.name || '?').charAt(0).toUpperCase()
             </header>
 
             <!-- Page Content -->
-            <div class="flex-1 max-w-7xl mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 relative z-0 overflow-y-auto custom-scrollbar">
+            <!-- `completo`: sin márgenes ni ancho máximo (lo usa el chat, que ocupa toda la pantalla). -->
+            <div
+                class="flex-1 w-full relative z-0"
+                :class="completo ? 'overflow-hidden' : 'max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto custom-scrollbar'"
+            >
                 <slot />
             </div>
         </SidebarInset>

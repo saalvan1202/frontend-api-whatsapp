@@ -17,6 +17,7 @@ const form = useForm({
     email: '',
     apellido_paterno:'',
     apellido_materno:'',
+    telefono: '51',
     password: '',
     password_confirmation: '',
 });
@@ -57,6 +58,7 @@ const props = defineProps<{
             Correo Corporativo
           </FieldLabel>
           <Input id="email" type="email" placeholder="usuario@primecode.io" required v-model="form.email"/>
+          <p v-if="form.errors.email" class="text-xs text-red-600">{{ form.errors.email }}</p>
         </Field>
 
         <Field>
@@ -73,6 +75,17 @@ const props = defineProps<{
           <Input id="apellido_materno" type="text" placeholder="Smith" required v-model="form.apellido_materno"/>
         </Field>
 
+        <Field class="sm:col-span-2">
+          <FieldLabel for="telefono">
+            Celular (WhatsApp)
+          </FieldLabel>
+          <Input id="telefono" type="tel" inputmode="tel" autocomplete="tel" placeholder="51 999 999 999" required v-model="form.telefono"/>
+          <FieldDescription class="text-xs">
+            Con código de país. Te enviaremos la confirmación de tu cuenta por WhatsApp.
+          </FieldDescription>
+          <p v-if="form.errors.telefono" class="text-xs text-red-600">{{ form.errors.telefono }}</p>
+        </Field>
+
         <Field>
           <FieldLabel for="password">
             Contraseña
@@ -81,6 +94,7 @@ const props = defineProps<{
           <FieldDescription class="text-xs">
             Mínimo 8 caracteres.
           </FieldDescription>
+          <p v-if="form.errors.password" class="text-xs text-red-600">{{ form.errors.password }}</p>
         </Field>
 
         <Field>

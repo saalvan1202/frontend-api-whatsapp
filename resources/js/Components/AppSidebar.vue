@@ -1,11 +1,18 @@
 <script setup>
-import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { Link, usePage } from '@inertiajs/vue3';
 import { 
     LayoutDashboard, 
     User, 
     ChevronRight,
     Shield,
     BookOpen,
+    MessageCircle,
+    Users,
+    Gauge,
+    RadioTower,
+    Building2,
+    UserCog,
 } from 'lucide-vue-next';
 import Whatsapp from '@/Icons/Whatsapp.vue';
 import {
@@ -28,10 +35,22 @@ import {
     CollapsibleTrigger,
 } from '@/Components/ui/collapsible';
 
-const navigation = [
+// Un colaborador solo ve el chat y su perfil; el resto es del administrador de la cuenta.
+const esAdmin = computed(() => usePage().props.auth.esAdmin);
+
+const navegacionAdmin = [
+    { name: 'Chat', href: route('chat'), icon: MessageCircle, current: route().current('chat') },
     { name: 'Dashboard', href: route('dashboard'), icon: LayoutDashboard, current: route().current('dashboard') },
-    { name: 'Roles', href: route('roles'), icon: Shield, current: route().current('roles') },
-    { name: 'API Whatsapp', 
+    { name: 'Equipo',
+        href: '#',
+        icon: Users,
+        current: route().current('usuarios*') || route().current('roles*'),
+        items: [
+            { title: 'Colaboradores', url: route('usuarios'), current: route().current('usuarios*') },
+            { title: 'Áreas y permisos', url: route('roles'), current: route().current('roles*') },
+        ],
+    },
+    { name: 'API Whatsapp',
         href: '#', 
         icon: Whatsapp, 
         current: route().current('dispositivos*') || route().current('estados*'),
@@ -51,9 +70,26 @@ const navigation = [
     { name: 'Perfil', href: route('profile.edit'), icon: User, current: route().current('profile.edit') },
 ];
 
-const resources = [
-    { name: 'Documentación API', href: route('api-docs'), icon: BookOpen, current: route().current('api-docs') },
+const navegacionColaborador = [
+    { name: 'Chat', href: route('chat'), icon: MessageCircle, current: route().current('chat') },
+    { name: 'Perfil', href: route('profile.edit'), icon: User, current: route().current('profile.edit') },
 ];
+
+const navigation = computed(() => (esAdmin.value ? navegacionAdmin : navegacionColaborador));
+
+// Panel de la plataforma: solo el super admin.
+const plataforma = computed(() => (usePage().props.auth.esSuperAdmin
+    ? [
+        { name: 'Panel general', href: route('super.panel'), icon: Gauge, current: route().current('super.panel') },
+        { name: 'Usuarios', href: route('super.usuarios'), icon: UserCog, current: route().current('super.usuarios*') },
+        { name: 'Canales', href: route('super.canales'), icon: RadioTower, current: route().current('super.canales*') },
+        { name: 'WhatsApp Business', href: route('super.waba'), icon: Building2, current: route().current('super.waba*') },
+    ]
+    : []));
+
+const resources = computed(() => (esAdmin.value
+    ? [{ name: 'Documentación API', href: route('api-docs'), icon: BookOpen, current: route().current('api-docs') }]
+    : []));
 
 </script>
 
@@ -61,7 +97,7 @@ const resources = [
     <Sidebar collapsible="icon" variant="sidebar" class="border-r border-sidebar-border">
         <!-- Logo Section -->
         <SidebarHeader class="h-20 flex items-center justify-center flex-shrink-0">
-            <Link :href="route('dashboard')" class="flex items-center justify-center w-full px-4 group-data-[collapsible=icon]:px-0">
+            <Link :href="esAdmin ? route('dashboard') : route('chat')" class="flex items-center justify-center w-full px-4 group-data-[collapsible=icon]:px-0">
                 <img
                     src="/images/brand/prime-code-logo.png"
                     alt="Prime Code"
@@ -87,6 +123,29 @@ const resources = [
 
         <!-- Navigation Section -->
         <SidebarContent class="mt-4">
+            <!-- Plataforma (super admin) -->
+            <SidebarGroup v-if="plataforma.length">
+                <SidebarGroupLabel class="px-4 text-ink/40 font-semibold uppercase tracking-[0.18em] text-[10px]">
+                    Super admin
+                </SidebarGroupLabel>
+                <SidebarGroupContent>
+                    <SidebarMenu class="px-2 space-y-1">
+                        <SidebarMenuItem v-for="item in plataforma" :key="item.name">
+                            <SidebarMenuButton
+                                as-child
+                                :is-active="item.current"
+                                class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-10 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-semibold group-data-[collapsible=icon]:before:hidden"
+                            >
+                                <Link :href="item.href" class="flex items-center gap-3">
+                                    <component :is="item.icon" class="size-5" />
+                                    <span class="font-medium">{{ item.name }}</span>
+                                </Link>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    </SidebarMenu>
+                </SidebarGroupContent>
+            </SidebarGroup>
+
             <SidebarGroup>
                 <SidebarGroupLabel class="px-4 text-ink/40 font-semibold uppercase tracking-[0.18em] text-[10px]">
                     Menú Principal
@@ -138,7 +197,7 @@ const resources = [
             </SidebarGroup>
 
             <!-- Resources Group -->
-            <SidebarGroup>
+            <SidebarGroup v-if="resources.length">
                 <SidebarGroupLabel class="px-4 text-ink/40 font-semibold uppercase tracking-[0.18em] text-[10px]">
                     Recursos
                 </SidebarGroupLabel>

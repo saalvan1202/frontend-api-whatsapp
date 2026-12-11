@@ -3,49 +3,69 @@
 namespace App\Http\Controllers;
 
 use App\Models\Dispositivos;
+use App\Services\EvolutionApi;
 use DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
 class DispositivoController extends Controller
 {
     private $apiKey;
+    private $apiUrl;
     private $baseUrl;
 
     public function __construct()
     {
         $this->apiKey = config('services.whatsapp.key');
-        $this->baseUrl = rtrim(config('services.whatsapp.url'), '/') . "/instance";
+        $this->apiUrl = rtrim(config('services.whatsapp.url'), '/');
+        $this->baseUrl = $this->apiUrl . "/instance";
     }
 
     public function index()
     {
         $dispositivosApp = Dispositivos::where("id_usuario", Auth::id())->get();
 
-        $response = Http::withHeaders([
-            "apiKey" => $this->apiKey,
-        ])->get("{$this->baseUrl}/fetchInstances");
+        try {
+            $response = Http::withHeaders([
+                "apiKey" => $this->apiKey,
+            ])->get("{$this->baseUrl}/fetchInstances");
+            $apiOk = $response->successful();
+        } catch (\Throwable $e) {
+            $apiOk = false;
+        }
 
-        $apiOk = $response->successful();
-        $collection = $apiOk ? collect($response->json()) : collect();
+        $collection = $apiOk ? collect($response->json())->keyBy('name') : collect();
+
+        // Si la API respondió, las instancias que ya no existen en ella no se muestran.
+        if ($apiOk) {
+            $dispositivosApp = $dispositivosApp->filter(fn ($d) => $collection->has($d->instancia))->values();
+        }
 
         foreach ($dispositivosApp as $dispositivo) {
-            $remote = $collection->firstWhere('name', $dispositivo->instancia);
+            $remote = $collection->get($dispositivo->instancia);
 
-            // Siempre se envían todos los campos, aunque la instancia no exista en la API.
+            // Siempre se envían todos los campos. Sin API se usa lo último que guardó el webhook.
             $dispositivo->name = $dispositivo->instancia;
-            $dispositivo->profileName = $remote['profileName'] ?? null;
-            $dispositivo->ownerJid = isset($remote['ownerJid']) ? explode('@', $remote['ownerJid'])[0] : null;
-            $dispositivo->connectionStatus = $remote
-                ? ($remote['connectionStatus'] ?? 'close')
-                : ($apiOk ? 'missing' : 'unknown');
+            $dispositivo->profileName = $remote['profileName'] ?? $dispositivo->nombre_perfil;
+            $dispositivo->ownerJid = isset($remote['ownerJid']) ? explode('@', $remote['ownerJid'])[0] : $dispositivo->numero;
+            $dispositivo->connectionStatus = $remote ? ($remote['connectionStatus'] ?? 'close') : 'unknown';
+            $dispositivo->profilePicUrl = $remote['profilePicUrl'] ?? $dispositivo->foto;
+            // Contadores de la API: { Message, Contact, Chat }.
+            $dispositivo->contadores = [
+                'mensajes' => $remote['_count']['Message'] ?? null,
+                'contactos' => $remote['_count']['Contact'] ?? null,
+                'chats' => $remote['_count']['Chat'] ?? null,
+            ];
         }
 
         return Inertia::render("Dispositivos", [
-            "dispositivos" => $dispositivosApp
+            "dispositivos" => $dispositivosApp,
+            // Super admin: un solo número (el del negocio).
+            "limite" => Auth::user()->esSuperAdmin() ? 1 : null,
         ]);
     }
 
@@ -54,6 +74,11 @@ class DispositivoController extends Controller
         $request->validate([
             'instanceName' => 'required|string|max:255',
         ]);
+
+        // El super admin tiene un solo número: el del negocio, que usa el sistema para escribir a los clientes.
+        if (Auth::user()->esSuperAdmin() && Dispositivos::where('id_usuario', Auth::id())->exists()) {
+            return back()->withErrors(['error' => 'El super admin solo puede tener un número: el del negocio. Elimina el actual para conectar otro.']);
+        }
 
         $token = bin2hex(random_bytes(16));
 
@@ -64,7 +89,8 @@ class DispositivoController extends Controller
                     "profileName" => $request->instanceName,
                     "token" => $token,
                     "qrcode" => true,
-                    "integration" => "WHATSAPP-BAILEYS"
+                    "integration" => "WHATSAPP-BAILEYS",
+                    "webhook" => EvolutionApi::webhookConfig(),
                 ]);
 
         if (!$response->successful()) {
@@ -79,6 +105,7 @@ class DispositivoController extends Controller
                 Dispositivos::create([
                     "instancia" => $response["instance"]["instanceName"],
                     "estado" => 'A',
+                    "estado_conexion" => 'close',
                     "id_usuario" => Auth::id(),
                 ]);
 
@@ -107,18 +134,18 @@ class DispositivoController extends Controller
     public function destroy($instanceName)
     {
         // Solo el dueño puede eliminar su dispositivo.
-        $dispositivo = Dispositivos::where('instancia', $instanceName)
-            ->where('id_usuario', Auth::id())
-            ->firstOrFail();
+        $dispositivo = $this->propio($instanceName);
 
         $response = Http::withHeaders([
             "apiKey" => $this->apiKey,
         ])->delete("{$this->baseUrl}/delete/{$instanceName}");
 
-        // 404 = la instancia ya no existe en la API: igual se limpia el registro local.
-        if ($response->successful() || $response->status() === 404) {
+        // 404 = la instancia ya no existe en la API. Si la API respondió otro error,
+        // se confirma con fetchInstances: si ya no está, igual se limpia el registro local.
+        if ($response->successful() || $response->status() === 404 || !$this->existeEnApi($instanceName)) {
             $dispositivo->delete();
             Cache::forget('dashboard:' . Auth::id());
+            Cache::forget(WhatsappWebhookController::qrKey($instanceName));
             return redirect()->back()->with("message", "Instancia eliminada correctamente");
         }
 
@@ -127,35 +154,68 @@ class DispositivoController extends Controller
 
     public function conectar($instanceName)
     {
-        $qrData = $this->getQrCodeData($instanceName);
+        $dispositivo = $this->propio($instanceName);
+
+        // Las instancias creadas antes del webhook (o en otra versión de la API) lo reciben aquí.
+        app(EvolutionApi::class)->setWebhook($instanceName);
+
+        $qrData = $this->getQrCodeData($dispositivo);
 
         return Inertia::render("Dispositivos/Pages/Conectar", [
             "instanceName" => $instanceName,
             "qr" => $qrData['base64'] ?? null,
+            "conectado" => $qrData['conectado'] ?? false,
             "error" => $qrData['error'] ?? null
         ]);
     }
 
     public function refreshQr($instanceName)
     {
-        $qrData = $this->getQrCodeData($instanceName);
+        $qrData = $this->getQrCodeData($this->propio($instanceName));
 
         return response()->json($qrData);
     }
 
-    private function getQrCodeData($instanceName)
+    /**
+     * Estado que guardó el webhook y el último QR que mandó la API. La pantalla de conexión lo consulta cada pocos segundos.
+     */
+    public function estado($instanceName)
+    {
+        $dispositivo = $this->propio($instanceName);
+
+        return response()->json([
+            'estado' => $dispositivo->estado_conexion,
+            'numero' => $dispositivo->numero,
+            'nombre' => $dispositivo->nombre_perfil,
+            'qr' => Cache::get(WhatsappWebhookController::qrKey($instanceName)),
+        ]);
+    }
+
+    private function getQrCodeData(Dispositivos $dispositivo)
     {
         try {
             $response = Http::withHeaders([
                 "apiKey" => $this->apiKey,
-            ])->get("{$this->baseUrl}/connect/{$instanceName}");
+            ])->get("{$this->baseUrl}/connect/{$dispositivo->instancia}");
 
-            $data = $response->json();
+            $data = $response->json() ?? [];
 
-            // La API suele devolver { "base64": "..." } o similar
+            // Ya conectado: la API responde { instance: { instanceName, state: "open" } }.
+            if (data_get($data, 'instance.state') === 'open') {
+                $dispositivo->update(['estado_conexion' => 'open']);
+                return ["success" => true, "conectado" => true, "base64" => null];
+            }
+
+            // Sin conectar: { pairingCode, code, base64, count }. `code` es el texto del QR, no una imagen.
+            $base64 = $data['base64'] ?? null;
+            if ($base64) {
+                $dispositivo->update(['estado_conexion' => 'connecting']);
+            }
+
             return [
-                "base64" => $data['base64'] ?? $data['code'] ?? null,
-                "success" => $response->successful()
+                "base64" => $base64,
+                "conectado" => false,
+                "success" => $response->successful() && (bool) $base64,
             ];
         } catch (\Exception $e) {
             return [
@@ -167,15 +227,38 @@ class DispositivoController extends Controller
 
     public function desconectar($instanceName)
     {
+        $dispositivo = $this->propio($instanceName);
+
         $response = Http::withHeaders([
             "apiKey" => $this->apiKey,
         ])->delete("{$this->baseUrl}/logout/{$instanceName}");
 
         if ($response->successful()) {
+            $dispositivo->update(['estado_conexion' => 'close']);
             Cache::forget('dashboard:' . Auth::id());
             return redirect()->back()->with("message", "Instancia desconectada correctamente");
         }
 
         return redirect()->back()->withErrors(['error' => 'Error al desconectar la instancia']);
+    }
+
+    // Dispositivo del usuario actual (404 si no es suyo).
+    private function propio(string $instanceName): Dispositivos
+    {
+        return Dispositivos::where('instancia', $instanceName)
+            ->where('id_usuario', Auth::id())
+            ->firstOrFail();
+    }
+
+    private function existeEnApi(string $instanceName): bool
+    {
+        try {
+            $response = Http::withHeaders(["apiKey" => $this->apiKey])->get("{$this->baseUrl}/fetchInstances");
+        } catch (\Throwable $e) {
+            return true; // Sin respuesta no se puede confirmar: se conserva el registro.
+        }
+
+        return !$response->successful()
+            || collect($response->json())->contains(fn ($i) => ($i['name'] ?? null) === $instanceName);
     }
 }

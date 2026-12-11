@@ -35,6 +35,10 @@ return [
     'whatsapp' => [
         'url' => env('WHATSAPP_API_URL', 'https://api-whatsapp.prime-code.net'),
         'key' => env('WHATSAPP_API_KEY'),
+        // Webhook por instancia (QRCODE_UPDATED, CONNECTION_UPDATE). La API lo envía con el header X-Webhook-Secret.
+        // Si la URL queda vacía se usa route('webhooks.whatsapp'), que se arma con APP_URL.
+        'webhook_url' => env('WHATSAPP_WEBHOOK_URL'),
+        'webhook_secret' => env('WHATSAPP_WEBHOOK_SECRET'),
     ],
 
 ];

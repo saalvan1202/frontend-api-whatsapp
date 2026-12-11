@@ -2,7 +2,7 @@ import { h } from 'vue'
 import { router } from '@inertiajs/vue3'
 import { Checkbox } from '@/Components/ui/checkbox'
 import { Button } from '@/Components/ui/button'
-import { ArrowUpDown, MoreHorizontal } from 'lucide-vue-next'
+import { ArrowUpDown, MoreHorizontal, UserRound } from 'lucide-vue-next'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,7 +13,7 @@ import {
 } from '@/Components/ui/dropdown-menu'
 
 // Estados posibles: open | connecting | close (API), missing (ya no existe en la API), unknown (API sin respuesta).
-const STATUS = {
+export const STATUS = {
   open: { label: 'Conectado', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200', dot: 'bg-emerald-500' },
   connecting: { label: 'Conectando', cls: 'bg-amber-50 text-amber-700 ring-amber-200', dot: 'bg-amber-500' },
   close: { label: 'Desconectado', cls: 'bg-surface text-ink/70 ring-border', dot: 'bg-cacao/40' },
@@ -23,7 +23,7 @@ const STATUS = {
 // Texto para el nombre cuando la API aún no lo tiene.
 const PENDING = { close: 'Sin vincular', connecting: 'Sin vincular', missing: 'Instancia eliminada' }
 
-export const getColumns = ({ onEdit }) => [
+export const getColumns = ({ onEdit, onProfile }) => [
   {
     id: 'select',
     header: ({ table }) => h(Checkbox, {
@@ -50,9 +50,19 @@ export const getColumns = ({ onEdit }) => [
     },
     cell: ({ row }) => {
       const name = row.getValue('profileName')
-      return name
+      const foto = row.original.profilePicUrl
+      const avatar = foto
+        ? h('img', { src: foto, alt: '', class: 'h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-border', referrerpolicy: 'no-referrer' })
+        : h('div', { class: 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-ink/40' }, h(UserRound, { class: 'h-4 w-4' }))
+      const label = name
         ? h('div', { class: 'font-medium text-ink' }, name)
         : h('div', { class: 'text-ink/45 italic' }, PENDING[row.original.connectionStatus] || 'Sin nombre')
+      return h('button', {
+        type: 'button',
+        class: 'flex items-center gap-3 text-left hover:opacity-80',
+        title: 'Ver perfil',
+        onClick: () => onProfile(row.original),
+      }, [avatar, label])
     },
   },
   {
@@ -100,6 +110,12 @@ export const getColumns = ({ onEdit }) => [
           }),
           h(DropdownMenuContent, { align: 'end', class: 'bg-card border-border text-ink shadow-soft min-w-40' }, {
             default: () => [
+              h(DropdownMenuItem, {
+                class: 'focus:bg-surface focus:text-vino cursor-pointer',
+                onClick: () => onProfile(dispositivo),
+              }, {
+                default: () => 'Ver perfil'
+              }),
               ...(canConnect ? [
               h(DropdownMenuItem, {
                 class: 'focus:bg-surface focus:text-vino cursor-pointer font-bold',

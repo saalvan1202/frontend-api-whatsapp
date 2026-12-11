@@ -56,11 +56,31 @@ RAILPACK_SKIP_MIGRATIONS=true
 WHATSAPP_API_URL=https://api-whatsapp.prime-code.net
 WHATSAPP_API_KEY=   # la API key global (no se sube al repo)
 
-# Correo (solo para "olvidé mi contraseña"; con log no se envía nada)
-MAIL_MAILER=log
-MAIL_FROM_ADDRESS="no-reply@prime-code.net"
-MAIL_FROM_NAME="${APP_NAME}"
+# Correo: OBLIGATORIO. Envía el código OTP de inicio de sesión, las invitaciones a colaboradores
+# y "olvidé mi contraseña". Con MAIL_MAILER=log nadie recibe el código y no se puede entrar.
+# Proveedor: Mailtrap (Email Sending, envío real). Usuario fijo "api", contraseña = API token de Producción.
+MAIL_MAILER=smtp
+MAIL_HOST=live.smtp.mailtrap.io
+MAIL_PORT=587
+MAIL_USERNAME=api
+MAIL_PASSWORD=   # API token de Mailtrap (Producción), no se sube al repo
+MAIL_ENCRYPTION=tls
+MAIL_FROM_ADDRESS="gerencia@prime-code.net"
+MAIL_FROM_NAME="Prime Code"
+
+# Código OTP por correo en navegadores nuevos (true por defecto). Solo ponlo en false si aún no hay correo.
+AUTH_OTP=true
+
+# Super admin (usuario "admin"): opcional, su correo real. Entra sin código OTP.
+SUPER_ADMIN_EMAIL=
 ```
+
+- **Super admin**: después del primer deploy con esta versión, crea el usuario una vez desde la consola de Railway:
+  `php artisan db:seed --class=SuperAdminSeeder --force` (usuario `admin`, contraseña `admin`).
+  **El super admin entra sin código OTP: cambia la contraseña `admin` en Perfil antes de publicar**, es lo único que protege el panel.
+- Los canales de correo del panel del super admin reemplazan a `MAIL_*` cuando hay uno activo; `MAIL_*` queda como respaldo.
+
+- **Antes de desplegar el módulo de equipo, configura el correo**: tras el deploy, todos los usuarios (también los que ya existían) deben validar su sesión con el código que llega por correo.
 
 - En Laravel 10 la variable de la base es **`DATABASE_URL`** (no `DB_URL`).
 - `${{Postgres.DATABASE_URL}}` es una referencia: Railway la reemplaza por la URL del servicio Postgres. Si tu servicio de base tiene otro nombre, cámbialo.

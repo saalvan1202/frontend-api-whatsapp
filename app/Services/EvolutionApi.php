@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Http;
 class EvolutionApi
 {
     private string $base;
+
     private string $key;
 
     public function __construct()
@@ -50,7 +51,7 @@ class EvolutionApi
      */
     public function sentCounts(array $instances, array $days): array
     {
-        if (!$instances) {
+        if (! $instances) {
             return [];
         }
 
@@ -65,6 +66,7 @@ class EvolutionApi
                         ->post($url, $this->sentQuery($day->copy()->startOfDay(), $day->copy()->endOfDay()));
                 }
             }
+
             return $requests;
         });
 
@@ -97,7 +99,7 @@ class EvolutionApi
     public function sendStatus(string $instance, array $payload): array
     {
         $base = ['mensaje' => null, 'total' => null, 'enviados' => null, 'fallidos' => null,
-                 'numerosFallidos' => [], 'motivos' => [], 'id' => null, 'http' => null];
+            'numerosFallidos' => [], 'motivos' => [], 'id' => null, 'http' => null];
 
         try {
             // Con muchos contactos la API puede tardar varios minutos.
@@ -106,7 +108,7 @@ class EvolutionApi
                 ->timeout(300)
                 ->post("{$this->base}/message/sendStatus/{$instance}", $payload);
         } catch (\Throwable $e) {
-            return ['resultado' => 'error', 'mensaje' => 'No hubo respuesta de la API: ' . $e->getMessage()] + $base;
+            return ['resultado' => 'error', 'mensaje' => 'No hubo respuesta de la API: '.$e->getMessage()] + $base;
         }
 
         $body = $response->json() ?? [];
@@ -132,13 +134,164 @@ class EvolutionApi
         }
 
         // Formato de error general.
-        if (!$response->successful()) {
+        if (! $response->successful()) {
             $message = data_get($body, 'response.message') ?? ($body['message'] ?? null) ?? ($body['error'] ?? null) ?? $response->body();
+
             return ['resultado' => 'error', 'mensaje' => $this->texto($message)] + $base;
         }
 
         // Formato anterior (2xx sin resumen): solo se sabe que la API lo aceptó.
         return ['resultado' => 'enviado', 'id' => data_get($body, 'key.id')] + $base;
+    }
+
+    // ───────────────────────── Webhook ─────────────────────────
+
+    // Eventos que la API manda al webhook de cada instancia (conexión + chat).
+    public const WEBHOOK_EVENTS = ['QRCODE_UPDATED', 'CONNECTION_UPDATE', 'MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'SEND_MESSAGE'];
+
+    public static function webhookConfig(): array
+    {
+        return [
+            'enabled' => true,
+            'url' => config('services.whatsapp.webhook_url') ?: route('webhooks.whatsapp'),
+            'byEvents' => false,
+            'base64' => false,
+            'events' => self::WEBHOOK_EVENTS,
+            'headers' => ['X-Webhook-Secret' => (string) config('services.whatsapp.webhook_secret')],
+        ];
+    }
+
+    /**
+     * POST /webhook/set/{instance}: la API hace upsert, así que se puede llamar cada vez.
+     */
+    public function setWebhook(string $instance): bool
+    {
+        try {
+            $response = $this->http()->post("{$this->base}/webhook/set/{$instance}", ['webhook' => self::webhookConfig()]);
+            if (! $response->successful()) {
+                \Log::warning('No se pudo configurar el webhook de la instancia', [
+                    'instancia' => $instance, 'status' => $response->status(), 'body' => $response->body(),
+                ]);
+            }
+
+            return $response->successful();
+        } catch (\Throwable $e) {
+            \Log::warning('No se pudo configurar el webhook de la instancia', ['instancia' => $instance, 'error' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+
+    // ───────────────────────── Chat ─────────────────────────
+
+    /** POST /chat/findChats: todos los chats con su último mensaje. */
+    public function chats(string $instance): array
+    {
+        return $this->http()->timeout(30)->post("{$this->base}/chat/findChats/{$instance}", (object) [])->throw()->json() ?? [];
+    }
+
+    /** POST /chat/findContacts: contactos guardados de la instancia. */
+    public function contacts(string $instance): array
+    {
+        return $this->http()->timeout(30)->post("{$this->base}/chat/findContacts/{$instance}", (object) [])->throw()->json() ?? [];
+    }
+
+    /** GET /group/fetchAllGroups: nombre (subject) de cada grupo, indexado por jid. */
+    public function groupNames(string $instance): array
+    {
+        $response = $this->http()->timeout(30)->get("{$this->base}/group/fetchAllGroups/{$instance}", ['getParticipants' => 'false']);
+        if (! $response->successful()) {
+            return [];
+        }
+
+        return collect($response->json())->mapWithKeys(fn ($g) => [($g['id'] ?? '') => $g['subject'] ?? null])->filter()->all();
+    }
+
+    /**
+     * POST /chat/findMessages: mensajes de la API, del más nuevo al más viejo.
+     *
+     * @return array{total: int, pages: int, records: array}
+     */
+    public function messages(string $instance, array $where, int $page = 1, int $offset = 30): array
+    {
+        $data = $this->http()->timeout(30)->post("{$this->base}/chat/findMessages/{$instance}", [
+            'where' => $where, 'page' => $page, 'offset' => $offset,
+        ])->throw()->json('messages') ?? [];
+
+        return [
+            'total' => (int) ($data['total'] ?? 0),
+            'pages' => (int) ($data['pages'] ?? 0),
+            'records' => $data['records'] ?? [],
+        ];
+    }
+
+    /**
+     * POST /chat/getBase64FromMediaMessage: descarga el archivo de un mensaje (la API lo busca por key.id).
+     *
+     * @return array{mimetype: ?string, fileName: ?string, base64: string}|null
+     */
+    public function media(string $instance, string $messageId): ?array
+    {
+        $response = $this->http()->timeout(120)->post("{$this->base}/chat/getBase64FromMediaMessage/{$instance}", [
+            'message' => ['key' => ['id' => $messageId]],
+        ]);
+
+        if (! $response->successful() || ! $response->json('base64')) {
+            return null;
+        }
+
+        return [
+            'mimetype' => $response->json('mimetype'),
+            'fileName' => $response->json('fileName'),
+            'base64' => $response->json('base64'),
+        ];
+    }
+
+    /** POST /chat/markMessageAsRead. Cada key: { remoteJid, fromMe, id }. */
+    public function markAsRead(string $instance, array $keys): void
+    {
+        if ($keys) {
+            $this->http()->post("{$this->base}/chat/markMessageAsRead/{$instance}", ['readMessages' => array_values($keys)]);
+        }
+    }
+
+    /**
+     * POST /message/{endpoint}/{instance}: envía un mensaje (sendText, sendMedia, sendSticker, …).
+     * Devuelve el mensaje creado tal como lo guarda la API.
+     */
+    public function send(string $instance, string $endpoint, array $payload): array
+    {
+        $response = $this->http()->timeout(120)->post("{$this->base}/message/{$endpoint}/{$instance}", $payload);
+
+        if (! $response->successful()) {
+            $body = $response->json() ?? [];
+            $message = data_get($body, 'response.message') ?? ($body['message'] ?? null) ?? $response->body();
+            throw new \RuntimeException($this->texto($message) ?: 'La API rechazó el mensaje.');
+        }
+
+        return $response->json() ?? [];
+    }
+
+    // ───────────────────────── Ajustes ─────────────────────────
+
+    /** GET /settings/find. */
+    public function settings(string $instance): array
+    {
+        return $this->http()->get("{$this->base}/settings/find/{$instance}")->throw()->json() ?? [];
+    }
+
+    /** POST /settings/set: la API exige todos los campos, así que se mezclan con los actuales. */
+    public function updateSettings(string $instance, array $changes): array
+    {
+        $current = $this->settings($instance);
+        $payload = array_merge([
+            'rejectCall' => false, 'msgCall' => '', 'groupsIgnore' => false, 'alwaysOnline' => false,
+            'readMessages' => false, 'readStatus' => false, 'syncFullHistory' => false,
+        ], array_intersect_key($current, array_flip(['rejectCall', 'msgCall', 'groupsIgnore', 'alwaysOnline', 'readMessages', 'readStatus', 'syncFullHistory'])), $changes);
+
+        $this->http()->post("{$this->base}/settings/set/{$instance}", $payload)->throw();
+
+        return $payload;
     }
 
     private function texto($value): ?string
@@ -151,6 +304,50 @@ class EvolutionApi
         }
 
         return \Illuminate\Support\Str::limit((string) $value, 500);
+    }
+
+    /**
+     * Mensajes por instancia y día, enviados (fromMe) o recibidos. Para importar el historial de uso.
+     *
+     * @param  Carbon[]  $days
+     * @return array<string, array<string, ?int>>  [instancia][Y-m-d] => total (null si la API falló)
+     */
+    public function dailyCounts(array $instances, array $days, bool $fromMe): array
+    {
+        if (! $instances || ! $days) {
+            return [];
+        }
+
+        $responses = Http::pool(function (Pool $pool) use ($instances, $days, $fromMe) {
+            $requests = [];
+            foreach ($instances as $instance) {
+                foreach ($days as $day) {
+                    $requests[] = $this->pooled($pool, "{$instance}|{$day->toDateString()}")
+                        ->post("{$this->base}/chat/findMessages/{$instance}", [
+                            'where' => [
+                                'key' => ['fromMe' => $fromMe],
+                                'messageTimestamp' => [
+                                    'gte' => $day->copy()->startOfDay()->toIso8601String(),
+                                    'lte' => $day->copy()->endOfDay()->toIso8601String(),
+                                ],
+                            ],
+                            'page' => 1,
+                            'offset' => 1,
+                        ]);
+                }
+            }
+
+            return $requests;
+        });
+
+        $result = [];
+        foreach ($instances as $instance) {
+            foreach ($days as $day) {
+                $result[$instance][$day->toDateString()] = $this->total($responses["{$instance}|{$day->toDateString()}"] ?? null);
+            }
+        }
+
+        return $result;
     }
 
     private function pooled(Pool $pool, string $as)
@@ -170,7 +367,7 @@ class EvolutionApi
 
     private function total($response): ?int
     {
-        if (!$response instanceof \Illuminate\Http\Client\Response || !$response->successful()) {
+        if (! $response instanceof \Illuminate\Http\Client\Response || ! $response->successful()) {
             return null;
         }
 

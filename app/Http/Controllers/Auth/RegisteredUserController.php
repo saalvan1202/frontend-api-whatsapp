@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\WhatsappSistema;
 use App\Providers\RouteServiceProvider;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +38,11 @@ class RegisteredUserController extends Controller
             'apellido_materno' => 'required|string|max:255',
             'email' => 'required|string|lowercase|email|max:255|unique:' . User::class,
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
+            'telefono' => ['required', 'string', 'max:25', function ($attr, $valor, $fail) {
+                if (! WhatsappSistema::normalizar($valor)) {
+                    $fail('Escribe un celular válido con código de país (ej: 51 999 999 999).');
+                }
+            }],
         ]);
 
         $user = User::create([
@@ -45,11 +51,20 @@ class RegisteredUserController extends Controller
             'apellido_paterno' => $request->apellido_paterno,
             'apellido_materno' => $request->apellido_materno,
             'password' => Hash::make($request->password),
+            'telefono' => WhatsappSistema::normalizar($request->telefono),
         ]);
 
         event(new Registered($user));
 
         Auth::login($user);
+
+        // Confirmación por WhatsApp desde el número del negocio, después de responder (no demora el registro).
+        $id = $user->id;
+        dispatch(function () use ($id) {
+            if ($u = User::find($id)) {
+                app(WhatsappSistema::class)->confirmarCuenta($u);
+            }
+        })->afterResponse();
 
         return redirect(RouteServiceProvider::HOME);
     }

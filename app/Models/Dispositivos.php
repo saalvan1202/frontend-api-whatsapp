@@ -14,7 +14,16 @@ class Dispositivos extends Model
         "instancia",
         "id_usuario",
         "estado",
+        "estado_conexion",
+        "numero",
+        "nombre_perfil",
+        "foto",
+        "conectado_en",
         "updated_at",
         "created_at",
+    ];
+
+    protected $casts = [
+        "conectado_en" => "datetime",
     ];
 }

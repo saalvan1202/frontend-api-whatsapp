@@ -76,7 +76,7 @@ export function setupAxiosLoading(axiosInstance) {
             return response;
         },
         (error) => {
-            if (state.activeRequests > 0) {
+            if (!error.config?.silent && state.activeRequests > 0) {
                 state.activeRequests--;
             }
             return Promise.reject(error);
