@@ -38,6 +38,9 @@ class CrmTest extends TestCase
     private function embudoVentas(): Embudo
     {
         $this->actingAs($this->admin)->post('/crm/embudos', ['plantilla' => 'ventas'])->assertSessionHasNoErrors();
+        // La dirección antigua de la configuración lleva a la nueva.
+        $this->get('/crm/embudos')->assertRedirect('/crm/configuracion');
+        $this->get('/crm/configuracion')->assertOk();
 
         return Embudo::with('etapas')->latest('id')->firstOrFail();
     }
