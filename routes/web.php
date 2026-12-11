@@ -138,7 +138,7 @@ Route::middleware(['auth', 'verified'])->prefix('crm')->name('crm')->group(funct
     Route::delete('/casos/{caso}', [CrmController::class, 'destroy'])->name('.casos.destroy');
     Route::get('/chat/{instancia}', [CrmController::class, 'chat'])->name('.chat');
 
-    Route::get('/embudos', [EmbudoController::class, 'index'])->name('.embudos');
+    Route::get('/configuracion', [EmbudoController::class, 'configuracion'])->name('.configuracion');
     Route::post('/embudos', [EmbudoController::class, 'store'])->name('.embudos.store');
     Route::put('/embudos/{embudo}', [EmbudoController::class, 'update'])->name('.embudos.update');
     Route::delete('/embudos/{embudo}', [EmbudoController::class, 'destroy'])->name('.embudos.destroy');

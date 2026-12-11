@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 /**
- * Configuración de embudos: etapas, colores, tipos y campos propios. Permiso "embudos.configurar".
+ * Configuración del pipeline: cola de entrada y cada embudo (etapas, colores, tipos y campos propios). Permiso "embudos.configurar".
  */
 class EmbudoController extends Controller
 {
@@ -24,14 +24,34 @@ class EmbudoController extends Controller
     private const MAX_ETAPAS = 15;
     private const MAX_CAMPOS = 20;
 
-    public function index()
+    /** Configuración del pipeline: la cola de entrada (cada embudo se configura en su propio tablero). */
+    public function configuracion()
     {
         $cuenta = $this->permitir();
 
-        $abiertos = Caso::where('id_cuenta', $cuenta)->where('estado', 'abierto')
+        return Inertia::render('Crm/Configuracion', [
+            'ajustes' => CrmAjuste::de($cuenta)->only(['cola_activa', 'ia_activa']),
+            'iaDisponible' => app(\App\Services\Gemini::class)->disponible(),
+            'colaTotal' => Caso::where('id_cuenta', $cuenta)->where('estado', 'cola')->count(),
+            // Cómo identifica la cola cada embudo (palabras clave y descripción para la IA).
+            'embudos' => Embudo::deCuenta($cuenta)->where('activo', true)->get()->map(fn (Embudo $e) => [
+                'id' => $e->id,
+                'nombre' => $e->nombre,
+                'color' => $e->color,
+                'palabras' => $e->palabrasClave(),
+                'descripcionIa' => $e->entrada['descripcion'] ?? '',
+            ]),
+        ]);
+    }
+
+    /** Datos del editor de un embudo (se abre desde su tablero). */
+    public static function editor(Embudo $e): array
+    {
+        $e->loadMissing('etapas');
+        $abiertos = Caso::where('id_embudo', $e->id)->where('estado', 'abierto')
             ->groupBy('id_etapa')->selectRaw('id_etapa, COUNT(*) AS total')->pluck('total', 'id_etapa');
 
-        $embudos = Embudo::deCuenta($cuenta)->with('etapas')->get()->map(fn (Embudo $e) => [
+        return [
             'id' => $e->id,
             'nombre' => $e->nombre,
             'prefijo' => $e->prefijo,
@@ -43,18 +63,9 @@ class EmbudoController extends Controller
             'campos' => $e->campos ?? [],
             'etapas' => $e->etapas->map(fn (Etapa $et) => [
                 'id' => $et->id, 'nombre' => $et->nombre, 'color' => $et->color, 'tipo' => $et->tipo, 'casos' => (int) ($abiertos[$et->id] ?? 0),
-            ]),
-            'casosAbiertos' => $e->etapas->sum(fn ($et) => (int) ($abiertos[$et->id] ?? 0)),
-        ]);
-
-        return Inertia::render('Crm/Embudos', [
-            'embudos' => $embudos,
-            'plantillas' => PlantillasEmbudo::catalogo(),
-            'colores' => PlantillasEmbudo::COLORES,
-            'tiposCampo' => PlantillasEmbudo::TIPOS_CAMPO,
-            'ajustes' => CrmAjuste::de($cuenta)->only(['cola_activa', 'ia_activa']),
-            'iaDisponible' => app(\App\Services\Gemini::class)->disponible(),
-        ]);
+            ])->values(),
+            'casosAbiertos' => (int) $abiertos->sum(),
+        ];
     }
 
     /** Cola de entrada (un caso por conversación nueva) y clasificación con IA. */
@@ -110,7 +121,9 @@ class EmbudoController extends Controller
             return $embudo;
         });
 
-        return back()->with('message', "Embudo «{$embudo->nombre}» creado. Ajusta sus etapas a tu proceso.");
+        // Se abre su tablero con el editor para ajustarlo.
+        return redirect()->route('crm', ['embudo' => $embudo->id, 'configurar' => 1])
+            ->with('message', "Embudo «{$embudo->nombre}» creado. Ajusta sus etapas a tu proceso.");
     }
 
     /** Guarda todo el embudo: datos, etapas (en orden) y campos. Las etapas que no vienen se eliminan si no tienen casos. */
@@ -195,7 +208,7 @@ class EmbudoController extends Controller
             ]);
         });
 
-        return back()->with('message', "Embudo «{$embudo->nombre}» guardado.");
+        return redirect()->route('crm', ['embudo' => $embudo->id])->with('message', "Embudo «{$embudo->nombre}» guardado.");
     }
 
     public function destroy(Embudo $embudo)
@@ -206,7 +219,7 @@ class EmbudoController extends Controller
         }
         $embudo->delete();
 
-        return back()->with('message', "Embudo «{$embudo->nombre}» eliminado.");
+        return redirect()->route('crm')->with('message', "Embudo «{$embudo->nombre}» eliminado.");
     }
 
     // ───────────────────────── Ayudantes ─────────────────────────

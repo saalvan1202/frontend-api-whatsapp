@@ -16,6 +16,7 @@ import {
     KanbanSquare,
     Inbox,
     Settings2,
+    Plus,
     ChevronsUpDown,
     UserRound,
     Moon,
@@ -72,7 +73,12 @@ const pipeline = computed(() => {
     if (!menu) return null;
 
     const enTablero = page.component === 'Crm/Tablero';
-    const items = [{ seccion: 'Embudos' }];
+    const items = [];
+    if (menu.cola) {
+        items.push({ title: 'Cola de entrada', url: route('crm', { embudo: 'cola' }), icono: Inbox, current: enTablero && page.props.vista === 'cola' });
+    }
+    // El "+" abre el formulario de nuevo embudo en el tablero.
+    items.push({ seccion: 'Embudos', accion: menu.configurar ? { url: route('crm', { nuevo: 1 }), titulo: 'Nuevo embudo' } : null });
     menu.embudos.forEach((e) => items.push({
         title: e.nombre,
         url: route('crm', { embudo: e.id }),
@@ -82,12 +88,12 @@ const pipeline = computed(() => {
     if (menu.totalEmbudos > menu.embudos.length) {
         items.push({ title: `Ver los ${menu.totalEmbudos} embudos`, url: route('crm'), tenue: true, current: false });
     }
-    if (menu.cola) {
-        items.push({ title: 'Cola de entrada', url: route('crm', { embudo: 'cola' }), icono: Inbox, current: enTablero && page.props.vista === 'cola' });
+    if (!menu.embudos.length) {
+        items.push({ title: 'Aún no hay embudos', url: menu.configurar ? route('crm', { nuevo: 1 }) : route('crm'), tenue: true, current: false });
     }
     if (menu.configurar) {
         items.push({ seccion: 'Configuración' });
-        items.push({ title: 'Embudos y etapas', url: route('crm.embudos'), icono: Settings2, current: route().current('crm.embudos') });
+        items.push({ title: 'Cola de entrada', url: route('crm.configuracion'), icono: Settings2, current: route().current('crm.configuracion') });
     }
 
     return { name: 'Pipeline', href: '#', icon: KanbanSquare, current: route().current('crm*'), items };
@@ -221,8 +227,15 @@ const resources = computed(() => (esAdmin.value
                                         <SidebarMenuSub class="border-l border-sidebar-border ml-4 pl-2 my-1">
                                             <template v-for="subItem in item.items" :key="subItem.seccion || subItem.url + subItem.title">
                                                 <!-- Subtítulo de sección (p. ej. "Embudos", "Configuración") -->
-                                                <li v-if="subItem.seccion" class="list-none px-2 pb-1 pt-2.5 text-[9.5px] uppercase tracking-[0.26em] text-ink/40 first:pt-1">
+                                                <li v-if="subItem.seccion" class="flex list-none items-center justify-between px-2 pb-1 pt-2.5 text-[9.5px] uppercase tracking-[0.26em] text-ink/40 first:pt-1">
                                                     {{ subItem.seccion }}
+                                                    <Link
+                                                        v-if="subItem.accion"
+                                                        :href="subItem.accion.url"
+                                                        class="-mr-1 flex size-5 items-center justify-center rounded-full text-ink/50 transition hover:bg-vino-subtle hover:text-vino"
+                                                        :title="subItem.accion.titulo"
+                                                        :aria-label="subItem.accion.titulo"
+                                                    ><Plus class="size-3.5" /></Link>
                                                 </li>
                                                 <SidebarMenuSubItem v-else>
                                                     <SidebarMenuSubButton as-child :is-active="subItem.current" class="text-ink/60 hover:text-vino hover:bg-surface transition-colors data-[active=true]:text-vino data-[active=true]:font-normal data-[active=true]:bg-transparent" :class="{ 'text-ink/45 text-xs': subItem.tenue }">

@@ -10,6 +10,7 @@ use App\Models\Etapa;
 use App\Models\User;
 use App\Services\Crm;
 use App\Support\Contactos;
+use App\Support\PlantillasEmbudo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -98,6 +99,15 @@ class CrmController extends Controller
                 'todos' => $user->tienePermiso('crm.todos'),
             ],
             'diasCerrados' => self::DIAS_CERRADOS,
+            // Configuración del embudo abierto, en su propio tablero (editor, nuevas etapas, nuevo embudo).
+            'config' => $user->tienePermiso('embudos.configurar') ? [
+                'embudo' => $embudo ? EmbudoController::editor($embudo) : null,
+                'plantillas' => PlantillasEmbudo::catalogo(),
+                'colores' => PlantillasEmbudo::COLORES,
+                'tiposCampo' => PlantillasEmbudo::TIPOS_CAMPO,
+            ] : null,
+            // ?configurar=1 abre el editor del embudo; ?nuevo=1 el de nuevo embudo (el "+" del menú).
+            'abrir' => $request->boolean('configurar') ? 'editor' : ($request->boolean('nuevo') ? 'nuevo' : null),
         ]);
     }
 

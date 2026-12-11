@@ -128,7 +128,7 @@ class CrmTest extends TestCase
         $lector = $this->colaborador(['crm.ver']);
         $this->actingAs($lector)->get('/crm')->assertOk()->assertInertia(fn ($p) => $p->component('Crm/Tablero')->has('casos', 0));
         $this->crearCaso($lector, $e)->assertForbidden();
-        $this->actingAs($lector)->get('/crm/embudos')->assertForbidden();
+        $this->actingAs($lector)->get('/crm/configuracion')->assertForbidden();
 
         // Gestiona sin "ver todos": su caso queda a su cargo aunque pida otro responsable.
         $vendedor = $this->colaborador(['crm.ver', 'crm.gestionar']);

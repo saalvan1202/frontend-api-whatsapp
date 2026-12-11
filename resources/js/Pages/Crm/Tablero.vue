@@ -8,6 +8,8 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AvisoFlash from '@/Components/AvisoFlash.vue';
 import Modal from '@/Components/Modal.vue';
 import DetalleCaso from './DetalleCaso.vue';
+import EditorEmbudo from './EditorEmbudo.vue';
+import NuevoEmbudo from './NuevoEmbudo.vue';
 import { PRIORIDADES, color, dinero, errorDe, hace } from './util';
 import { colorAvatar, iniciales } from '../Chat/util';
 
@@ -24,7 +26,23 @@ const props = defineProps({
     vista: { type: String, default: 'embudo' }, // embudo | cola
     colaTotal: { type: Number, default: null },  // null = sin permiso para ver la cola
     colaActiva: { type: Boolean, default: false },
+    config: { type: Object, default: null },     // null = sin permiso para configurar embudos
+    abrir: { type: String, default: null },      // editor | nuevo (desde el menú o al crear un embudo)
 });
+
+// ── Configuración del embudo en su propio tablero ──
+const editorAbierto = ref(false);
+const conEtapaNueva = ref(false);
+const nuevoEmbudo = ref(false);
+const configurar = (etapa = false) => {
+    conEtapaNueva.value = etapa;
+    editorAbierto.value = true;
+};
+watch(() => [props.abrir, props.embudo?.id], () => {
+    if (!props.config) return;
+    if (props.abrir === 'editor' && props.config.embudo) configurar();
+    if (props.abrir === 'nuevo') nuevoEmbudo.value = true;
+}, { immediate: true });
 
 const lista = ref([...props.casos]);
 watch(() => props.casos, (v) => { lista.value = [...v]; });
@@ -160,8 +178,7 @@ const creandoEmbudo = ref(null);
 const crearEmbudo = (plantilla) => {
     creandoEmbudo.value = plantilla;
     router.post(route('crm.embudos.store'), { plantilla }, {
-        preserveScroll: true,
-        onSuccess: () => router.get(route('crm')),
+        // El servidor abre el tablero del embudo nuevo con su editor.
         onFinish: () => { creandoEmbudo.value = null; },
     });
 };
@@ -177,7 +194,14 @@ const crearEmbudo = (plantilla) => {
                 :titulo="vista === 'cola' ? 'Casos por' : 'Casos'"
                 :acento="vista === 'cola' ? 'identificar' : 'en curso'"
                 :descripcion="vista === 'cola' ? 'Conversaciones nuevas que aún no tienen embudo.' : (embudo ? `${totalAbiertos} ${totalAbiertos === 1 ? 'caso abierto' : 'casos abiertos'} en este embudo.` : '')"
-            />
+            >
+                <button v-if="vista !== 'cola' && config?.embudo" type="button" class="inline-flex items-center gap-2 rounded-full border border-vino px-5 py-2 text-sm font-medium text-vino transition hover:bg-vino-subtle" @click="configurar()">
+                    <Settings2 class="size-4" /> Configurar embudo
+                </button>
+                <Link v-else-if="vista === 'cola' && config" :href="route('crm.configuracion')" class="inline-flex items-center gap-2 rounded-full border border-vino px-5 py-2 text-sm font-medium text-vino transition hover:bg-vino-subtle">
+                    <Settings2 class="size-4" /> Configurar la cola
+                </Link>
+            </Cabecera>
         </template>
 
         <div class="space-y-4">
@@ -200,7 +224,7 @@ const crearEmbudo = (plantilla) => {
                     >
                         <Loader2 v-if="creandoEmbudo === p[0]" class="size-4 animate-spin" /> {{ p[1] }}
                     </button>
-                    <Link :href="route('crm.embudos')" class="rounded-xl px-4 py-2 text-sm font-semibold text-vino hover:underline">Ver todas las opciones</Link>
+                    <button type="button" class="rounded-xl px-4 py-2 text-sm font-semibold text-vino hover:underline" @click="nuevoEmbudo = true">Ver todas las opciones</button>
                 </div>
                 <p v-else class="mt-4 text-sm text-ink/50">Pide al administrador de la cuenta que cree uno.</p>
             </div>
@@ -230,9 +254,9 @@ const crearEmbudo = (plantilla) => {
                             <span class="size-2 rounded-full" :class="color(e.color).dot"></span>{{ e.nombre }}
                         </button>
                     </div>
-                    <Link v-if="puede.configurar" :href="route('crm.embudos')" class="rounded-lg p-2 text-ink/50 hover:bg-surface hover:text-ink" title="Configurar embudos">
-                        <Settings2 class="size-5" />
-                    </Link>
+                    <button v-if="config" type="button" class="rounded-full p-2 text-ink/50 hover:bg-surface hover:text-vino" title="Nuevo embudo" @click="nuevoEmbudo = true">
+                        <Plus class="size-5" />
+                    </button>
 
                     <div class="ml-auto flex flex-wrap items-center gap-2">
                         <select
@@ -261,7 +285,7 @@ const crearEmbudo = (plantilla) => {
                     <p v-if="avisoOk" class="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">{{ avisoOk }}</p>
                     <div v-if="!colaActiva" class="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
                         La cola está desactivada: las conversaciones nuevas no entran como casos.
-                        <Link v-if="puede.configurar" :href="route('crm.embudos')" class="font-semibold underline">Activarla</Link>
+                        <Link v-if="puede.configurar" :href="route('crm.configuracion')" class="font-semibold underline">Activarla</Link>
                     </div>
                     <p class="text-sm text-ink/60">
                         Cada conversación nueva entra aquí. Se identifica sola por palabras clave o con IA; si no, elige tú a qué embudo va.
@@ -370,6 +394,17 @@ const crearEmbudo = (plantilla) => {
                             </p>
                         </div>
                     </section>
+
+                    <!-- Nueva etapa (columna) -->
+                    <button
+                        v-if="config?.embudo"
+                        type="button"
+                        class="flex w-60 shrink-0 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border text-sm text-ink/45 transition hover:border-vino/40 hover:bg-vino-subtle/40 hover:text-vino"
+                        @click="configurar(true)"
+                    >
+                        <span class="flex size-9 items-center justify-center rounded-full border border-current"><Plus class="size-4" /></span>
+                        Agregar etapa
+                    </button>
                 </div>
             </template>
         </div>
@@ -443,5 +478,17 @@ const crearEmbudo = (plantilla) => {
                 </div>
             </form>
         </Modal>
+
+        <template v-if="config">
+            <EditorEmbudo
+                :show="editorAbierto"
+                :embudo="config.embudo"
+                :colores="config.colores"
+                :tipos-campo="config.tiposCampo"
+                :con-etapa-nueva="conEtapaNueva"
+                @cerrar="editorAbierto = false"
+            />
+            <NuevoEmbudo :show="nuevoEmbudo" :plantillas="config.plantillas" @cerrar="nuevoEmbudo = false" />
+        </template>
     </AuthenticatedLayout>
 </template>
