@@ -1,0 +1,217 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Caso;
+use App\Models\Embudo;
+use App\Models\Etapa;
+use App\Support\PlantillasEmbudo;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+
+/**
+ * Configuración de embudos: etapas, colores, tipos y campos propios. Permiso "embudos.configurar".
+ */
+class EmbudoController extends Controller
+{
+    private const MAX_EMBUDOS = 20;
+    private const MAX_ETAPAS = 15;
+    private const MAX_CAMPOS = 20;
+
+    public function index()
+    {
+        $cuenta = $this->permitir();
+
+        $abiertos = Caso::where('id_cuenta', $cuenta)->where('estado', 'abierto')
+            ->groupBy('id_etapa')->selectRaw('id_etapa, COUNT(*) AS total')->pluck('total', 'id_etapa');
+
+        $embudos = Embudo::deCuenta($cuenta)->with('etapas')->get()->map(fn (Embudo $e) => [
+            'id' => $e->id,
+            'nombre' => $e->nombre,
+            'descripcion' => $e->descripcion,
+            'tipo' => $e->tipo,
+            'color' => $e->color,
+            'activo' => $e->activo,
+            'campos' => $e->campos ?? [],
+            'etapas' => $e->etapas->map(fn (Etapa $et) => [
+                'id' => $et->id, 'nombre' => $et->nombre, 'color' => $et->color, 'tipo' => $et->tipo, 'casos' => (int) ($abiertos[$et->id] ?? 0),
+            ]),
+            'casosAbiertos' => $e->etapas->sum(fn ($et) => (int) ($abiertos[$et->id] ?? 0)),
+        ]);
+
+        return Inertia::render('Crm/Embudos', [
+            'embudos' => $embudos,
+            'plantillas' => PlantillasEmbudo::catalogo(),
+            'colores' => PlantillasEmbudo::COLORES,
+            'tiposCampo' => PlantillasEmbudo::TIPOS_CAMPO,
+        ]);
+    }
+
+    /** Nuevo embudo desde una plantilla (ventas, soporte, tickets) o en blanco. */
+    public function store(Request $request)
+    {
+        $cuenta = $this->permitir();
+        $data = $request->validate([
+            'plantilla' => ['nullable', Rule::in(array_keys(PlantillasEmbudo::LISTA))],
+            'nombre' => 'nullable|string|max:80',
+        ]);
+
+        if (Embudo::where('id_cuenta', $cuenta)->count() >= self::MAX_EMBUDOS) {
+            return back()->withErrors(['error' => 'Llegaste al máximo de '.self::MAX_EMBUDOS.' embudos.']);
+        }
+
+        $clave = $data['plantilla'] ?? null;
+        $plantilla = $clave ? PlantillasEmbudo::LISTA[$clave] : null;
+
+        $embudo = DB::transaction(function () use ($cuenta, $clave, $plantilla, $data) {
+            $embudo = Embudo::create([
+                'id_cuenta' => $cuenta,
+                'nombre' => trim($data['nombre'] ?? '') ?: ($plantilla['nombre'] ?? 'Nuevo embudo'),
+                'descripcion' => $plantilla['descripcion'] ?? null,
+                'tipo' => $clave ?? 'otro',
+                'color' => $plantilla['color'] ?? 'vino',
+                'orden' => (int) Embudo::where('id_cuenta', $cuenta)->max('orden') + 1,
+                'campos' => $clave ? PlantillasEmbudo::campos($clave) : [],
+            ]);
+            $etapas = $clave ? PlantillasEmbudo::etapas($clave) : [
+                ['nombre' => 'Nuevo', 'color' => 'gris', 'tipo' => 'abierta'],
+                ['nombre' => 'En proceso', 'color' => 'azul', 'tipo' => 'abierta'],
+                ['nombre' => 'Terminado', 'color' => 'verde', 'tipo' => 'cerrada'],
+            ];
+            foreach ($etapas as $i => $et) {
+                $embudo->etapas()->create($et + ['orden' => $i]);
+            }
+
+            return $embudo;
+        });
+
+        return back()->with('message', "Embudo «{$embudo->nombre}» creado. Ajusta sus etapas a tu proceso.");
+    }
+
+    /** Guarda todo el embudo: datos, etapas (en orden) y campos. Las etapas que no vienen se eliminan si no tienen casos. */
+    public function update(Request $request, Embudo $embudo)
+    {
+        $this->propio($embudo);
+        $data = $request->validate([
+            'nombre' => 'required|string|max:80',
+            'descripcion' => 'nullable|string|max:255',
+            'color' => ['required', Rule::in(PlantillasEmbudo::COLORES)],
+            'activo' => 'boolean',
+            'etapas' => 'required|array|min:2|max:'.self::MAX_ETAPAS,
+            'etapas.*.id' => 'nullable|integer',
+            'etapas.*.nombre' => 'required|string|max:60',
+            'etapas.*.color' => ['required', Rule::in(PlantillasEmbudo::COLORES)],
+            'etapas.*.tipo' => ['required', Rule::in(Etapa::TIPOS)],
+            'campos' => 'array|max:'.self::MAX_CAMPOS,
+            'campos.*.clave' => 'nullable|string|max:40',
+            'campos.*.nombre' => 'required|string|max:60',
+            'campos.*.tipo' => ['required', Rule::in(PlantillasEmbudo::TIPOS_CAMPO)],
+            'campos.*.opciones' => 'array|max:30',
+            'campos.*.opciones.*' => 'string|max:60',
+        ], [
+            'etapas.min' => 'El embudo necesita al menos 2 etapas.',
+            'etapas.*.nombre.required' => 'Cada etapa necesita un nombre.',
+            'campos.*.nombre.required' => 'Cada campo necesita un nombre.',
+        ]);
+
+        if (! collect($data['etapas'])->contains('tipo', 'abierta')) {
+            throw ValidationException::withMessages(['etapas' => 'Debe haber al menos una etapa abierta (donde se trabajan los casos).']);
+        }
+
+        $campos = $this->campos($data['campos'] ?? []);
+
+        DB::transaction(function () use ($embudo, $data, $campos) {
+            $actuales = $embudo->etapas()->get()->keyBy('id');
+            $quedan = collect($data['etapas'])->pluck('id')->filter()->map(fn ($id) => (int) $id);
+
+            // Etapas quitadas: solo si no tienen casos.
+            foreach ($actuales->except($quedan->all()) as $etapa) {
+                if (Caso::where('id_etapa', $etapa->id)->exists()) {
+                    throw ValidationException::withMessages(['etapas' => "La etapa «{$etapa->nombre}» tiene casos: muévelos a otra etapa antes de quitarla."]);
+                }
+                $etapa->delete();
+            }
+
+            foreach ($data['etapas'] as $i => $et) {
+                $valores = ['nombre' => trim($et['nombre']), 'color' => $et['color'], 'tipo' => $et['tipo'], 'orden' => $i];
+                $existente = isset($et['id']) ? $actuales->get((int) $et['id']) : null;
+                if ($existente) {
+                    $tipoAntes = $existente->tipo;
+                    $existente->update($valores);
+                    if ($tipoAntes !== $et['tipo']) {
+                        // Cambió el tipo: los casos de la etapa toman el nuevo estado.
+                        Caso::where('id_etapa', $existente->id)->update([
+                            'estado' => Etapa::ESTADO_CASO[$et['tipo']],
+                            'cerrado_en' => $et['tipo'] === 'abierta' ? null : DB::raw('COALESCE(cerrado_en, CURRENT_TIMESTAMP)'),
+                        ]);
+                    }
+                } else {
+                    $embudo->etapas()->create($valores);
+                }
+            }
+
+            $embudo->update([
+                'nombre' => trim($data['nombre']),
+                'descripcion' => $data['descripcion'] ?? null,
+                'color' => $data['color'],
+                'activo' => $data['activo'] ?? $embudo->activo,
+                'campos' => $campos,
+            ]);
+        });
+
+        return back()->with('message', "Embudo «{$embudo->nombre}» guardado.");
+    }
+
+    public function destroy(Embudo $embudo)
+    {
+        $this->propio($embudo);
+        if ($embudo->casos()->exists()) {
+            return back()->withErrors(['error' => "«{$embudo->nombre}» tiene casos. Desactívalo en lugar de eliminarlo para conservar su historial."]);
+        }
+        $embudo->delete();
+
+        return back()->with('message', "Embudo «{$embudo->nombre}» eliminado.");
+    }
+
+    // ───────────────────────── Ayudantes ─────────────────────────
+
+    /** Campos con clave estable (la clave identifica el dato guardado en cada caso; no cambia si se renombra el campo). */
+    private function campos(array $campos): array
+    {
+        $usadas = [];
+        $limpios = [];
+        foreach ($campos as $c) {
+            $clave = Str::slug($c['clave'] ?? '', '_') ?: Str::slug($c['nombre'], '_') ?: 'campo';
+            $base = $clave;
+            for ($n = 2; in_array($clave, $usadas, true); $n++) {
+                $clave = "{$base}_{$n}";
+            }
+            $usadas[] = $clave;
+
+            $opciones = $c['tipo'] === 'opcion' ? array_values(array_unique(array_filter(array_map('trim', $c['opciones'] ?? [])))) : [];
+            if ($c['tipo'] === 'opcion' && ! $opciones) {
+                throw ValidationException::withMessages(['campos' => "El campo «{$c['nombre']}» es de opciones: agrega al menos una opción."]);
+            }
+            $limpios[] = ['clave' => $clave, 'nombre' => trim($c['nombre']), 'tipo' => $c['tipo'], 'opciones' => $opciones];
+        }
+
+        return $limpios;
+    }
+
+    private function permitir(): int
+    {
+        abort_unless(Auth::user()->tienePermiso('embudos.configurar'), 403);
+
+        return Auth::user()->cuentaId();
+    }
+
+    private function propio(Embudo $embudo): void
+    {
+        abort_unless($embudo->id_cuenta === $this->permitir(), 404);
+    }
+}

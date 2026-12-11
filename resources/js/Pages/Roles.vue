@@ -23,8 +23,8 @@ const form = useForm({ nombre: '', descripcion: '', permisos: [] });
 
 // Plantillas rápidas para empezar.
 const SUGERENCIAS = {
-    Soporte: ['chats.responder', 'chats.resolver', 'chats.derivar'],
-    Ventas: ['chats.responder', 'chats.resolver', 'contactos.ver'],
+    Soporte: ['chats.responder', 'chats.resolver', 'chats.derivar', 'crm.ver', 'crm.gestionar'],
+    Ventas: ['chats.responder', 'chats.resolver', 'contactos.ver', 'crm.ver', 'crm.gestionar'],
 };
 
 const nombrePermiso = (clave) => props.catalogo.find((p) => p.clave === clave)?.nombre || clave;

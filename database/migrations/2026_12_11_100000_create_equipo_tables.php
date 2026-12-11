@@ -27,7 +27,10 @@ return new class extends Migration
             $table->foreignId('id_rol')->nullable()->after('id_cuenta')->constrained('roles')->nullOnDelete();
             $table->string('token_invitacion', 64)->nullable()->unique();
             $table->timestamp('invitacion_expira')->nullable();
-            $table->char('estado', 1)->default('A'); // A = activo, I = desactivado por el admin
+            // A = activo, I = desactivado por el admin. Las bases nuevas ya la traen desde create_users_table.
+            if (! Schema::hasColumn('users', 'estado')) {
+                $table->char('estado', 1)->default('A');
+            }
         });
 
         // Dispositivos (números) a los que tiene acceso cada colaborador.

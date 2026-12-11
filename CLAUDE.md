@@ -20,9 +20,12 @@ php artisan test                                   # all tests (PHPUnit 10)
 php artisan test --filter=AuthenticationTest       # single class / method
 php artisan test tests/Feature/ProfileTest.php     # single file
 ./vendor/bin/pint                                  # PHP code style (Laravel Pint)
+
+php artisan queue:work       # jobs (CRM automations); Railway runs it in a separate worker service (railway/worker.sh)
+php artisan schedule:work    # scheduler (follow-ups, reminders)
 ```
 
-Tests use the real configured DB connection (the sqlite in-memory lines in `phpunit.xml` are commented out). Existing tests are only the Breeze auth/profile defaults.
+Tests run against a separate PostgreSQL database `<DB_DATABASE>_test` (`alvanova_test`, set in `phpunit.xml`; create it once). `RefreshDatabase` wipes it, so `tests/TestCase.php` aborts if the configured database name doesn't end in `_test` — run `php artisan config:clear` if a cached config points elsewhere. Feature tests fake Evolution/Meta with `Http::fake()`.
 
 ## Architecture
 
@@ -38,6 +41,7 @@ Tests use the real configured DB connection (the sqlite in-memory lines in `phpu
 
 **Chat module** (`ChatController`, `Pages/Chat.vue` + `Pages/Chat/*`). The API is the source of truth for chats/contacts/messages (it stores them in its own DB); Laravel only stores downloaded media (`storage/app/chat-media/{instancia}/{id}`, fetched once via `getBase64FromMediaMessage`) and each user's sticker library (`storage/app/stickers/{userId}`). `App\Support\ChatMensaje` normalizes any raw API message (findMessages record or webhook payload) into `{id, jid, deMi, tipo, texto, media, extra, estado…}` — keep PHP `vistaPrevia` and JS `util.js#vistaPrevia` in sync.
 - Most chats are `@lid` JIDs (not phone numbers) while contacts are `@s.whatsapp.net`, so they can't be joined; chat names come from contacts → chat pushName → a cached map of pushNames from incoming messages (`mapaNombres`).
+- **`@lid` vs phone:** Evolution stores messages under the `@lid` jid (with the phone in `key.remoteJidAlt`) and lists chats by `@lid`, but the **webhook replaces `remoteJid` with the phone jid**. `App\Support\Contactos::normalizarMensaje` (called first in the webhook) maps it back to the `@lid` (from `contactos`, or by fetching the stored message by `key.id`) and upserts the contact; without this, live messages/assignments don't match the open chat.
 - Contacts' statuses (`status@broadcast`) are only stored by the API when the instance setting `readStatus` is on (toggle in the Estados tab; it also marks statuses as seen).
 - Polling requests pass `{ silent: true }` to axios so `lib/loading.js` doesn't show the global loading indicator.
 
@@ -50,6 +54,8 @@ Tests use the real configured DB connection (the sqlite in-memory lines in `phpu
 - Middleware `SesionVerificada` (web group) requires an email OTP (`App\Services\VerificacionSesion`, `Auth\VerificacionSesionController`) once per browser; a trusted browser cookie lasts 30 days (`dispositivos_confiables`). Disable with `AUTH_OTP=false` (phpunit does). Needs working mail: locally `MAIL_MAILER=log` puts codes in `storage/logs/laravel.log`.
 - Middleware alias `admin` (`SoloAdmin`) guards everything except chat and profile. In `ChatController`, `acceso()` checks the device and `accesoChat()` also requires `chats.todos` or a `chat_asignaciones` row assigned to the user; `novedades` filters events the same way.
 - Chat derivation (`App\Support\ChatEquipo`): `derivar`/`resolver`/`nota` write `chat_asignaciones` + `chat_notas` (internal notes and events shown in the timeline) and push `asignacion`/`nota` events to `ChatEventos`. The webhook reopens a resolved chat when the customer writes again.
+
+**CRM (`/crm`, `CrmController`, `EmbudoController`, `Pages/Crm/*`).** Per account: `embudos` (pipelines, custom `campos` JSON with stable `clave`), ordered `etapas` (type `abierta|ganada|perdida|cerrada` → case `estado`), `casos` (one `contactos` row can have many cases over time; `instancia` = number it's handled on) and `caso_eventos` (history). All case changes go through `App\Services\Crm` (history + `App\Events\CasoEntroAEtapa`, the hook for automations); assigning an open case with a chat also derives the chat (`ChatEquipo::derivar`). Permissions `crm.ver` / `crm.todos` (else only cases assigned to you, `Caso::visiblesPara`) / `crm.gestionar` / `embudos.configurar`. Case actions answer JSON (the kanban updates in place); the chat has a CRM side panel (`Chat/PanelCrm.vue`) and `/chat?instancia=&jid=` opens a chat. Templates in `App\Support\PlantillasEmbudo`. Tailwind scans `resources/js/**/*.js` too (color maps in `Pages/Crm/util.js`).
 
 **Super admin (`/super`, middleware `superadmin`, `App\Http\Controllers\SuperAdmin\*`).** `users.es_super_admin` marks the platform owner (created by `SuperAdminSeeder`: `usuario` "admin" / password "admin"; login accepts email or `usuario`). It is also an account admin limited to **one device: the business number** (`DispositivoController@store` enforces it), which the platform uses to message clients via `App\Services\WhatsappSistema` (account confirmation on register — `users.telefono` is required at signup — and later reminders/OTP); every send is logged in `notificaciones_whatsapp`. The panel lists it apart from the registered clients. It is exempt from the email OTP (`VerificacionSesion::verificada`); its email may stay as the placeholder `admin@superadmin.local` (`SUPER_ADMIN_EMAIL` sets a real one).
 - Panel: platform/account usage from `uso_whatsapp` (daily sent/received per instance, incremented by the webhook via `App\Support\UsoWhatsapp`, deduped by message id; history can be backfilled from the API with `EvolutionApi::dailyCounts`).

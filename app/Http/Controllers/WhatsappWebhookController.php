@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Dispositivos;
 use App\Support\ChatEquipo;
+use App\Support\Contactos;
 use App\Support\ChatEventos;
 use App\Support\ChatMensaje;
 use App\Support\UsoWhatsapp;
@@ -42,7 +43,7 @@ class WhatsappWebhookController extends Controller
         match ($event) {
             'CONNECTION_UPDATE' => $this->connectionUpdate($dispositivo, (array) $request->input('data', [])),
             'QRCODE_UPDATED' => $this->qrcodeUpdated($dispositivo, (array) $request->input('data', [])),
-            'MESSAGES_UPSERT', 'SEND_MESSAGE' => $this->mensajeNuevo($instancia, (array) $request->input('data', [])),
+            'MESSAGES_UPSERT', 'SEND_MESSAGE' => $this->mensajeNuevo($dispositivo, (array) $request->input('data', [])),
             'MESSAGES_UPDATE' => $this->mensajeActualizado($instancia, (array) $request->input('data', [])),
             default => null,
         };
@@ -51,13 +52,16 @@ class WhatsappWebhookController extends Controller
     }
 
     // Mensaje recibido, enviado desde el teléfono (MESSAGES_UPSERT) o enviado por la API (SEND_MESSAGE).
-    private function mensajeNuevo(string $instancia, array $data): void
+    private function mensajeNuevo(Dispositivos $dispositivo, array $data): void
     {
+        $instancia = $dispositivo->instancia;
+
         // Normalmente llega un solo mensaje; algunas versiones mandan una lista.
         $mensajes = array_is_list($data) ? $data : [$data];
 
         foreach ($mensajes as $raw) {
-            $mensaje = is_array($raw) ? ChatMensaje::desde($raw) : null;
+            // La API cambia el jid "@lid" por el número: se devuelve al jid de la lista de chats y se guarda el contacto.
+            $mensaje = is_array($raw) ? ChatMensaje::desde(Contactos::normalizarMensaje($dispositivo, $raw)) : null;
             if ($mensaje) {
                 ChatEventos::agregar($instancia, ['tipo' => 'mensaje', 'mensaje' => $mensaje]);
                 UsoWhatsapp::registrar($instancia, $mensaje);

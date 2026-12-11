@@ -90,6 +90,8 @@ class ChatController extends Controller
             'permisos' => $user->permisos(),
             'esAdmin' => $user->esAdmin(),
             'usuarioId' => $user->id,
+            // Abrir un chat al entrar (enlace "Abrir chat" del CRM).
+            'abrir' => $actual && $request->query('instancia') === $actual['instancia'] ? $request->query('jid') : null,
         ]);
     }
 

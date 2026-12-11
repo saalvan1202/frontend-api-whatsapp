@@ -245,6 +245,13 @@
                         title="Marcar como resuelto"
                         @click="resolver"
                     ><CheckCircle2 class="size-4" /><span class="hidden lg:inline">Resolver</span></button>
+                    <button
+                        v-if="puede('crm.ver') && !activo.grupo"
+                        type="button"
+                        class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-ink/70 hover:bg-surface hover:text-vino"
+                        title="Casos de este contacto en el CRM"
+                        @click="panelCrm = true"
+                    ><KanbanSquare class="size-4" /><span class="hidden lg:inline">CRM</span></button>
                     <button type="button" class="rounded-full p-2 text-ink/60 hover:bg-surface hover:text-ink" title="Actualizar" @click="cargarMensajes(1)">
                         <RefreshCw class="size-4" :class="{ 'animate-spin': cargandoMensajes }" />
                     </button>
@@ -410,6 +417,8 @@
             </form>
         </Modal>
 
+        <PanelCrm v-if="instancia && puede('crm.ver')" v-model:abierto="panelCrm" :instancia="instancia" :chat="activo" />
+
         <!-- Aviso -->
         <Transition enter-from-class="opacity-0 translate-y-2" leave-to-class="opacity-0" enter-active-class="transition" leave-active-class="transition">
             <div v-if="aviso" class="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-cacao px-4 py-2.5 text-sm text-white shadow-navy">{{ aviso }}</div>
@@ -423,13 +432,14 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
     AlertTriangle, ArrowLeft, CheckCircle2, CircleDashed, Contact, Download, Forward, MessageCircle, MessagesSquare, RefreshCw, RotateCcw,
-    Search, SendHorizontal, StickyNote, UserRoundCheck, X,
+    Search, SendHorizontal, StickyNote, UserRoundCheck, X, KanbanSquare,
 } from 'lucide-vue-next';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Avatar from './Chat/Avatar.vue';
 import Burbuja from './Chat/Burbuja.vue';
 import Compositor from './Chat/Compositor.vue';
 import VisorEstados from './Chat/VisorEstados.vue';
+import PanelCrm from './Chat/PanelCrm.vue';
 import { etiquetaDia, horaLista, horaMensaje, mismoDia, normalizar, vistaPrevia } from './Chat/util';
 import Modal from '@/Components/Modal.vue';
 
@@ -444,6 +454,7 @@ const props = defineProps({
     permisos: { type: Array, default: () => [] },
     esAdmin: { type: Boolean, default: false },
     usuarioId: { type: Number, default: null },
+    abrir: { type: String, default: null }, // jid a abrir al entrar (desde el CRM)
 });
 
 const POLL_MS = 3000;
@@ -501,6 +512,7 @@ const guardandoNota = ref(false);
 const derivando = ref(false);
 const derivarA = ref('');
 const notaDerivar = ref('');
+const panelCrm = ref(false);
 const enviandoDerivar = ref(false);
 
 let seq = props.seq;
@@ -982,7 +994,12 @@ const avisar = (texto) => {
 
 onMounted(() => {
     if (!props.instancia) return;
-    cargarChats();
+    cargarChats().then(() => {
+        if (props.abrir && !activo.value) {
+            const c = chats.value.find((x) => x.jid === props.abrir);
+            abrirChat(c || { jid: props.abrir, nombre: props.abrir.endsWith('@s.whatsapp.net') ? `+${props.abrir.split('@')[0]}` : 'Contacto' });
+        }
+    });
     if (puede('contactos.ver')) cargarContactos();
     poll = setInterval(consultarNovedades, POLL_MS);
     document.addEventListener('visibilitychange', alCambiarVisibilidad);

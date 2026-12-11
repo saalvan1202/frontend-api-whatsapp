@@ -1,0 +1,341 @@
+<script setup>
+import { computed, ref, watch } from 'vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import axios from 'axios';
+import { Clock, KanbanSquare, Loader2, Plus, Search, Settings2, UserRound } from 'lucide-vue-next';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import AvisoFlash from '@/Components/AvisoFlash.vue';
+import Modal from '@/Components/Modal.vue';
+import DetalleCaso from './DetalleCaso.vue';
+import { PRIORIDADES, color, dinero, errorDe, hace } from './util';
+import { colorAvatar, iniciales } from '../Chat/util';
+
+const props = defineProps({
+    embudos: { type: Array, default: () => [] },
+    embudo: { type: Object, default: null },
+    etapas: { type: Array, default: () => [] },
+    casos: { type: Array, default: () => [] },
+    equipo: { type: Array, default: () => [] },
+    dispositivos: { type: Array, default: () => [] },
+    filtros: { type: Object, default: () => ({}) },
+    puede: { type: Object, default: () => ({}) },
+    diasCerrados: { type: Number, default: 30 },
+});
+
+const lista = ref([...props.casos]);
+watch(() => props.casos, (v) => { lista.value = [...v]; });
+
+const aviso = ref('');
+let avisoTimer = null;
+const avisar = (t) => {
+    aviso.value = t;
+    clearTimeout(avisoTimer);
+    avisoTimer = setTimeout(() => { aviso.value = ''; }, 4000);
+};
+
+// ── Filtros ──
+const q = ref(props.filtros.q || '');
+const ir = (cambios = {}) => router.get(route('crm'), {
+    embudo: props.embudo?.id,
+    q: q.value || undefined,
+    asignado: props.filtros.asignado || undefined,
+    ...cambios,
+}, { preserveState: true, preserveScroll: true, replace: true });
+let espera = null;
+watch(q, () => {
+    clearTimeout(espera);
+    espera = setTimeout(() => ir(), 350);
+});
+
+// ── Columnas ──
+const columnas = computed(() => props.etapas.map((e) => {
+    const casos = lista.value.filter((c) => c.idEtapa === e.id);
+    return { ...e, casos, total: casos.reduce((s, c) => s + (c.valor || 0), 0) };
+}));
+const totalAbiertos = computed(() => lista.value.filter((c) => c.estado === 'abierto').length);
+
+// ── Arrastrar y soltar ──
+const arrastrando = ref(null);
+const sobre = ref(null);
+
+const alSoltar = async (etapa) => {
+    const caso = arrastrando.value;
+    sobre.value = null;
+    arrastrando.value = null;
+    if (!caso || caso.idEtapa === etapa.id || !props.puede.gestionar) return;
+
+    const antes = { ...caso };
+    Object.assign(caso, { idEtapa: etapa.id, etapaDesde: new Date().toISOString() });
+    try {
+        const { data } = await axios.post(route('crm.casos.mover', caso.id), { id_etapa: etapa.id }, { silent: true });
+        Object.assign(caso, data.caso);
+    } catch (e) {
+        Object.assign(caso, antes);
+        avisar(errorDe(e));
+    }
+};
+
+// ── Detalle ──
+const abiertoId = ref(null);
+const alActualizar = (c) => {
+    const i = lista.value.findIndex((x) => x.id === c.id);
+    if (i !== -1) lista.value[i] = { ...lista.value[i], ...c };
+};
+const alEliminar = (id) => { lista.value = lista.value.filter((c) => c.id !== id); };
+
+// ── Nuevo caso ──
+const modal = ref(false);
+const nuevo = ref({});
+const errores = ref({});
+const creando = ref(false);
+const abrirNuevo = (etapa = null) => {
+    nuevo.value = {
+        titulo: '', nombre: '', telefono: '51', instancia: props.dispositivos[0]?.instancia || '',
+        id_etapa: etapa?.id || props.etapas.find((e) => e.tipo === 'abierta')?.id, id_asignado: '', valor: '', prioridad: '',
+    };
+    errores.value = {};
+    modal.value = true;
+};
+const crear = async () => {
+    creando.value = true;
+    errores.value = {};
+    try {
+        const n = nuevo.value;
+        const { data } = await axios.post(route('crm.casos.store'), {
+            id_embudo: props.embudo.id,
+            id_etapa: n.id_etapa,
+            titulo: n.titulo,
+            nombre: n.nombre || null,
+            telefono: n.telefono && n.telefono !== '51' ? n.telefono : null,
+            instancia: n.instancia || null,
+            id_asignado: n.id_asignado || null,
+            valor: n.valor === '' ? null : n.valor,
+            prioridad: n.prioridad || null,
+        });
+        lista.value.unshift(data.caso);
+        modal.value = false;
+        abiertoId.value = data.caso.id;
+    } catch (e) {
+        errores.value = e.response?.data?.errors || { titulo: [errorDe(e)] };
+    } finally {
+        creando.value = false;
+    }
+};
+
+// ── Sin embudos: crear desde plantilla ──
+const creandoEmbudo = ref(null);
+const crearEmbudo = (plantilla) => {
+    creandoEmbudo.value = plantilla;
+    router.post(route('crm.embudos.store'), { plantilla }, {
+        preserveScroll: true,
+        onSuccess: () => router.get(route('crm')),
+        onFinish: () => { creandoEmbudo.value = null; },
+    });
+};
+</script>
+
+<template>
+    <Head title="CRM" />
+
+    <AuthenticatedLayout>
+        <template #header>
+            <div class="flex flex-wrap items-center gap-3">
+                <h2 class="font-display text-xl font-bold text-ink">CRM</h2>
+                <span v-if="embudo" class="text-sm text-ink/50">{{ totalAbiertos }} casos abiertos</span>
+            </div>
+        </template>
+
+        <div class="space-y-4">
+            <AvisoFlash />
+            <p v-if="aviso" class="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{{ aviso }}</p>
+
+            <!-- Sin embudos -->
+            <div v-if="!embudos.length" class="rounded-2xl border border-dashed border-border bg-card p-10 text-center shadow-soft">
+                <KanbanSquare class="mx-auto size-10 text-vino" />
+                <h3 class="mt-3 font-display text-lg font-bold text-ink">Arma tu primer embudo</h3>
+                <p class="mx-auto mt-1 max-w-md text-sm text-ink/60">Un embudo son los pasos de tu proceso: ventas, soporte, tickets o el que uses. Empieza con una plantilla y luego la ajustas.</p>
+                <div v-if="puede.configurar" class="mt-5 flex flex-wrap justify-center gap-2">
+                    <button
+                        v-for="p in [['ventas', 'Ventas'], ['soporte', 'Soporte'], ['tickets', 'Tickets']]"
+                        :key="p[0]"
+                        type="button"
+                        :disabled="creandoEmbudo !== null"
+                        class="flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-semibold text-ink hover:border-vino/40 disabled:opacity-50"
+                        @click="crearEmbudo(p[0])"
+                    >
+                        <Loader2 v-if="creandoEmbudo === p[0]" class="size-4 animate-spin" /> {{ p[1] }}
+                    </button>
+                    <Link :href="route('crm.embudos')" class="rounded-xl px-4 py-2 text-sm font-semibold text-vino hover:underline">Ver todas las opciones</Link>
+                </div>
+                <p v-else class="mt-4 text-sm text-ink/50">Pide al administrador de la cuenta que cree uno.</p>
+            </div>
+
+            <template v-else>
+                <!-- Embudos y filtros -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex max-w-full overflow-x-auto rounded-xl bg-surface p-0.5">
+                        <button
+                            v-for="e in embudos"
+                            :key="e.id"
+                            type="button"
+                            class="flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold transition"
+                            :class="embudo?.id === e.id ? 'bg-card text-ink shadow-sm' : 'text-ink/60 hover:text-ink'"
+                            @click="ir({ embudo: e.id })"
+                        >
+                            <span class="size-2 rounded-full" :class="color(e.color).dot"></span>{{ e.nombre }}
+                        </button>
+                    </div>
+                    <Link v-if="puede.configurar" :href="route('crm.embudos')" class="rounded-lg p-2 text-ink/50 hover:bg-surface hover:text-ink" title="Configurar embudos">
+                        <Settings2 class="size-5" />
+                    </Link>
+
+                    <div class="ml-auto flex flex-wrap items-center gap-2">
+                        <select
+                            v-if="puede.todos"
+                            :value="filtros.asignado || ''"
+                            class="rounded-xl border-border bg-surface py-1.5 text-sm text-ink focus:border-vino focus:ring-vino/30"
+                            @change="ir({ asignado: $event.target.value || undefined })"
+                        >
+                            <option value="">Todo el equipo</option>
+                            <option value="yo">Mis casos</option>
+                            <option value="sin">Sin responsable</option>
+                            <option v-for="m in equipo" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+                        </select>
+                        <div class="relative">
+                            <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink/40" />
+                            <input v-model="q" type="search" placeholder="Caso, contacto o celular" class="w-56 rounded-xl border-border bg-surface py-1.5 pl-9 text-sm text-ink focus:border-vino focus:ring-vino/30" />
+                        </div>
+                        <button v-if="puede.gestionar" type="button" class="flex items-center gap-2 rounded-xl bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90" @click="abrirNuevo()">
+                            <Plus class="size-4" /> Nuevo caso
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tablero -->
+                <div class="-mx-1 flex gap-3 overflow-x-auto px-1 pb-4" style="min-height: 60vh">
+                    <section
+                        v-for="col in columnas"
+                        :key="col.id"
+                        class="flex w-72 shrink-0 flex-col rounded-2xl border border-t-4 border-border bg-surface/60 transition"
+                        :class="[color(col.color).borde, { 'ring-2 ring-vino/40': sobre === col.id }]"
+                        @dragover.prevent="sobre = col.id"
+                        @dragleave="sobre === col.id && (sobre = null)"
+                        @drop.prevent="alSoltar(col)"
+                    >
+                        <header class="flex items-center justify-between gap-2 px-3 pb-2 pt-3">
+                            <div class="min-w-0">
+                                <p class="flex items-center gap-2 truncate text-sm font-bold text-ink">
+                                    {{ col.nombre }}
+                                    <span class="rounded-full bg-card px-2 py-0.5 text-xs font-semibold tabular-nums text-ink/60">{{ col.casos.length }}</span>
+                                </p>
+                                <p class="text-xs text-ink/50">
+                                    <template v-if="col.total">{{ dinero(col.total) }}</template>
+                                    <template v-if="col.tipo !== 'abierta'"><template v-if="col.total"> · </template>últimos {{ diasCerrados }} días</template>
+                                </p>
+                            </div>
+                            <button v-if="puede.gestionar && col.tipo === 'abierta'" type="button" class="rounded-lg p-1 text-ink/40 hover:bg-card hover:text-ink" title="Nuevo caso en esta etapa" @click="abrirNuevo(col)">
+                                <Plus class="size-4" />
+                            </button>
+                        </header>
+
+                        <div class="flex-1 space-y-2 overflow-y-auto px-2 pb-2">
+                            <article
+                                v-for="c in col.casos"
+                                :key="c.id"
+                                :draggable="puede.gestionar"
+                                class="cursor-pointer rounded-xl border border-border bg-card p-3 shadow-sm transition hover:border-vino/40"
+                                :class="{ 'opacity-40': arrastrando?.id === c.id }"
+                                @dragstart="arrastrando = c"
+                                @dragend="arrastrando = null; sobre = null"
+                                @click="abiertoId = c.id"
+                            >
+                                <p class="line-clamp-2 text-sm font-semibold text-ink">{{ c.titulo }}</p>
+                                <p v-if="c.contacto" class="mt-0.5 flex items-center gap-1 truncate text-xs text-ink/50"><UserRound class="size-3" /> {{ c.contacto.etiqueta }}</p>
+                                <div class="mt-2 flex items-center gap-2">
+                                    <span v-if="c.valor" class="text-xs font-semibold tabular-nums text-ink">{{ dinero(c.valor) }}</span>
+                                    <span v-if="c.prioridad" class="rounded-full px-1.5 py-0.5 text-[10px] font-semibold" :class="PRIORIDADES[c.prioridad][1]">{{ PRIORIDADES[c.prioridad][0] }}</span>
+                                    <span v-if="c.estado === 'abierto'" class="ml-auto flex items-center gap-1 text-[11px] text-ink/40" title="Tiempo en esta etapa"><Clock class="size-3" />{{ hace(c.etapaDesde) }}</span>
+                                    <span
+                                        v-if="c.asignado"
+                                        class="flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                                        :class="[colorAvatar(String(c.asignado.id)), { 'ml-auto': c.estado !== 'abierto' }]"
+                                        :title="c.asignado.nombre"
+                                    >{{ iniciales(c.asignado.nombre) }}</span>
+                                </div>
+                            </article>
+                            <p v-if="!col.casos.length" class="rounded-xl border border-dashed border-border py-6 text-center text-xs text-ink/40">
+                                {{ puede.gestionar ? 'Arrastra casos aquí' : 'Sin casos' }}
+                            </p>
+                        </div>
+                    </section>
+                </div>
+            </template>
+        </div>
+
+        <DetalleCaso
+            :caso-id="abiertoId"
+            :equipo="equipo"
+            :puede-gestionar="puede.gestionar"
+            :puede-ver-todos="puede.todos"
+            @cerrar="abiertoId = null"
+            @actualizado="alActualizar"
+            @eliminado="alEliminar"
+        />
+
+        <!-- Nuevo caso -->
+        <Modal :show="modal" max-width="lg" @close="modal = false">
+            <form class="space-y-4 p-6" @submit.prevent="crear">
+                <h3 class="text-lg font-bold text-ink">Nuevo caso en {{ embudo?.nombre }}</h3>
+
+                <label class="block text-sm">
+                    <span class="mb-1 block font-semibold text-ink">Título</span>
+                    <input v-model="nuevo.titulo" required maxlength="150" placeholder="Ej: Cotización de página web" class="w-full rounded-xl border-border bg-surface text-ink focus:border-vino focus:ring-vino/30" />
+                    <span v-if="errores.titulo" class="mt-1 block text-xs text-red-600">{{ errores.titulo[0] }}</span>
+                </label>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <label class="block text-sm">
+                        <span class="mb-1 block font-semibold text-ink">Nombre del contacto</span>
+                        <input v-model="nuevo.nombre" maxlength="255" class="w-full rounded-xl border-border bg-surface text-ink focus:border-vino focus:ring-vino/30" />
+                    </label>
+                    <label class="block text-sm">
+                        <span class="mb-1 block font-semibold text-ink">Celular (WhatsApp)</span>
+                        <input v-model="nuevo.telefono" inputmode="tel" maxlength="25" class="w-full rounded-xl border-border bg-surface tabular-nums text-ink focus:border-vino focus:ring-vino/30" />
+                        <span v-if="errores.telefono" class="mt-1 block text-xs text-red-600">{{ errores.telefono[0] }}</span>
+                    </label>
+                    <label class="block text-sm">
+                        <span class="mb-1 block font-semibold text-ink">Etapa</span>
+                        <select v-model="nuevo.id_etapa" class="w-full rounded-xl border-border bg-surface text-ink focus:border-vino focus:ring-vino/30">
+                            <option v-for="e in etapas" :key="e.id" :value="e.id">{{ e.nombre }}</option>
+                        </select>
+                    </label>
+                    <label v-if="dispositivos.length" class="block text-sm">
+                        <span class="mb-1 block font-semibold text-ink">Se atiende por</span>
+                        <select v-model="nuevo.instancia" class="w-full rounded-xl border-border bg-surface text-ink focus:border-vino focus:ring-vino/30">
+                            <option value="">Ningún número</option>
+                            <option v-for="d in dispositivos" :key="d.instancia" :value="d.instancia">{{ d.nombre }}</option>
+                        </select>
+                    </label>
+                    <label v-if="puede.todos" class="block text-sm">
+                        <span class="mb-1 block font-semibold text-ink">Responsable</span>
+                        <select v-model="nuevo.id_asignado" class="w-full rounded-xl border-border bg-surface text-ink focus:border-vino focus:ring-vino/30">
+                            <option value="">Sin responsable</option>
+                            <option v-for="m in equipo" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+                        </select>
+                    </label>
+                    <label class="block text-sm">
+                        <span class="mb-1 block font-semibold text-ink">Valor (S/)</span>
+                        <input v-model="nuevo.valor" type="number" min="0" step="0.01" class="w-full rounded-xl border-border bg-surface text-ink focus:border-vino focus:ring-vino/30" />
+                    </label>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" class="rounded-xl px-4 py-2 text-sm font-semibold text-ink/60 hover:bg-surface" @click="modal = false">Cancelar</button>
+                    <button type="submit" :disabled="creando" class="flex items-center gap-2 rounded-xl bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90 disabled:opacity-50">
+                        <Loader2 v-if="creando" class="size-4 animate-spin" /> Crear caso
+                    </button>
+                </div>
+            </form>
+        </Modal>
+    </AuthenticatedLayout>
+</template>

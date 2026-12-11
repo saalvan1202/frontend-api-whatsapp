@@ -13,6 +13,7 @@ import {
     RadioTower,
     Building2,
     UserCog,
+    KanbanSquare,
 } from 'lucide-vue-next';
 import Whatsapp from '@/Icons/Whatsapp.vue';
 import {
@@ -40,6 +41,7 @@ const esAdmin = computed(() => usePage().props.auth.esAdmin);
 
 const navegacionAdmin = [
     { name: 'Chat', href: route('chat'), icon: MessageCircle, current: route().current('chat') },
+    { name: 'CRM', href: route('crm'), icon: KanbanSquare, current: route().current('crm*') },
     { name: 'Dashboard', href: route('dashboard'), icon: LayoutDashboard, current: route().current('dashboard') },
     { name: 'Equipo',
         href: '#',
@@ -70,12 +72,15 @@ const navegacionAdmin = [
     { name: 'Perfil', href: route('profile.edit'), icon: User, current: route().current('profile.edit') },
 ];
 
-const navegacionColaborador = [
+const navegacionColaborador = computed(() => [
     { name: 'Chat', href: route('chat'), icon: MessageCircle, current: route().current('chat') },
+    ...((usePage().props.auth.permisos || []).includes('crm.ver')
+        ? [{ name: 'CRM', href: route('crm'), icon: KanbanSquare, current: route().current('crm*') }]
+        : []),
     { name: 'Perfil', href: route('profile.edit'), icon: User, current: route().current('profile.edit') },
-];
+]);
 
-const navigation = computed(() => (esAdmin.value ? navegacionAdmin : navegacionColaborador));
+const navigation = computed(() => (esAdmin.value ? navegacionAdmin : navegacionColaborador.value));
 
 // Panel de la plataforma: solo el super admin.
 const plataforma = computed(() => (usePage().props.auth.esSuperAdmin

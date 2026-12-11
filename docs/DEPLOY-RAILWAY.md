@@ -46,7 +46,7 @@ LOG_STDERR_FORMATTER=\Monolog\Formatter\JsonFormatter
 SESSION_DRIVER=database
 SESSION_SECURE_COOKIE=true
 CACHE_DRIVER=file
-QUEUE_CONNECTION=sync
+QUEUE_CONNECTION=database   # las automatizaciones corren en el servicio worker (ver abajo)
 FILESYSTEM_DISK=local
 
 # Railpack corre migraciones al arrancar; ya las corre el pre-deploy
@@ -85,6 +85,17 @@ SUPER_ADMIN_EMAIL=
 - En Laravel 10 la variable de la base es **`DATABASE_URL`** (no `DB_URL`).
 - `${{Postgres.DATABASE_URL}}` es una referencia: Railway la reemplaza por la URL del servicio Postgres. Si tu servicio de base tiene otro nombre, cámbialo.
 - **No reutilices el `APP_KEY` local.** Si cambias el `APP_KEY` después, se cierran todas las sesiones.
+
+## Servicio worker (colas y tareas programadas)
+
+Las automatizaciones del CRM (mensajes automáticos, seguimientos, reservas y recordatorios de reunión) no corren en la web: necesitan un segundo servicio.
+
+1. En el proyecto: **New → GitHub Repo** con el mismo repositorio (o **Duplicate** del servicio web).
+2. Mismas variables de entorno que la web (puedes usar *Shared Variables*).
+3. **Settings → Deploy → Custom Start Command**: `bash railway/worker.sh`.
+4. Sin dominio público y sin pre-deploy (las migraciones ya las corre la web).
+
+El script levanta `schedule:work` (cada minuto) y `queue:work`. Si este servicio está caído, el chat sigue funcionando pero no salen mensajes automáticos.
 
 ## Archivos subidos (estados)
 

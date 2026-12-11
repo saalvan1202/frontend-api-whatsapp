@@ -3,8 +3,10 @@
 use App\Http\Controllers\Auth\InvitacionController;
 use App\Http\Controllers\Auth\VerificacionSesionController;
 use App\Http\Controllers\ChatController;
+use App\Http\Controllers\CrmController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DispositivoController;
+use App\Http\Controllers\EmbudoController;
 use App\Http\Controllers\EstadoController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RolController;
@@ -121,6 +123,24 @@ Route::middleware(['auth', 'verified', 'superadmin'])->prefix('super')->name('su
     Route::get('/waba/{cuenta}/plantillas', [WabaController::class, 'plantillas'])->name('waba.plantillas');
     Route::post('/waba/{cuenta}/plantillas', [WabaController::class, 'crearPlantilla'])->middleware('throttle:20,1')->name('waba.plantillas.store');
     Route::delete('/waba/{cuenta}/plantillas', [WabaController::class, 'eliminarPlantilla'])->name('waba.plantillas.destroy');
+});
+
+// ───── CRM: admin y colaboradores con permiso (cada acción revisa crm.ver / crm.gestionar / embudos.configurar) ─────
+
+Route::middleware(['auth', 'verified'])->prefix('crm')->name('crm')->group(function () {
+    Route::get('/', [CrmController::class, 'index']);
+    Route::post('/casos', [CrmController::class, 'store'])->middleware('throttle:60,1')->name('.casos.store');
+    Route::get('/casos/{caso}', [CrmController::class, 'show'])->name('.casos.show');
+    Route::patch('/casos/{caso}', [CrmController::class, 'update'])->name('.casos.update');
+    Route::post('/casos/{caso}/mover', [CrmController::class, 'mover'])->name('.casos.mover');
+    Route::post('/casos/{caso}/notas', [CrmController::class, 'nota'])->middleware('throttle:60,1')->name('.casos.nota');
+    Route::delete('/casos/{caso}', [CrmController::class, 'destroy'])->name('.casos.destroy');
+    Route::get('/chat/{instancia}', [CrmController::class, 'chat'])->name('.chat');
+
+    Route::get('/embudos', [EmbudoController::class, 'index'])->name('.embudos');
+    Route::post('/embudos', [EmbudoController::class, 'store'])->name('.embudos.store');
+    Route::put('/embudos/{embudo}', [EmbudoController::class, 'update'])->name('.embudos.update');
+    Route::delete('/embudos/{embudo}', [EmbudoController::class, 'destroy'])->name('.embudos.destroy');
 });
 
 // ───── Chat: admin y colaboradores (cada acción revisa número, chat y permisos) ─────

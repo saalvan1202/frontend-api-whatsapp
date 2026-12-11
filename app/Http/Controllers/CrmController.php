@@ -1,0 +1,321 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Caso;
+use App\Models\CasoEvento;
+use App\Models\Contacto;
+use App\Models\Embudo;
+use App\Models\Etapa;
+use App\Models\User;
+use App\Services\Crm;
+use App\Support\Contactos;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+
+/**
+ * Tablero del CRM (kanban por embudo) y acciones sobre los casos.
+ * Las acciones responden JSON (el tablero se actualiza sin recargar).
+ * Permisos: crm.ver (entrar, comentar), crm.todos (ver casos de otros), crm.gestionar (crear, mover, editar).
+ */
+class CrmController extends Controller
+{
+    // Los casos cerrados (ganados, perdidos, terminados) se muestran en el tablero durante estos días.
+    private const DIAS_CERRADOS = 30;
+    private const MAX_POR_ETAPA = 200;
+
+    public function __construct(private Crm $crm)
+    {
+    }
+
+    public function index(Request $request)
+    {
+        $user = $this->permitir('crm.ver');
+        $cuenta = $user->cuentaId();
+
+        $embudos = Embudo::deCuenta($cuenta)->where('activo', true)->get(['id', 'nombre', 'tipo', 'color']);
+        $actual = $embudos->firstWhere('id', (int) $request->query('embudo')) ?? $embudos->first();
+
+        $etapas = [];
+        $casos = [];
+        $embudo = null;
+        if ($actual) {
+            $embudo = Embudo::with('etapas')->find($actual->id);
+            $etapas = $embudo->etapas->map(fn (Etapa $e) => ['id' => $e->id, 'nombre' => $e->nombre, 'color' => $e->color, 'tipo' => $e->tipo])->values();
+
+            $q = trim((string) $request->query('q', ''));
+            $asignado = $request->query('asignado');
+
+            $casos = Caso::visiblesPara($user)
+                ->where('id_embudo', $embudo->id)
+                ->where(fn ($w) => $w->where('estado', 'abierto')->orWhere('cerrado_en', '>=', now()->subDays(self::DIAS_CERRADOS)))
+                ->when($asignado === 'yo', fn ($w) => $w->where('id_asignado', $user->id))
+                ->when($asignado === 'sin', fn ($w) => $w->whereNull('id_asignado'))
+                ->when(is_numeric($asignado), fn ($w) => $w->where('id_asignado', (int) $asignado))
+                ->when($q !== '', function ($w) use ($q) {
+                    $like = '%'.mb_strtolower($q).'%';
+                    $digitos = preg_replace('/\D/', '', $q);
+                    $w->where(fn ($x) => $x->whereRaw('LOWER(casos.titulo) LIKE ?', [$like])
+                        ->orWhereHas('contacto', fn ($c) => $c->whereRaw('LOWER(nombre) LIKE ?', [$like])
+                            ->when($digitos !== '', fn ($c) => $c->orWhere('telefono', 'like', "%{$digitos}%"))));
+                })
+                ->with(['contacto:id,nombre,telefono,jid', 'asignado:id,name,apellido_paterno'])
+                ->orderByDesc('updated_at')
+                ->limit(self::MAX_POR_ETAPA * max(1, count($etapas)))
+                ->get()
+                ->map(fn (Caso $c) => $this->json($c))
+                ->values();
+        }
+
+        return Inertia::render('Crm/Tablero', [
+            'embudos' => $embudos,
+            'embudo' => $embudo ? ['id' => $embudo->id, 'nombre' => $embudo->nombre, 'tipo' => $embudo->tipo, 'campos' => $embudo->campos ?? []] : null,
+            'etapas' => $etapas,
+            'casos' => $casos,
+            'equipo' => $this->equipo($cuenta),
+            'dispositivos' => $user->dispositivosPermitidos()->orderBy('created_at')->get(['instancia', 'nombre_perfil', 'numero'])
+                ->map(fn ($d) => ['instancia' => $d->instancia, 'nombre' => $d->nombre_perfil ?: ($d->numero ? '+'.$d->numero : 'Número')]),
+            'filtros' => ['q' => $request->query('q', ''), 'asignado' => $request->query('asignado')],
+            'puede' => [
+                'gestionar' => $user->tienePermiso('crm.gestionar'),
+                'configurar' => $user->tienePermiso('embudos.configurar'),
+                'todos' => $user->tienePermiso('crm.todos'),
+            ],
+            'diasCerrados' => self::DIAS_CERRADOS,
+        ]);
+    }
+
+    /** Nuevo caso: desde el chat (instancia + jid) o a mano (teléfono + nombre). */
+    public function store(Request $request)
+    {
+        $user = $this->permitir('crm.gestionar');
+        $data = $request->validate([
+            'id_embudo' => 'required|integer',
+            'id_etapa' => 'nullable|integer',
+            'titulo' => 'required|string|max:150',
+            'instancia' => 'nullable|string|max:100',
+            'jid' => 'nullable|string|max:120',
+            'telefono' => 'nullable|string|max:25',
+            'nombre' => 'nullable|string|max:255',
+            'id_asignado' => 'nullable|integer',
+            'valor' => 'nullable|numeric|min:0|max:9999999999',
+            'prioridad' => ['nullable', Rule::in(Caso::PRIORIDADES)],
+            'campos' => 'nullable|array',
+        ], ['titulo.required' => 'Ponle un título al caso.']);
+
+        $embudo = Embudo::where('id_cuenta', $user->cuentaId())->findOrFail($data['id_embudo']);
+
+        // Número por el que se atiende: debe ser uno al que el usuario tiene acceso.
+        $dispositivo = null;
+        if (! empty($data['instancia'])) {
+            $dispositivo = $user->dispositivosPermitidos()->where('instancia', $data['instancia'])->first();
+            abort_unless($dispositivo, 403);
+        }
+
+        $contacto = null;
+        if (! empty($data['jid'])) {
+            abort_unless($dispositivo, 422, 'Falta el número del chat.');
+            $contacto = Contactos::deChat($dispositivo, $data['jid'], $data['nombre'] ?? null);
+        } elseif (! empty($data['telefono'])) {
+            $telefono = \App\Services\WhatsappSistema::normalizar($data['telefono']);
+            if (! $telefono) {
+                return response()->json(['errors' => ['telefono' => ['Escribe el celular con código de país (ej: 51 999 999 999).']]], 422);
+            }
+            $contacto = Contacto::where('id_cuenta', $user->cuentaId())->where('telefono', $telefono)->first()
+                ?? Contactos::registrar($user->cuentaId(), "{$telefono}@s.whatsapp.net", $telefono, $data['nombre'] ?? null);
+        }
+
+        // Sin "ver todos", el caso queda a su cargo (si no, no lo vería).
+        $asignado = $data['id_asignado'] ?? null;
+        if (! $user->tienePermiso('crm.todos')) {
+            $asignado = $user->id;
+        }
+
+        $caso = $this->crm->crear($embudo, [
+            'id_etapa' => $data['id_etapa'] ?? null,
+            'titulo' => trim($data['titulo']),
+            'id_contacto' => $contacto?->id,
+            'instancia' => $dispositivo?->instancia,
+            'id_asignado' => $asignado ? $this->miembro($user, (int) $asignado)->id : null,
+            'valor' => $data['valor'] ?? null,
+            'prioridad' => $data['prioridad'] ?? null,
+            'campos' => $data['campos'] ?? [],
+        ], $user);
+
+        return response()->json(['caso' => $this->json($caso->fresh(['contacto', 'asignado']))], 201);
+    }
+
+    /** Detalle para el panel lateral: datos, campos e historial. */
+    public function show(Caso $caso)
+    {
+        $user = $this->permitir('crm.ver');
+        $this->visible($caso, $user);
+
+        $caso->load(['contacto', 'asignado', 'embudo.etapas']);
+        $eventos = CasoEvento::where('id_caso', $caso->id)->with('usuario:id,name,apellido_paterno')
+            ->orderByDesc('created_at')->orderByDesc('id')->limit(100)->get()
+            ->map(fn (CasoEvento $e) => [
+                'id' => $e->id,
+                'tipo' => $e->tipo,
+                'texto' => $e->texto,
+                'autor' => $e->usuario?->nombreCompleto() ?? 'Sistema',
+                'fecha' => $e->created_at?->toIso8601String(),
+            ]);
+
+        return response()->json([
+            'caso' => $this->json($caso),
+            'embudo' => ['id' => $caso->embudo->id, 'nombre' => $caso->embudo->nombre, 'campos' => $caso->embudo->campos ?? []],
+            'etapas' => $caso->embudo->etapas->map(fn ($e) => ['id' => $e->id, 'nombre' => $e->nombre, 'color' => $e->color, 'tipo' => $e->tipo]),
+            'eventos' => $eventos,
+            'otrosCasos' => $caso->id_contacto
+                ? Caso::visiblesPara($user)->where('id_contacto', $caso->id_contacto)->where('casos.id', '!=', $caso->id)
+                    ->with('embudo:id,nombre', 'etapa:id,nombre')->latest()->limit(10)->get()
+                    ->map(fn ($c) => ['id' => $c->id, 'titulo' => $c->titulo, 'embudo' => $c->embudo?->nombre, 'etapa' => $c->etapa?->nombre, 'estado' => $c->estado])
+                : [],
+        ]);
+    }
+
+    public function update(Request $request, Caso $caso)
+    {
+        $user = $this->permitir('crm.gestionar');
+        $this->visible($caso, $user);
+        $data = $request->validate([
+            'titulo' => 'sometimes|required|string|max:150',
+            'valor' => 'sometimes|nullable|numeric|min:0|max:9999999999',
+            'prioridad' => ['sometimes', 'nullable', Rule::in(Caso::PRIORIDADES)],
+            'campos' => 'sometimes|array',
+            'id_asignado' => 'sometimes|nullable|integer',
+        ]);
+
+        $destino = null;
+        if (array_key_exists('id_asignado', $data)) {
+            // Sin "ver todos" no puede pasar el caso a otra persona (lo perdería de vista).
+            abort_if(! $user->tienePermiso('crm.todos') && (int) $data['id_asignado'] !== $user->id, 403);
+            $destino = $data['id_asignado'] ? $this->miembro($user, (int) $data['id_asignado']) : null;
+        }
+
+        $this->crm->actualizar($caso, $data, $user);
+        if (array_key_exists('id_asignado', $data)) {
+            $this->crm->asignar($caso, $destino, $user);
+        }
+
+        return response()->json(['caso' => $this->json($caso->fresh(['contacto', 'asignado']))]);
+    }
+
+    public function mover(Request $request, Caso $caso)
+    {
+        $user = $this->permitir('crm.gestionar');
+        $this->visible($caso, $user);
+        $etapa = Etapa::where('id_embudo', $caso->id_embudo)->findOrFail((int) $request->validate(['id_etapa' => 'required|integer'])['id_etapa']);
+
+        $this->crm->mover($caso, $etapa, $user);
+
+        return response()->json(['caso' => $this->json($caso->fresh(['contacto', 'asignado']))]);
+    }
+
+    public function nota(Request $request, Caso $caso)
+    {
+        $user = $this->permitir('crm.ver');
+        $this->visible($caso, $user);
+        $texto = trim($request->validate(['texto' => 'required|string|max:1000'])['texto']);
+
+        $e = $this->crm->nota($caso, $user, $texto);
+
+        return response()->json(['evento' => ['id' => $e->id, 'tipo' => 'nota', 'texto' => $e->texto, 'autor' => $user->nombreCompleto(), 'fecha' => $e->created_at?->toIso8601String()]]);
+    }
+
+    public function destroy(Caso $caso)
+    {
+        $user = Auth::user();
+        abort_unless($user->esAdmin() && $caso->id_cuenta === $user->id, 403);
+        $caso->delete();
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Casos del contacto de un chat (panel CRM dentro del chat) y embudos para crear uno nuevo. */
+    public function chat(Request $request, string $instancia)
+    {
+        $user = $this->permitir('crm.ver');
+        $dispositivo = $user->dispositivosPermitidos()->where('instancia', $instancia)->firstOrFail();
+        $jid = $request->validate(['jid' => 'required|string|max:120'])['jid'];
+
+        $contacto = Contacto::where('id_cuenta', $dispositivo->id_usuario)->where('jid', $jid)->first();
+        $casos = $contacto
+            ? Caso::visiblesPara($user)->where('id_contacto', $contacto->id)->with(['contacto', 'asignado', 'embudo:id,nombre', 'etapa:id,nombre,color'])
+                ->orderByRaw("CASE WHEN estado = 'abierto' THEN 0 ELSE 1 END")->latest()->limit(20)->get()
+                ->map(fn ($c) => $this->json($c) + ['embudo' => $c->embudo?->nombre, 'etapa' => $c->etapa?->nombre, 'etapaColor' => $c->etapa?->color])
+            : [];
+
+        return response()->json([
+            'contacto' => $contacto ? ['id' => $contacto->id, 'nombre' => $contacto->nombre, 'telefono' => $contacto->telefono] : null,
+            'casos' => $casos,
+            'embudos' => Embudo::deCuenta($user->cuentaId())->where('activo', true)->with('etapas:id,id_embudo,nombre,tipo,orden')->get()
+                ->map(fn ($e) => ['id' => $e->id, 'nombre' => $e->nombre, 'etapas' => $e->etapas->map(fn ($et) => ['id' => $et->id, 'nombre' => $et->nombre, 'tipo' => $et->tipo])]),
+            'equipo' => $this->equipo($user->cuentaId()),
+            'puedeGestionar' => $user->tienePermiso('crm.gestionar'),
+            'puedeVerTodos' => $user->tienePermiso('crm.todos'),
+        ]);
+    }
+
+    // ───────────────────────── Ayudantes ─────────────────────────
+
+    private function json(Caso $c): array
+    {
+        return [
+            'id' => $c->id,
+            'titulo' => $c->titulo,
+            'idEmbudo' => $c->id_embudo,
+            'idEtapa' => $c->id_etapa,
+            'estado' => $c->estado,
+            'valor' => $c->valor !== null ? (float) $c->valor : null,
+            'prioridad' => $c->prioridad,
+            'campos' => (object) ($c->campos ?? []),
+            'instancia' => $c->instancia,
+            'contacto' => $c->contacto ? [
+                'id' => $c->contacto->id, 'nombre' => $c->contacto->nombre, 'telefono' => $c->contacto->telefono, 'jid' => $c->contacto->jid,
+                'etiqueta' => $c->contacto->etiqueta(),
+            ] : null,
+            'asignado' => $c->asignado ? ['id' => $c->asignado->id, 'nombre' => $c->asignado->nombreCompleto()] : null,
+            'etapaDesde' => $c->etapa_desde?->toIso8601String(),
+            'creado' => $c->created_at?->toIso8601String(),
+            'actualizado' => $c->updated_at?->toIso8601String(),
+            'cerradoEn' => $c->cerrado_en?->toIso8601String(),
+        ];
+    }
+
+    private function equipo(int $cuenta): array
+    {
+        return User::deCuenta($cuenta)
+            ->where(fn ($q) => $q->whereNull('estado')->orWhere('estado', 'A'))
+            ->whereNull('token_invitacion')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (User $u) => ['id' => $u->id, 'nombre' => $u->nombreCompleto()])
+            ->values()
+            ->all();
+    }
+
+    private function miembro(User $user, int $id): User
+    {
+        $m = User::deCuenta($user->cuentaId())->where(fn ($q) => $q->whereNull('estado')->orWhere('estado', 'A'))->find($id);
+        abort_unless($m, 422, 'Esa persona no es de tu equipo.');
+
+        return $m;
+    }
+
+    private function permitir(string $permiso): User
+    {
+        $user = Auth::user();
+        abort_unless($user->tienePermiso($permiso), 403);
+
+        return $user;
+    }
+
+    private function visible(Caso $caso, User $user): void
+    {
+        abort_unless(Caso::visiblesPara($user)->whereKey($caso->id)->exists(), 404);
+    }
+}

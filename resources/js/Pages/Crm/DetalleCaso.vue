@@ -1,0 +1,321 @@
+<script setup>
+// Panel lateral con el detalle de un caso: etapa, responsable, datos, campos propios, historial y notas.
+// Se usa en el tablero del CRM y en el chat.
+import { computed, ref, watch } from 'vue';
+import { Link, usePage } from '@inertiajs/vue3';
+import axios from 'axios';
+import {
+    ArrowRightLeft, CircleDot, ExternalLink, History, Loader2, MessageCircle, Phone, Send, StickyNote, Trash2, UserRound,
+} from 'lucide-vue-next';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/Components/ui/sheet';
+import { ESTADOS_CASO, PRIORIDADES, color, dinero, errorDe, fechaHora, hace } from './util';
+
+const props = defineProps({
+    casoId: { type: Number, default: null },
+    equipo: { type: Array, default: () => [] },
+    puedeGestionar: { type: Boolean, default: false },
+    puedeVerTodos: { type: Boolean, default: false },
+    enChat: { type: Boolean, default: false }, // dentro del chat: no se muestra "Abrir chat"
+});
+const emit = defineEmits(['cerrar', 'actualizado', 'eliminado']);
+
+const page = usePage();
+const esAdmin = computed(() => page.props.auth.esAdmin);
+const yo = computed(() => page.props.auth.user?.id);
+
+const abierto = computed({
+    get: () => props.casoId !== null,
+    set: (v) => { if (!v) emit('cerrar'); },
+});
+
+const cargando = ref(false);
+const error = ref('');
+const datos = ref(null); // { caso, embudo, etapas, eventos, otrosCasos }
+const form = ref({ titulo: '', valor: '', prioridad: '', campos: {} });
+const guardando = ref(false);
+const nota = ref('');
+const enviandoNota = ref(false);
+
+const caso = computed(() => datos.value?.caso);
+
+const llenarForm = (c) => {
+    form.value = {
+        titulo: c.titulo,
+        valor: c.valor ?? '',
+        prioridad: c.prioridad ?? '',
+        campos: { ...(c.campos || {}) },
+    };
+};
+
+const cargar = async () => {
+    if (!props.casoId) return;
+    cargando.value = true;
+    error.value = '';
+    try {
+        const { data } = await axios.get(route('crm.casos.show', props.casoId));
+        datos.value = data;
+        llenarForm(data.caso);
+    } catch (e) {
+        error.value = errorDe(e);
+        datos.value = null;
+    } finally {
+        cargando.value = false;
+    }
+};
+
+watch(() => props.casoId, (id) => {
+    datos.value = null;
+    nota.value = '';
+    if (id) cargar();
+}, { immediate: true });
+
+const cambiado = computed(() => {
+    const c = caso.value;
+    if (!c) return false;
+    const campos = JSON.stringify(Object.fromEntries(Object.entries(form.value.campos).filter(([, v]) => v !== '' && v !== null)));
+    return form.value.titulo !== c.titulo
+        || String(form.value.valor ?? '') !== String(c.valor ?? '')
+        || (form.value.prioridad || null) !== (c.prioridad || null)
+        || campos !== JSON.stringify(c.campos || {});
+});
+
+const aplicar = (c) => {
+    datos.value.caso = c;
+    emit('actualizado', c);
+    cargarHistorial();
+};
+
+// El historial se recarga después de cada cambio (lo arma el servidor).
+const cargarHistorial = async () => {
+    try {
+        const { data } = await axios.get(route('crm.casos.show', props.casoId), { silent: true });
+        datos.value.eventos = data.eventos;
+    } catch {
+        // no importa: se verá al reabrir
+    }
+};
+
+const guardar = async () => {
+    guardando.value = true;
+    error.value = '';
+    try {
+        const { data } = await axios.patch(route('crm.casos.update', caso.value.id), {
+            titulo: form.value.titulo,
+            valor: form.value.valor === '' ? null : form.value.valor,
+            prioridad: form.value.prioridad || null,
+            campos: form.value.campos,
+        });
+        aplicar(data.caso);
+        llenarForm(data.caso);
+    } catch (e) {
+        error.value = errorDe(e);
+    } finally {
+        guardando.value = false;
+    }
+};
+
+const mover = async (etapa) => {
+    if (!props.puedeGestionar || etapa.id === caso.value.idEtapa) return;
+    error.value = '';
+    try {
+        const { data } = await axios.post(route('crm.casos.mover', caso.value.id), { id_etapa: etapa.id });
+        aplicar(data.caso);
+    } catch (e) {
+        error.value = errorDe(e);
+    }
+};
+
+const asignar = async (id) => {
+    error.value = '';
+    try {
+        const { data } = await axios.patch(route('crm.casos.update', caso.value.id), { id_asignado: id ? Number(id) : null });
+        aplicar(data.caso);
+    } catch (e) {
+        error.value = errorDe(e);
+    }
+};
+
+const agregarNota = async () => {
+    const texto = nota.value.trim();
+    if (!texto) return;
+    enviandoNota.value = true;
+    try {
+        const { data } = await axios.post(route('crm.casos.nota', caso.value.id), { texto });
+        datos.value.eventos.unshift(data.evento);
+        nota.value = '';
+    } catch (e) {
+        error.value = errorDe(e);
+    } finally {
+        enviandoNota.value = false;
+    }
+};
+
+const eliminar = async () => {
+    if (!confirm(`¿Eliminar el caso «${caso.value.titulo}»? Se borra con su historial.`)) return;
+    try {
+        await axios.delete(route('crm.casos.destroy', caso.value.id));
+        emit('eliminado', caso.value.id);
+        emit('cerrar');
+    } catch (e) {
+        error.value = errorDe(e);
+    }
+};
+
+const etapaActual = computed(() => datos.value?.etapas.find((e) => e.id === caso.value?.idEtapa));
+
+const ICONOS = { creado: CircleDot, etapa: ArrowRightLeft, asignado: UserRound, campo: History, nota: StickyNote, automatizacion: Send };
+</script>
+
+<template>
+    <Sheet v-model:open="abierto">
+        <SheetContent side="right" class="flex w-full flex-col gap-0 overflow-hidden border-border bg-card p-0 text-ink sm:max-w-xl">
+            <div v-if="cargando && !datos" class="flex flex-1 items-center justify-center text-ink/50"><Loader2 class="size-6 animate-spin" /></div>
+
+            <template v-else-if="datos">
+                <SheetHeader class="space-y-2 border-b border-border p-5 pr-12 text-left">
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <span class="font-semibold text-ink/50">#{{ caso.id }} · {{ datos.embudo.nombre }}</span>
+                        <span class="rounded-full px-2 py-0.5 font-semibold" :class="ESTADOS_CASO[caso.estado][1]">{{ ESTADOS_CASO[caso.estado][0] }}</span>
+                        <span v-if="caso.estado === 'abierto'" class="text-ink/40">· {{ hace(caso.etapaDesde) }} en «{{ etapaActual?.nombre }}»</span>
+                    </div>
+                    <SheetTitle class="sr-only">{{ caso.titulo }}</SheetTitle>
+                    <input
+                        v-model="form.titulo"
+                        :disabled="!puedeGestionar"
+                        maxlength="150"
+                        class="w-full rounded-lg border-transparent bg-transparent px-1 py-0.5 font-display text-xl font-bold text-ink hover:border-border focus:border-vino focus:ring-vino/30 disabled:hover:border-transparent"
+                    />
+                    <SheetDescription as="div" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink/60">
+                        <span v-if="caso.contacto" class="flex items-center gap-1"><UserRound class="size-4" /> {{ caso.contacto.nombre || 'Sin nombre' }}</span>
+                        <span v-if="caso.contacto?.telefono" class="flex items-center gap-1 tabular-nums"><Phone class="size-4" /> +{{ caso.contacto.telefono }}</span>
+                        <Link
+                            v-if="!enChat && caso.instancia && caso.contacto"
+                            :href="route('chat', { instancia: caso.instancia, jid: caso.contacto.jid })"
+                            class="flex items-center gap-1 font-semibold text-vino hover:underline"
+                        ><MessageCircle class="size-4" /> Abrir chat</Link>
+                    </SheetDescription>
+                </SheetHeader>
+
+                <div class="flex-1 space-y-6 overflow-y-auto p-5">
+                    <p v-if="error" class="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{{ error }}</p>
+
+                    <!-- Etapas -->
+                    <section>
+                        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-ink/40">Etapa</p>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button
+                                v-for="e in datos.etapas"
+                                :key="e.id"
+                                type="button"
+                                :disabled="!puedeGestionar"
+                                class="flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition disabled:cursor-default"
+                                :class="e.id === caso.idEtapa ? [color(e.color).suave, 'border-transparent ring-2 ring-vino/30'] : 'border-border text-ink/60 hover:border-vino/40 hover:text-ink'"
+                                @click="mover(e)"
+                            >
+                                <span class="size-2 rounded-full" :class="color(e.color).dot"></span>{{ e.nombre }}
+                            </button>
+                        </div>
+                    </section>
+
+                    <!-- Datos -->
+                    <section class="grid gap-4 sm:grid-cols-3">
+                        <label class="block text-sm">
+                            <span class="mb-1 block text-xs font-semibold text-ink/50">Responsable</span>
+                            <select
+                                :value="caso.asignado?.id || ''"
+                                :disabled="!puedeGestionar"
+                                class="w-full rounded-xl border-border bg-surface text-sm text-ink focus:border-vino focus:ring-vino/30"
+                                @change="asignar($event.target.value)"
+                            >
+                                <option v-if="puedeVerTodos" value="">Sin responsable</option>
+                                <option v-for="m in (puedeVerTodos ? equipo : equipo.filter((x) => x.id === yo || x.id === caso.asignado?.id))" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+                            </select>
+                        </label>
+                        <label class="block text-sm">
+                            <span class="mb-1 block text-xs font-semibold text-ink/50">Valor (S/)</span>
+                            <input v-model="form.valor" type="number" min="0" step="0.01" :disabled="!puedeGestionar" class="w-full rounded-xl border-border bg-surface text-sm text-ink focus:border-vino focus:ring-vino/30" />
+                        </label>
+                        <label class="block text-sm">
+                            <span class="mb-1 block text-xs font-semibold text-ink/50">Prioridad</span>
+                            <select v-model="form.prioridad" :disabled="!puedeGestionar" class="w-full rounded-xl border-border bg-surface text-sm text-ink focus:border-vino focus:ring-vino/30">
+                                <option value="">—</option>
+                                <option v-for="(p, k) in PRIORIDADES" :key="k" :value="k">{{ p[0] }}</option>
+                            </select>
+                        </label>
+
+                        <label v-for="c in datos.embudo.campos" :key="c.clave" class="block text-sm" :class="{ 'sm:col-span-3': c.tipo === 'texto' }">
+                            <span class="mb-1 block text-xs font-semibold text-ink/50">{{ c.nombre }}</span>
+                            <select v-if="c.tipo === 'opcion'" v-model="form.campos[c.clave]" :disabled="!puedeGestionar" class="w-full rounded-xl border-border bg-surface text-sm text-ink focus:border-vino focus:ring-vino/30">
+                                <option :value="undefined">—</option>
+                                <option v-for="o in c.opciones" :key="o" :value="o">{{ o }}</option>
+                            </select>
+                            <input
+                                v-else
+                                v-model="form.campos[c.clave]"
+                                :type="c.tipo === 'numero' ? 'number' : c.tipo === 'fecha' ? 'date' : 'text'"
+                                :disabled="!puedeGestionar"
+                                class="w-full rounded-xl border-border bg-surface text-sm text-ink focus:border-vino focus:ring-vino/30"
+                            />
+                        </label>
+                    </section>
+
+                    <div v-if="cambiado" class="flex items-center justify-end gap-2">
+                        <button type="button" class="rounded-xl px-3 py-2 text-sm font-semibold text-ink/60 hover:bg-surface" @click="llenarForm(caso)">Descartar</button>
+                        <button type="button" :disabled="guardando || !form.titulo.trim()" class="flex items-center gap-2 rounded-xl bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90 disabled:opacity-50" @click="guardar">
+                            <Loader2 v-if="guardando" class="size-4 animate-spin" /> Guardar cambios
+                        </button>
+                    </div>
+
+                    <!-- Otros casos del mismo contacto -->
+                    <section v-if="datos.otrosCasos.length">
+                        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-ink/40">Otros casos de este contacto</p>
+                        <div class="divide-y divide-border rounded-xl border border-border">
+                            <div v-for="o in datos.otrosCasos" :key="o.id" class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                                <span class="truncate text-ink">{{ o.titulo }}</span>
+                                <span class="shrink-0 text-xs text-ink/50">{{ o.embudo }} · {{ o.etapa }}</span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Historial y notas -->
+                    <section>
+                        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-ink/40">Historial</p>
+                        <form class="mb-4 flex gap-2" @submit.prevent="agregarNota">
+                            <textarea
+                                v-model="nota"
+                                rows="2"
+                                maxlength="1000"
+                                placeholder="Escribe una nota interna (el cliente no la ve)…"
+                                class="flex-1 resize-none rounded-xl border-border bg-surface text-sm text-ink focus:border-vino focus:ring-vino/30"
+                                @keydown.enter.exact.prevent="agregarNota"
+                            ></textarea>
+                            <button type="submit" :disabled="!nota.trim() || enviandoNota" class="self-end rounded-xl bg-vino p-2.5 text-white hover:bg-vino/90 disabled:opacity-40" title="Agregar nota">
+                                <Send class="size-4" />
+                            </button>
+                        </form>
+                        <ol class="space-y-3">
+                            <li v-for="ev in datos.eventos" :key="ev.id" class="flex gap-3 text-sm">
+                                <span class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full" :class="ev.tipo === 'nota' ? 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-surface text-ink/50'">
+                                    <component :is="ICONOS[ev.tipo] || History" class="size-3.5" />
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-ink" :class="{ 'whitespace-pre-line rounded-xl bg-amber-50/60 p-2 dark:bg-amber-500/10': ev.tipo === 'nota' }">{{ ev.texto }}</p>
+                                    <p class="mt-0.5 text-xs text-ink/40">{{ ev.autor }} · {{ fechaHora(ev.fecha) }}</p>
+                                </div>
+                            </li>
+                        </ol>
+                    </section>
+                </div>
+
+                <div class="flex items-center justify-between border-t border-border px-5 py-3 text-xs text-ink/40">
+                    <span>Creado {{ fechaHora(caso.creado) }}<template v-if="caso.valor"> · {{ dinero(caso.valor) }}</template></span>
+                    <button v-if="esAdmin" type="button" class="flex items-center gap-1 rounded-lg px-2 py-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10" @click="eliminar">
+                        <Trash2 class="size-3.5" /> Eliminar
+                    </button>
+                </div>
+            </template>
+
+            <div v-else-if="error" class="flex flex-1 items-center justify-center p-6 text-sm text-red-600">{{ error }}</div>
+        </SheetContent>
+    </Sheet>
+</template>
