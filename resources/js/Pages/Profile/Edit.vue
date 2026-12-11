@@ -41,7 +41,7 @@ const secciones = [
 
     <AuthenticatedLayout>
         <template #header>
-            <h2 class="font-display font-bold text-xl text-ink">Mi perfil</h2>
+            <h2 class="font-display text-xl text-ink font-medium">Mi perfil</h2>
         </template>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -53,7 +53,7 @@ const secciones = [
                         <div class="flex size-20 items-center justify-center rounded-2xl bg-cacao text-crema font-display text-2xl font-bold ring-4 ring-card dark:bg-vino-claro dark:text-white">
                             {{ iniciales }}
                         </div>
-                        <h1 class="mt-4 font-display text-xl font-bold text-ink break-words">{{ nombreCompleto }}</h1>
+                        <h1 class="mt-4 font-display text-xl text-ink break-words font-medium">{{ nombreCompleto }}</h1>
                         <p class="text-sm text-ink/60 break-all">{{ user.email }}</p>
 
                         <div class="mt-4 flex flex-wrap gap-2">

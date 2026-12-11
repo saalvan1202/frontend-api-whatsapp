@@ -30,7 +30,7 @@ const enviar = () => {
         <Head title="Activa tu cuenta" />
 
         <div v-if="!valida" class="text-center">
-            <h1 class="font-display text-xl font-bold text-ink">Invitación no válida</h1>
+            <h1 class="font-display text-xl text-ink font-medium">Invitación no válida</h1>
             <p class="mt-2 text-sm text-ink/70">El enlace venció o ya se usó. Pide al administrador de la cuenta que te reenvíe la invitación.</p>
             <Link :href="route('login')" class="mt-6 inline-block font-semibold text-vino hover:underline">Ir a iniciar sesión</Link>
         </div>
@@ -40,7 +40,7 @@ const enviar = () => {
                 <div class="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-vino-subtle text-vino">
                     <UserPlus class="size-7" />
                 </div>
-                <h1 class="font-display text-xl font-bold text-ink">¡Hola, {{ nombre }}!</h1>
+                <h1 class="font-display text-xl text-ink font-medium">¡Hola, {{ nombre }}!</h1>
                 <p class="mt-2 text-sm text-ink/70">
                     <strong class="text-ink">{{ cuenta }}</strong> te agregó a su equipo<template v-if="area"> en <strong class="text-ink">{{ area }}</strong></template>.
                     Crea tu contraseña para empezar.

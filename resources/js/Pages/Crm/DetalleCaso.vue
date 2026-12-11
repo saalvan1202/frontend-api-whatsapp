@@ -343,7 +343,7 @@ const ICONOS = { creado: CircleDot, etapa: ArrowRightLeft, asignado: UserRound, 
 
                     <div v-if="cambiado" class="flex items-center justify-end gap-2">
                         <button type="button" class="rounded-xl px-3 py-2 text-sm font-semibold text-ink/60 hover:bg-surface" @click="llenarForm(caso)">Descartar</button>
-                        <button type="button" :disabled="guardando || !form.titulo.trim()" class="flex items-center gap-2 rounded-xl bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90 disabled:opacity-50" @click="guardar">
+                        <button type="button" :disabled="guardando || !form.titulo.trim()" class="flex items-center gap-2 rounded-full bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90 disabled:opacity-50" @click="guardar">
                             <Loader2 v-if="guardando" class="size-4 animate-spin" /> Guardar cambios
                         </button>
                     </div>

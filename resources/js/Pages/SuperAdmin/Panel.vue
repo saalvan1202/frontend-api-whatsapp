@@ -82,7 +82,7 @@ const telefono = (t) => (t ? `+${t}` : '—');
     <AuthenticatedLayout>
         <template #header>
             <div class="flex flex-wrap items-center gap-3">
-                <h2 class="font-display text-xl font-bold text-ink">Panel general</h2>
+                <h2 class="font-display text-xl text-ink font-medium">Panel general</h2>
                 <span class="rounded-full bg-vino-subtle px-2.5 py-0.5 text-xs font-semibold text-vino">Super admin</span>
                 <div class="ml-auto flex items-center gap-2">
                     <div class="flex rounded-xl bg-surface p-0.5">

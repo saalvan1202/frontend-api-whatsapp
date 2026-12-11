@@ -68,7 +68,7 @@ const reenviarConfirmacion = (u) => router.post(route('super.usuarios.confirmaci
     <AuthenticatedLayout>
         <template #header>
             <div class="flex flex-wrap items-center gap-3">
-                <h2 class="font-display text-xl font-bold text-ink">Usuarios</h2>
+                <h2 class="font-display text-xl text-ink font-medium">Usuarios</h2>
                 <span class="rounded-full bg-vino-subtle px-2.5 py-0.5 text-xs font-semibold text-vino">Super admin</span>
             </div>
         </template>

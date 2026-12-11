@@ -110,7 +110,7 @@ const donutCenter = computed(() => {
     <AuthenticatedLayout>
         <template #header>
             <div class="flex items-center gap-3 min-w-0">
-                <h2 class="font-display font-bold text-xl text-ink truncate">Dashboard</h2>
+                <h2 class="font-display text-xl text-ink truncate font-medium">Dashboard</h2>
                 <span v-if="actualizado" class="hidden md:inline text-xs text-ink/50">Actualizado {{ actualizado }}</span>
             </div>
         </template>
@@ -119,8 +119,8 @@ const donutCenter = computed(() => {
             <!-- Título + acciones -->
             <div class="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-[0.18em] text-vino">API WhatsApp</p>
-                    <h1 class="font-display text-2xl sm:text-3xl font-bold text-ink">Resumen de tus dispositivos</h1>
+                    <p class="antetitulo mb-1.5">API WhatsApp</p>
+                    <h1 class="font-display text-2xl sm:text-3xl text-ink font-normal">Resumen de <span class="acento">tus dispositivos</span></h1>
                 </div>
                 <div class="flex items-center gap-2">
                     <button
@@ -132,7 +132,7 @@ const donutCenter = computed(() => {
                     </button>
                     <Link
                         :href="route('dispositivos')"
-                        class="inline-flex items-center gap-2 rounded-lg bg-celeste px-3.5 py-2 text-sm font-semibold text-cacao hover:bg-celeste-hover transition-colors"
+                        class="inline-flex items-center gap-2 rounded-full bg-celeste px-3.5 py-2 text-sm font-semibold text-cacao hover:bg-celeste-hover transition-colors"
                     >
                         <Plus class="size-4" /> Nuevo dispositivo
                     </Link>
@@ -252,7 +252,7 @@ const donutCenter = computed(() => {
                 <!-- Mis dispositivos -->
                 <div class="col-span-12 xl:col-span-7 rounded-2xl bg-card shadow-soft border border-border/60 flex flex-col">
                     <div class="flex items-center justify-between px-5 pt-5 pb-3">
-                        <h3 class="font-display text-lg font-bold text-ink">Mis dispositivos</h3>
+                        <h3 class="font-display text-lg text-ink font-medium">Mis dispositivos</h3>
                         <Link :href="route('dispositivos')" class="inline-flex items-center gap-1 text-xs font-semibold text-vino hover:underline">
                             Administrar <ArrowUpRight class="size-3.5" />
                         </Link>
@@ -302,7 +302,7 @@ const donutCenter = computed(() => {
                             </div>
 
                             <Link v-if="d.estado === 'close'" :href="route('dispositivos.conectar', d.instancia)"
-                                  class="rounded-lg bg-celeste px-3 py-1.5 text-xs font-semibold text-cacao hover:bg-celeste-hover transition-colors">
+                                  class="rounded-full bg-celeste px-3 py-1.5 text-xs font-semibold text-cacao hover:bg-celeste-hover transition-colors">
                                 Conectar
                             </Link>
                         </li>
@@ -318,7 +318,7 @@ const donutCenter = computed(() => {
                 <div class="col-span-12 xl:col-span-5 flex flex-col gap-5">
                     <!-- Dona -->
                     <div class="rounded-2xl bg-card p-5 shadow-soft border border-border/60">
-                        <h3 class="font-display text-lg font-bold text-ink">Mensajes por tipo</h3>
+                        <h3 class="font-display text-lg text-ink font-medium">Mensajes por tipo</h3>
                         <p class="text-xs text-ink/50">Histórico de todos tus dispositivos</p>
 
                         <div class="mt-4 flex flex-col sm:flex-row items-center gap-6">

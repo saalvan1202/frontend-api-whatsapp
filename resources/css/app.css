@@ -204,6 +204,24 @@
   }
 }
 
+/* Tipografía de la guía Hilead */
+/* Frase destacada de un título: pino (brote en oscuro) y subrayada */
+.acento {
+  color: rgb(var(--vino));
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.22em;
+}
+/* Antetítulo: mayúsculas pequeñas muy espaciadas */
+.antetitulo {
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: rgb(var(--vino));
+}
+
 /* Brand Divider */
 .divider-brand {
   height: 3px;

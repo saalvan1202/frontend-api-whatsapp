@@ -37,8 +37,8 @@ const props = defineProps<{
   <form :class="cn('flex flex-col gap-6', props.class)" @submit.prevent="submit">
     <FieldGroup>
       <div class="flex flex-col items-center gap-1 text-center">
-        <h1 class="text-2xl font-semibold text-ink">
-          Crea tu Cuenta
+        <h1 class="text-2xl text-ink font-normal">
+          Crea <span class="acento">tu cuenta</span>
         </h1>
         <p class="text-ink/60 text-sm text-balance">
           Crea tu cuenta de Hilead

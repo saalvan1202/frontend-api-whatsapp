@@ -4,7 +4,7 @@
     <AuthenticatedLayout completo>
         <template #header>
             <div class="flex items-center gap-3">
-                <h2 class="font-display text-xl font-bold text-ink">Chat</h2>
+                <h2 class="font-display text-xl text-ink font-medium">Chat</h2>
                 <span v-if="!esAdmin && $page.props.auth.area" class="rounded-full bg-vino-subtle px-2.5 py-0.5 text-xs font-semibold text-vino">{{ $page.props.auth.area }}</span>
                 <select
                     v-if="dispositivos.length > 1"
@@ -31,7 +31,7 @@
                     : esAdmin ? 'Conecta un número de WhatsApp para empezar a chatear.'
                     : 'Pide al administrador de la cuenta que te dé acceso a un número.' }}
             </p>
-            <Link v-if="apiOnline && esAdmin" :href="route('dispositivos')" class="rounded-xl bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino-hover">Ir a dispositivos</Link>
+            <Link v-if="apiOnline && esAdmin" :href="route('dispositivos')" class="rounded-full bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino-hover">Ir a dispositivos</Link>
         </div>
 
         <div v-else class="flex h-[calc(100svh-4rem)] overflow-hidden bg-surface">
@@ -374,7 +374,7 @@
         <Modal :show="derivando" max-width="md" @close="derivando = false">
             <form class="space-y-4 p-6" @submit.prevent="derivar">
                 <div>
-                    <h3 class="text-lg font-bold text-ink">Derivar chat</h3>
+                    <h3 class="text-lg text-ink font-medium">Derivar chat</h3>
                     <p class="text-sm text-ink/60">{{ activo?.nombre }} · la persona elegida lo verá en su lista y podrá atenderlo.</p>
                 </div>
                 <div class="max-h-72 space-y-1.5 overflow-y-auto">
@@ -410,7 +410,7 @@
                     <button type="button" class="rounded-xl px-4 py-2 text-sm font-semibold text-ink/70 hover:bg-surface" @click="derivando = false">Cancelar</button>
                     <button
                         type="submit"
-                        class="rounded-xl bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino-hover disabled:opacity-50"
+                        class="rounded-full bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino-hover disabled:opacity-50"
                         :disabled="enviandoDerivar || (derivarA === '' && !activo?.asignacion?.idAsignado) || derivarA === (activo?.asignacion?.idAsignado || '')"
                     >{{ enviandoDerivar ? 'Derivando…' : 'Derivar' }}</button>
                 </div>

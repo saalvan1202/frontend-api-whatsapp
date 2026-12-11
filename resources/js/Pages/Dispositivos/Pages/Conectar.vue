@@ -1,7 +1,7 @@
 <template>
     <AuthenticatedLayout>
         <!-- <template #header>
-            <h2 class="font-bold text-2xl text-slate-900 leading-tight tracking-tight">Vincular Dispositivo</h2>
+            <h2 class="text-2xl text-slate-900 leading-tight tracking-[-0.01em] font-normal">Vincular Dispositivo</h2>
         </template> -->
 
         <div class="py-8 px-4 sm:px-6 lg:px-8">
@@ -10,7 +10,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-2">
                         <!-- Instructions Column -->
                         <div class="p-8 border-b md:border-b-0 md:border-r border-slate-100 bg-slate-50/30">
-                            <h3 class="text-xl font-bold text-slate-900 mb-6 flex items-center gap-2">
+                            <h3 class="text-xl text-slate-900 mb-6 flex items-center gap-2 font-medium">
                                 <Smartphone class="size-5 text-accent" />
 
                                 Pasos para conectar

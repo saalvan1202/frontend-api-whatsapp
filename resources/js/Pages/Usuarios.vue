@@ -84,7 +84,7 @@ const eliminar = (u) => {
     <AuthenticatedLayout>
         <template #header>
             <div class="flex items-center justify-between gap-3">
-                <h2 class="font-display text-xl font-bold text-ink">Colaboradores</h2>
+                <h2 class="font-display text-xl text-ink font-medium">Colaboradores</h2>
                 <PrimaryButton :disabled="sinAreas || !dispositivos.length" @click="abrir()"><UserPlus class="mr-1.5 size-4" /> Agregar colaborador</PrimaryButton>
             </div>
         </template>
@@ -160,7 +160,7 @@ const eliminar = (u) => {
 
         <Modal :show="modal" max-width="lg" @close="modal = false">
             <form class="space-y-4 p-6" @submit.prevent="guardar">
-                <h3 class="text-lg font-bold text-ink">{{ editando ? 'Editar colaborador' : 'Agregar colaborador' }}</h3>
+                <h3 class="text-lg text-ink font-medium">{{ editando ? 'Editar colaborador' : 'Agregar colaborador' }}</h3>
 
                 <div class="grid gap-3 sm:grid-cols-3">
                     <div>

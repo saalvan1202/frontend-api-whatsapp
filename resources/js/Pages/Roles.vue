@@ -63,7 +63,7 @@ const eliminar = (rol) => {
     <AuthenticatedLayout>
         <template #header>
             <div class="flex items-center justify-between gap-3">
-                <h2 class="font-display text-xl font-bold text-ink">Áreas y permisos</h2>
+                <h2 class="font-display text-xl text-ink font-medium">Áreas y permisos</h2>
                 <PrimaryButton @click="abrir()"><Plus class="mr-1.5 size-4" /> Nueva área</PrimaryButton>
             </div>
         </template>
@@ -113,7 +113,7 @@ const eliminar = (rol) => {
 
         <Modal :show="modal" max-width="lg" @close="modal = false">
             <form class="space-y-4 p-6" @submit.prevent="guardar">
-                <h3 class="text-lg font-bold text-ink">{{ editando ? 'Editar área' : 'Nueva área' }}</h3>
+                <h3 class="text-lg text-ink font-medium">{{ editando ? 'Editar área' : 'Nueva área' }}</h3>
 
                 <div v-if="!editando" class="flex flex-wrap items-center gap-2 text-xs text-ink/60">
                     Empezar con:

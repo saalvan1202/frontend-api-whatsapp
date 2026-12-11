@@ -113,7 +113,7 @@ const resources = computed(() => (esAdmin.value
         <SidebarContent class="mt-4">
             <!-- Plataforma (super admin) -->
             <SidebarGroup v-if="plataforma.length">
-                <SidebarGroupLabel class="px-4 text-ink/40 font-semibold uppercase tracking-[0.18em] text-[10px]">
+                <SidebarGroupLabel class="px-4 text-ink/45 font-medium uppercase tracking-[0.28em] text-[10px]">
                     Super admin
                 </SidebarGroupLabel>
                 <SidebarGroupContent>
@@ -135,7 +135,7 @@ const resources = computed(() => (esAdmin.value
             </SidebarGroup>
 
             <SidebarGroup>
-                <SidebarGroupLabel class="px-4 text-ink/40 font-semibold uppercase tracking-[0.18em] text-[10px]">
+                <SidebarGroupLabel class="px-4 text-ink/45 font-medium uppercase tracking-[0.28em] text-[10px]">
                     Menú Principal
                 </SidebarGroupLabel>
                 <SidebarGroupContent>
@@ -186,7 +186,7 @@ const resources = computed(() => (esAdmin.value
 
             <!-- Resources Group -->
             <SidebarGroup v-if="resources.length">
-                <SidebarGroupLabel class="px-4 text-ink/40 font-semibold uppercase tracking-[0.18em] text-[10px]">
+                <SidebarGroupLabel class="px-4 text-ink/45 font-medium uppercase tracking-[0.28em] text-[10px]">
                     Recursos
                 </SidebarGroupLabel>
                 <SidebarGroupContent>

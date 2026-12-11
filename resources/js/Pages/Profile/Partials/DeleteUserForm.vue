@@ -61,7 +61,7 @@ const closeModal = () => {
                         <AlertTriangle class="size-5" />
                     </div>
                     <div>
-                        <h2 class="font-display text-lg font-bold text-ink">¿Seguro que quieres eliminar tu cuenta?</h2>
+                        <h2 class="font-display text-lg text-ink font-medium">¿Seguro que quieres eliminar tu cuenta?</h2>
                         <p class="mt-1 text-sm text-ink/65">
                             Se borrarán de forma permanente todos tus datos. Escribe tu contraseña para confirmar.
                         </p>

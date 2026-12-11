@@ -26,7 +26,7 @@ import ApplicationLogo from "@/Components/ApplicationLogo.vue"
         <div class="max-w-md">
           <ApplicationLogo app class="mb-8 text-5xl" />
           <p class="mb-4 text-[11px] font-medium uppercase tracking-[0.32em] text-brote">Hilead · by Prime Code</p>
-          <h2 class="mb-4 text-4xl font-normal leading-tight">Cada <span class="text-brote underline decoration-2 underline-offset-8">«hola»</span>, una oportunidad.</h2>
+          <h2 class="mb-4 text-4xl leading-tight font-normal">Cada <span class="text-brote underline decoration-2 underline-offset-8">«hola»</span>, una oportunidad.</h2>
           <p class="text-sm leading-7 text-white/70">Atiende, organiza y vende por WhatsApp con tu equipo: chats compartidos, CRM con embudos propios y clasificación automática.</p>
         </div>
       </div>

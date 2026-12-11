@@ -111,7 +111,7 @@ const erroresEditor = computed(() => Object.values(form.errors));
         <template #header>
             <div class="flex flex-wrap items-center gap-3">
                 <Link :href="route('crm')" class="rounded-lg p-1 text-ink/50 hover:bg-surface hover:text-ink" title="Volver al tablero"><ArrowLeft class="size-5" /></Link>
-                <h2 class="font-display text-xl font-bold text-ink">Embudos</h2>
+                <h2 class="font-display text-xl text-ink font-medium">Embudos</h2>
                 <span class="text-sm text-ink/50">Los pasos de cada proceso de tu negocio</span>
             </div>
         </template>
@@ -125,7 +125,7 @@ const erroresEditor = computed(() => Object.values(form.errors));
                     <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300"><Inbox class="size-5" /></span>
                     <div class="min-w-0 flex-1 space-y-3">
                         <div>
-                            <h3 class="font-display text-lg font-bold text-ink">Cola de entrada</h3>
+                            <h3 class="font-display text-lg text-ink font-medium">Cola de entrada</h3>
                             <p class="text-sm text-ink/60">
                                 Cada conversación nueva por WhatsApp entra como caso <strong>sin identificar</strong>. Con los mensajes del cliente se decide a qué embudo va:
                                 primero por <strong>palabras clave</strong> (gratis) y, si no alcanza, con <strong>IA</strong>. Lo que no se identifica sigue en la cola para que lo ubique tu equipo.
@@ -147,7 +147,7 @@ const erroresEditor = computed(() => Object.values(form.errors));
             </section>
 
             <div class="flex justify-end">
-                <button type="button" class="flex items-center gap-2 rounded-xl bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90" @click="modalNuevo = true">
+                <button type="button" class="flex items-center gap-2 rounded-full bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90" @click="modalNuevo = true">
                     <Plus class="size-4" /> Nuevo embudo
                 </button>
             </div>
@@ -163,7 +163,7 @@ const erroresEditor = computed(() => Object.values(form.errors));
                             <component :is="ICONOS[e.tipo] || KanbanSquare" class="size-5" />
                         </span>
                         <div class="min-w-0 flex-1">
-                            <h3 class="flex flex-wrap items-center gap-2 font-display text-lg font-bold text-ink">
+                            <h3 class="flex flex-wrap items-center gap-2 font-display text-lg text-ink font-medium">
                                 {{ e.nombre }}
                                 <span class="rounded-md bg-surface px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-ink/50" title="Prefijo del código de sus casos">{{ e.prefijo }}-0001</span>
                                 <span v-if="!e.activo" class="rounded-full bg-ink/10 px-2 py-0.5 text-[11px] font-semibold text-ink/60">Desactivado</span>
@@ -189,7 +189,7 @@ const erroresEditor = computed(() => Object.values(form.errors));
         <!-- Nuevo embudo -->
         <Modal :show="modalNuevo" max-width="2xl" @close="modalNuevo = false">
             <form class="space-y-5 p-6" @submit.prevent="crear">
-                <h3 class="text-lg font-bold text-ink">Nuevo embudo</h3>
+                <h3 class="text-lg text-ink font-medium">Nuevo embudo</h3>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <button
                         v-for="p in [...plantillas, { clave: '', nombre: 'En blanco', descripcion: 'Empieza con 3 etapas básicas y arma tu proceso.', etapas: ['Nuevo', 'En proceso', 'Terminado'] }]"
@@ -212,7 +212,7 @@ const erroresEditor = computed(() => Object.values(form.errors));
                 </label>
                 <div class="flex justify-end gap-2">
                     <button type="button" class="rounded-xl px-4 py-2 text-sm font-semibold text-ink/60 hover:bg-surface" @click="modalNuevo = false">Cancelar</button>
-                    <button type="submit" :disabled="nuevo.processing" class="rounded-xl bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90 disabled:opacity-50">Crear y editar</button>
+                    <button type="submit" :disabled="nuevo.processing" class="rounded-full bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90 disabled:opacity-50">Crear y editar</button>
                 </div>
             </form>
         </Modal>
@@ -221,7 +221,7 @@ const erroresEditor = computed(() => Object.values(form.errors));
         <Modal :show="editando !== null" max-width="2xl" @close="editando = null">
             <form v-if="editando" class="space-y-6 p-6" @submit.prevent="guardar">
                 <div class="flex items-center justify-between">
-                    <h3 class="text-lg font-bold text-ink">Editar embudo</h3>
+                    <h3 class="text-lg text-ink font-medium">Editar embudo</h3>
                     <label class="flex items-center gap-2 text-sm text-ink/70">
                         <input v-model="form.activo" type="checkbox" class="rounded border-border text-vino focus:ring-vino/30" /> Activo
                     </label>
@@ -344,7 +344,7 @@ const erroresEditor = computed(() => Object.values(form.errors));
 
                 <div class="flex justify-end gap-2 border-t border-border pt-4">
                     <button type="button" class="rounded-xl px-4 py-2 text-sm font-semibold text-ink/60 hover:bg-surface" @click="editando = null">Cancelar</button>
-                    <button type="submit" :disabled="form.processing" class="rounded-xl bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90 disabled:opacity-50">Guardar embudo</button>
+                    <button type="submit" :disabled="form.processing" class="rounded-full bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90 disabled:opacity-50">Guardar embudo</button>
                 </div>
             </form>
         </Modal>

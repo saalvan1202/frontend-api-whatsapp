@@ -190,7 +190,7 @@ const quotedExample = `{
                 <div class="w-8 h-8 rounded-lg bg-[#0B2E2B] flex items-center justify-center">
                     <BookOpen class="w-4 h-4 text-[#8DBE6E]" />
                 </div>
-                <h2 class="font-bold text-xl text-slate-900 tracking-tight">Documentación API</h2>
+                <h2 class="text-xl text-slate-900 tracking-[-0.01em] font-medium">Documentación API</h2>
                 <span class="px-2 py-0.5 text-xs font-bold bg-vino/10 text-vino rounded-full border border-vino/20">v1.0</span>
             </div>
         </template>
@@ -201,7 +201,7 @@ const quotedExample = `{
             <aside class="w-60 shrink-0 sticky top-[4.5rem] self-start h-fit hidden lg:block">
                 <nav class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
                     <div class="px-4 py-3 border-b border-gray-100 bg-[#0B2E2B]">
-                        <span class="text-xs font-bold text-[#8DBE6E] tracking-widest uppercase">Endpoints</span>
+                        <span class="text-[11px] font-medium text-[#8DBE6E] uppercase tracking-[0.32em]">Endpoints</span>
                     </div>
                     <div class="p-2">
                         <button
@@ -217,7 +217,7 @@ const quotedExample = `{
                     </div>
                     <div class="px-3 pb-3">
                         <button @click="testerOpen = !testerOpen"
-                            class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-bold text-cacao bg-celeste hover:bg-celeste-hover transition-all shadow-md shadow-celeste/20">
+                            class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-full text-sm font-bold text-cacao bg-celeste hover:bg-celeste-hover transition-all shadow-md shadow-celeste/20">
                             <Play class="w-4 h-4" /> Probar Ahora
                         </button>
                     </div>
@@ -241,7 +241,7 @@ const quotedExample = `{
                             <div class="w-8 h-8 rounded-lg bg-[#8DBE6E]/20 flex items-center justify-center">
                                 <Terminal class="w-4 h-4 text-[#8DBE6E]" />
                             </div>
-                            <h3 class="font-bold text-white">Probador de API en Vivo</h3>
+                            <h3 class="text-white font-medium">Probador de API en Vivo</h3>
                         </div>
                         <button @click="testerOpen = false" class="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition-colors">
                             <X class="w-4 h-4" />
@@ -250,7 +250,7 @@ const quotedExample = `{
                     <div class="p-6 grid lg:grid-cols-2 gap-6">
                         <!-- Form -->
                         <div class="space-y-4">
-                            <p class="text-xs font-bold text-[#8DBE6E] uppercase tracking-widest">Configurar Petición</p>
+                            <p class="text-[11px] font-medium text-[#8DBE6E] uppercase tracking-[0.32em]">Configurar Petición</p>
                             <div>
                                 <label class="block text-xs font-semibold text-gray-400 mb-1.5">Endpoint</label>
                                 <select v-model="tester.endpoint" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono focus:border-[#8DBE6E]/60 focus:outline-none transition-colors">
@@ -330,7 +330,7 @@ const quotedExample = `{
 
                         <!-- cURL + Response -->
                         <div class="space-y-4">
-                            <p class="text-xs font-bold text-[#8DBE6E] uppercase tracking-widest">Vista Previa / Respuesta</p>
+                            <p class="text-[11px] font-medium text-[#8DBE6E] uppercase tracking-[0.32em]">Vista Previa / Respuesta</p>
                             <div class="relative">
                                 <div class="flex items-center justify-between bg-white/5 px-4 py-2 rounded-t-xl border border-white/10 border-b-0">
                                     <span class="text-xs font-semibold text-gray-400 font-mono">cURL</span>
@@ -366,7 +366,7 @@ const quotedExample = `{
                             <span class="inline-flex items-center gap-2 px-3 py-1 bg-[#8DBE6E]/20 text-[#8DBE6E] text-xs font-bold rounded-full border border-[#8DBE6E]/30 mb-5">
                                 <Zap class="w-3 h-3" /> API Reference v1.0
                             </span>
-                            <h1 class="text-3xl font-extrabold text-white mb-3 tracking-tight">WhatsApp Messaging API</h1>
+                            <h1 class="text-3xl text-white mb-3 tracking-[-0.01em] font-normal">WhatsApp Messaging API</h1>
                             <p class="text-gray-300 text-base leading-relaxed max-w-2xl">
                                 API REST para enviar mensajes de WhatsApp desde tus instancias conectadas. Soporta texto enriquecido, medios (imagen, video, documento), audio como nota de voz y stickers.
                             </p>
@@ -380,7 +380,7 @@ const quotedExample = `{
                             <div class="w-10 h-10 rounded-xl bg-vino-subtle flex items-center justify-center mb-4 group-hover:bg-[#0B2E2B] transition-colors">
                                 <component :is="s.icon" class="w-5 h-5 text-vino group-hover:text-[#8DBE6E] transition-colors" />
                             </div>
-                            <h3 class="font-bold text-slate-900 text-sm mb-1">{{ s.label }}</h3>
+                            <h3 class="text-slate-900 text-sm mb-1 font-medium">{{ s.label }}</h3>
                             <div class="flex items-center gap-1 text-xs text-vino font-semibold mt-2">
                                 <span>Ver docs</span><ChevronRight class="w-3 h-3" />
                             </div>
@@ -391,7 +391,7 @@ const quotedExample = `{
                         <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
                             <div class="flex items-center gap-3 mb-4">
                                 <div class="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center"><Hash class="w-5 h-5 text-blue-600" /></div>
-                                <h3 class="font-bold text-slate-900">Formato de número</h3>
+                                <h3 class="text-slate-900 font-medium">Formato de número</h3>
                             </div>
                             <p class="text-sm text-slate-500 leading-relaxed mb-4">El campo <code class="bg-slate-100 px-1.5 py-0.5 rounded text-xs font-mono text-slate-700">number</code> debe incluir el código de país completo, sin <code>+</code> ni espacios.</p>
                             <div class="bg-[#0B2E2B] rounded-xl p-4">
@@ -404,7 +404,7 @@ const quotedExample = `{
                         <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
                             <div class="flex items-center gap-3 mb-4">
                                 <div class="w-9 h-9 rounded-xl bg-vino-subtle flex items-center justify-center"><FileText class="w-5 h-5 text-vino" /></div>
-                                <h3 class="font-bold text-slate-900">Headers requeridos</h3>
+                                <h3 class="text-slate-900 font-medium">Headers requeridos</h3>
                             </div>
                             <p class="text-sm text-slate-500 leading-relaxed mb-4">Todas las peticiones deben incluir el header <code class="bg-slate-100 px-1.5 py-0.5 rounded text-xs font-mono">Content-Type</code>.</p>
                             <div class="bg-[#0B2E2B] rounded-xl p-4 space-y-2">
@@ -423,7 +423,7 @@ const quotedExample = `{
                     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
                         <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-3">
                             <Terminal class="w-4 h-4 text-vino" />
-                            <h3 class="font-bold text-slate-900">Referencia Rápida de Endpoints</h3>
+                            <h3 class="text-slate-900 font-medium">Referencia Rápida de Endpoints</h3>
                         </div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-sm">
@@ -465,7 +465,7 @@ const quotedExample = `{
                     <div class="flex items-start gap-4">
                         <div class="w-12 h-12 rounded-2xl bg-blue-100 flex items-center justify-center shrink-0"><MessageSquare class="w-6 h-6 text-blue-600" /></div>
                         <div>
-                            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Enviar Texto</h2>
+                            <h2 class="text-2xl text-slate-900 tracking-[-0.01em] font-normal">Enviar Texto</h2>
                             <p class="text-slate-500 text-sm mt-1">Envía un mensaje de texto plano o enriquecido con menciones y previsualización de links.</p>
                         </div>
                     </div>
@@ -478,7 +478,7 @@ const quotedExample = `{
                     </div>
 
                     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50"><h3 class="font-bold text-slate-800 text-sm">Parámetros del Body</h3></div>
+                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50"><h3 class="text-slate-800 text-sm font-medium">Parámetros del Body</h3></div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-sm">
                                 <thead class="bg-gray-50 border-b border-gray-100">
@@ -532,7 +532,7 @@ const quotedExample = `{
                     <div class="flex items-start gap-4">
                         <div class="w-12 h-12 rounded-2xl bg-purple-100 flex items-center justify-center shrink-0"><Video class="w-6 h-6 text-purple-600" /></div>
                         <div>
-                            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Enviar Media</h2>
+                            <h2 class="text-2xl text-slate-900 tracking-[-0.01em] font-normal">Enviar Media</h2>
                             <p class="text-slate-500 text-sm mt-1">Envía imágenes, videos, documentos o audio con caption. Acepta URLs públicas o base64.</p>
                         </div>
                     </div>
@@ -553,7 +553,7 @@ const quotedExample = `{
                     </div>
 
                     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50"><h3 class="font-bold text-slate-800 text-sm">Parámetros del Body</h3></div>
+                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50"><h3 class="text-slate-800 text-sm font-medium">Parámetros del Body</h3></div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-sm">
                                 <thead class="bg-gray-50 border-b border-gray-100">
@@ -615,7 +615,7 @@ const quotedExample = `{
                     <div class="flex items-start gap-4">
                         <div class="w-12 h-12 rounded-2xl bg-red-100 flex items-center justify-center shrink-0"><Mic class="w-6 h-6 text-red-500" /></div>
                         <div>
-                            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Enviar Audio (Nota de Voz)</h2>
+                            <h2 class="text-2xl text-slate-900 tracking-[-0.01em] font-normal">Enviar Audio (Nota de Voz)</h2>
                             <p class="text-slate-500 text-sm mt-1">Envía audio que aparece como nota de voz en WhatsApp. Soporta URL, base64 o multipart.</p>
                         </div>
                     </div>
@@ -628,7 +628,7 @@ const quotedExample = `{
                     </div>
 
                     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50"><h3 class="font-bold text-slate-800 text-sm">Parámetros del Body</h3></div>
+                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50"><h3 class="text-slate-800 text-sm font-medium">Parámetros del Body</h3></div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-sm">
                                 <thead class="bg-gray-50 border-b border-gray-100">
@@ -681,7 +681,7 @@ const quotedExample = `{
                     <div class="flex items-start gap-4">
                         <div class="w-12 h-12 rounded-2xl bg-yellow-100 flex items-center justify-center shrink-0"><Smile class="w-6 h-6 text-yellow-500" /></div>
                         <div>
-                            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Enviar Sticker</h2>
+                            <h2 class="text-2xl text-slate-900 tracking-[-0.01em] font-normal">Enviar Sticker</h2>
                             <p class="text-slate-500 text-sm mt-1">Envía un sticker animado o estático. El archivo debe estar en formato <strong>WebP</strong>.</p>
                         </div>
                     </div>
@@ -694,7 +694,7 @@ const quotedExample = `{
                     </div>
 
                     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50"><h3 class="font-bold text-slate-800 text-sm">Parámetros del Body</h3></div>
+                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50"><h3 class="text-slate-800 text-sm font-medium">Parámetros del Body</h3></div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-sm">
                                 <thead class="bg-gray-50 border-b border-gray-100">
@@ -747,7 +747,7 @@ const quotedExample = `{
                     <div class="flex items-start gap-4">
                         <div class="w-12 h-12 rounded-2xl bg-vino-subtle flex items-center justify-center shrink-0"><Settings class="w-6 h-6 text-vino" /></div>
                         <div>
-                            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Atributos Comunes</h2>
+                            <h2 class="text-2xl text-slate-900 tracking-[-0.01em] font-normal">Atributos Comunes</h2>
                             <p class="text-slate-500 text-sm mt-1">Campos opcionales disponibles en todos los endpoints de envío.</p>
                         </div>
                     </div>
@@ -756,7 +756,7 @@ const quotedExample = `{
                     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
                         <div class="px-6 py-4 border-b border-gray-100 bg-gray-50 flex items-center gap-2">
                             <Hash class="w-4 h-4 text-vino" />
-                            <h3 class="font-bold text-slate-800 text-sm">Estructura del objeto <code class="font-mono text-vino">quoted</code></h3>
+                            <h3 class="text-slate-800 text-sm font-medium">Estructura del objeto <code class="font-mono text-vino">quoted</code></h3>
                         </div>
                         <div class="p-6 grid md:grid-cols-2 gap-6">
                             <div>
@@ -796,7 +796,7 @@ const quotedExample = `{
                     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
                         <div class="flex items-center gap-3 mb-4">
                             <div class="w-9 h-9 rounded-xl bg-purple-50 flex items-center justify-center"><Zap class="w-5 h-5 text-purple-500" /></div>
-                            <h3 class="font-bold text-slate-900">Campo <code class="font-mono text-purple-600">delay</code></h3>
+                            <h3 class="text-slate-900 font-medium">Campo <code class="font-mono text-purple-600">delay</code></h3>
                         </div>
                         <p class="text-sm text-slate-500 leading-relaxed mb-4">Milisegundos de espera antes de enviar el mensaje. Útil para simular escritura humana y evitar bloqueos anti-spam.</p>
                         <div class="grid sm:grid-cols-3 gap-3">
@@ -812,7 +812,7 @@ const quotedExample = `{
                     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
                         <div class="flex items-center gap-3 mb-4">
                             <div class="w-9 h-9 rounded-xl bg-green-50 flex items-center justify-center"><Hash class="w-5 h-5 text-green-600" /></div>
-                            <h3 class="font-bold text-slate-900">Campo <code class="font-mono text-green-600">mentioned</code></h3>
+                            <h3 class="text-slate-900 font-medium">Campo <code class="font-mono text-green-600">mentioned</code></h3>
                         </div>
                         <p class="text-sm text-slate-500 leading-relaxed mb-4">Array de números que serán etiquetados como menciones. El número en el texto debe coincidir con el del array para que WhatsApp lo enlace correctamente.</p>
                         <div class="bg-[#0B2E2B] rounded-xl p-4">

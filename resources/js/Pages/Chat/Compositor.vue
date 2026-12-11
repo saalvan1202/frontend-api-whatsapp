@@ -156,7 +156,7 @@
         <!-- Modal: ubicación -->
         <Modal :show="modal === 'ubicacion'" max-width="md" @close="modal = null">
             <form class="space-y-3 p-6" @submit.prevent="enviarUbicacion">
-                <h3 class="text-lg font-bold text-ink">Enviar ubicación</h3>
+                <h3 class="text-lg text-ink font-medium">Enviar ubicación</h3>
                 <button type="button" class="flex w-full items-center justify-center gap-2 rounded-xl border border-border py-2 text-sm font-semibold text-vino hover:bg-vino-subtle" @click="miUbicacion">
                     <LocateFixed class="size-4" /> {{ buscandoUbicacion ? 'Buscando…' : 'Usar mi ubicación actual' }}
                 </button>
@@ -177,7 +177,7 @@
         <!-- Modal: contacto -->
         <Modal :show="modal === 'contacto'" max-width="md" @close="modal = null">
             <form class="space-y-3 p-6" @submit.prevent="enviarContacto">
-                <h3 class="text-lg font-bold text-ink">Compartir contacto</h3>
+                <h3 class="text-lg text-ink font-medium">Compartir contacto</h3>
                 <input v-model="buscarContacto" class="campo" placeholder="Buscar en mis contactos…" />
                 <div class="max-h-48 overflow-y-auto rounded-xl border border-border">
                     <button
@@ -208,7 +208,7 @@
         <!-- Modal: encuesta -->
         <Modal :show="modal === 'encuesta'" max-width="md" @close="modal = null">
             <form class="space-y-3 p-6" @submit.prevent="enviarEncuesta">
-                <h3 class="text-lg font-bold text-ink">Crear encuesta</h3>
+                <h3 class="text-lg text-ink font-medium">Crear encuesta</h3>
                 <label class="block text-xs text-ink/70">Pregunta<input v-model="encuesta.pregunta" required class="campo" placeholder="¿Qué día te queda mejor?" /></label>
                 <div class="space-y-2">
                     <div v-for="(op, i) in encuesta.opciones" :key="i" class="flex items-center gap-2">

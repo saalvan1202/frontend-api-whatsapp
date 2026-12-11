@@ -30,8 +30,8 @@ const submit = () => {
   <form :class="cn('flex flex-col gap-6')" @submit.prevent="submit">
     <FieldGroup>
       <div class="flex flex-col items-center gap-1 text-center">
-        <h1 class="text-2xl font-semibold text-ink">
-          Inicia con tu cuenta
+        <h1 class="text-2xl text-ink font-normal">
+          Inicia con <span class="acento">tu cuenta</span>
         </h1>
         <p class="text-ink/60 text-[13px] text-balance">
           Accede a tu panel de Hilead

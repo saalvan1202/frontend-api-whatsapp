@@ -220,7 +220,7 @@ const errorDe = (campo) => errores.value[campo]?.[0] || (typeof errores.value[ca
     <AuthenticatedLayout>
         <template #header>
             <div class="flex flex-wrap items-center gap-3">
-                <h2 class="font-display text-xl font-bold text-ink">WhatsApp Business (Meta)</h2>
+                <h2 class="font-display text-xl text-ink font-medium">WhatsApp Business (Meta)</h2>
                 <PrimaryButton class="ml-auto" @click="abrirCuenta()"><Plus class="mr-1.5 size-4" /> Conectar cuenta</PrimaryButton>
             </div>
         </template>
@@ -398,7 +398,7 @@ const errorDe = (campo) => errores.value[campo]?.[0] || (typeof errores.value[ca
         <!-- Credenciales -->
         <Modal :show="modalCuenta" max-width="lg" @close="modalCuenta = false">
             <form class="space-y-4 p-6" @submit.prevent="guardarCuenta">
-                <h3 class="text-lg font-bold text-ink">{{ editando ? 'Editar credenciales' : 'Conectar cuenta de WhatsApp Business' }}</h3>
+                <h3 class="text-lg text-ink font-medium">{{ editando ? 'Editar credenciales' : 'Conectar cuenta de WhatsApp Business' }}</h3>
                 <p class="text-xs text-ink/60">Se verifican con Meta antes de guardar. El token se guarda cifrado y nunca se muestra completo.</p>
                 <div>
                     <InputLabel for="w-nombre" value="Nombre (para identificarla aquí)" />
@@ -434,7 +434,7 @@ const errorDe = (campo) => errores.value[campo]?.[0] || (typeof errores.value[ca
             <div class="p-6">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <h3 class="text-lg font-bold text-ink">{{ perfil?.numero.verified_name }}</h3>
+                        <h3 class="text-lg text-ink font-medium">{{ perfil?.numero.verified_name }}</h3>
                         <p class="text-sm tabular-nums text-ink/60">{{ perfil?.numero.display_phone_number }}</p>
                     </div>
                     <button type="button" class="rounded-lg p-1 text-ink/50 hover:bg-surface" @click="perfil = null"><X class="size-5" /></button>
@@ -460,7 +460,7 @@ const errorDe = (campo) => errores.value[campo]?.[0] || (typeof errores.value[ca
             <div class="p-6">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <h3 class="font-mono text-lg font-bold text-ink">{{ verPlantilla?.name }}</h3>
+                        <h3 class="font-mono text-lg text-ink">{{ verPlantilla?.name }}</h3>
                         <p class="text-xs text-ink/60">{{ CATEGORIAS[verPlantilla?.category] }} · {{ verPlantilla?.language }} · {{ estadoPlantilla(verPlantilla?.status)[0] }}</p>
                     </div>
                     <button type="button" class="rounded-lg p-1 text-ink/50 hover:bg-surface" @click="verPlantilla = null"><X class="size-5" /></button>
@@ -484,7 +484,7 @@ const errorDe = (campo) => errores.value[campo]?.[0] || (typeof errores.value[ca
         <Modal :show="modalPlantilla" max-width="2xl" @close="modalPlantilla = false">
             <form class="grid gap-6 p-6 md:grid-cols-[1fr_15rem]" @submit.prevent="crearPlantilla">
                 <div class="space-y-4">
-                    <h3 class="text-lg font-bold text-ink">Nueva plantilla</h3>
+                    <h3 class="text-lg text-ink font-medium">Nueva plantilla</h3>
                     <p v-if="errores.general" class="rounded-xl bg-red-50 p-3 text-sm text-red-700">{{ errores.general }}</p>
 
                     <div class="grid gap-3 sm:grid-cols-[1fr_6rem]">

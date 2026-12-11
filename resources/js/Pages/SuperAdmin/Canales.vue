@@ -111,7 +111,7 @@ const probar = () => formPrueba.post(route('super.canales.probar', prueba.value.
     <AuthenticatedLayout>
         <template #header>
             <div class="flex flex-wrap items-center gap-3">
-                <h2 class="font-display text-xl font-bold text-ink">Canales de envío</h2>
+                <h2 class="font-display text-xl text-ink font-medium">Canales de envío</h2>
                 <div class="ml-auto flex rounded-xl bg-surface p-0.5">
                     <button
                         v-for="t in [['correo', 'Correo', Mail], ['whatsapp', 'WhatsApp', Whatsapp]]"
@@ -314,7 +314,7 @@ const probar = () => formPrueba.post(route('super.canales.probar', prueba.value.
                             <p class="font-semibold text-ink">Número del negocio</p>
                             <p class="text-xs text-ink/50">Tu único número: con él la plataforma escribe a los clientes (confirmación de cuenta, recordatorios). Tu equipo lo atiende desde el chat.</p>
                         </div>
-                        <Link v-if="!whatsapp.sistema?.length" :href="route('dispositivos')" class="flex items-center gap-1.5 rounded-xl bg-vino px-3 py-2 text-sm font-semibold text-white hover:bg-vino-hover">
+                        <Link v-if="!whatsapp.sistema?.length" :href="route('dispositivos')" class="flex items-center gap-1.5 rounded-full bg-vino px-3 py-2 text-sm font-semibold text-white hover:bg-vino-hover">
                             <Plus class="size-4" /> Conectar número
                         </Link>
                     </div>
@@ -383,7 +383,7 @@ const probar = () => formPrueba.post(route('super.canales.probar', prueba.value.
         <!-- Formulario de canal -->
         <Modal :show="modal" max-width="lg" @close="modal = false">
             <form class="space-y-4 p-6" @submit.prevent="guardar">
-                <h3 class="text-lg font-bold text-ink">{{ editando ? 'Editar canal de correo' : 'Nuevo canal de correo' }}</h3>
+                <h3 class="text-lg text-ink font-medium">{{ editando ? 'Editar canal de correo' : 'Nuevo canal de correo' }}</h3>
 
                 <div class="flex gap-2">
                     <button
@@ -461,7 +461,7 @@ const probar = () => formPrueba.post(route('super.canales.probar', prueba.value.
         <!-- Prueba -->
         <Modal :show="!!prueba" max-width="md" @close="prueba = null">
             <form class="space-y-4 p-6" @submit.prevent="probar">
-                <h3 class="text-lg font-bold text-ink">Probar "{{ prueba?.nombre }}"</h3>
+                <h3 class="text-lg text-ink font-medium">Probar "{{ prueba?.nombre }}"</h3>
                 <p class="text-sm text-ink/60">Se envía un correo real por este canal, aunque no esté activo.</p>
                 <div>
                     <InputLabel for="p-destino" value="Enviar a" />

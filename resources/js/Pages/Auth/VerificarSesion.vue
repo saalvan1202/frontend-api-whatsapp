@@ -81,7 +81,7 @@ onMounted(() => { if (!props.necesitaCorreo) casillas.value[0]?.focus(); });
                 <div class="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-vino-subtle text-vino">
                     <MailCheck class="size-7" />
                 </div>
-                <h1 class="font-display text-xl font-bold text-ink">Registra tu correo</h1>
+                <h1 class="font-display text-xl text-ink font-medium">Registra tu correo</h1>
                 <p class="mt-2 text-sm text-ink/70">Es tu primer ingreso. Te enviaremos ahí un código para validar la sesión; desde ahora será tu correo de acceso.</p>
             </div>
             <div v-if="errorEnvio" class="mt-4 rounded-xl bg-red-50 px-3 py-2 text-center text-sm text-red-700">{{ errorEnvio }}</div>
@@ -109,7 +109,7 @@ onMounted(() => { if (!props.necesitaCorreo) casillas.value[0]?.focus(); });
             <div class="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-vino-subtle text-vino">
                 <MailCheck class="size-7" />
             </div>
-            <h1 class="font-display text-xl font-bold text-ink">Verifica que eres tú</h1>
+            <h1 class="font-display text-xl text-ink font-medium">Verifica que eres tú</h1>
             <p class="mt-2 text-sm text-ink/70">
                 Te enviamos un código de 6 dígitos a <strong class="text-ink">{{ correoOculto }}</strong>.
             </p>

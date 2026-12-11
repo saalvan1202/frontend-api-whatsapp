@@ -2,7 +2,7 @@
     <AuthenticatedLayout>
         <template #header>
             <div class="flex items-center justify-between">
-                <h2 class="font-semibold text-2xl text-ink leading-tight tracking-tight">
+                <h2 class="text-2xl text-ink leading-tight tracking-[-0.01em] font-normal">
                     Dispositivos WhatsApp
                 </h2>
                 <span v-if="limiteAlcanzado" class="rounded-xl bg-vino-subtle px-3 py-2 text-xs font-semibold text-vino">Número del negocio: solo puedes tener uno</span>
@@ -77,7 +77,7 @@
         <!-- Modal para Crear/Editar -->
         <Modal :show="showingModal" @close="closeModal">
             <div class="p-6">
-                <h2 class="text-lg font-bold text-slate-900 mb-4">
+                <h2 class="text-lg text-slate-900 mb-4 font-medium">
                     {{ isEditing ? 'Editar Dispositivo' : 'Nuevo Dispositivo' }}
                 </h2>
                 

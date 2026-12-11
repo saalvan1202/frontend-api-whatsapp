@@ -172,7 +172,7 @@ const crearEmbudo = (plantilla) => {
     <AuthenticatedLayout>
         <template #header>
             <div class="flex flex-wrap items-center gap-3">
-                <h2 class="font-display text-xl font-bold text-ink">CRM</h2>
+                <h2 class="font-display text-xl text-ink font-medium">CRM</h2>
                 <span v-if="embudo" class="text-sm text-ink/50">{{ totalAbiertos }} casos abiertos</span>
             </div>
         </template>
@@ -184,7 +184,7 @@ const crearEmbudo = (plantilla) => {
             <!-- Sin embudos -->
             <div v-if="!embudos.length" class="rounded-2xl border border-dashed border-border bg-card p-10 text-center shadow-soft">
                 <KanbanSquare class="mx-auto size-10 text-vino" />
-                <h3 class="mt-3 font-display text-lg font-bold text-ink">Arma tu primer embudo</h3>
+                <h3 class="mt-3 font-display text-lg text-ink font-medium">Arma tu primer embudo</h3>
                 <p class="mx-auto mt-1 max-w-md text-sm text-ink/60">Un embudo son los pasos de tu proceso: ventas, soporte, tickets o el que uses. Empieza con una plantilla y luego la ajustas.</p>
                 <div v-if="puede.configurar" class="mt-5 flex flex-wrap justify-center gap-2">
                     <button
@@ -247,7 +247,7 @@ const crearEmbudo = (plantilla) => {
                             <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink/40" />
                             <input v-model="q" type="search" placeholder="Caso, contacto o celular" class="w-56 rounded-xl border-border bg-surface py-1.5 pl-9 text-sm text-ink focus:border-vino focus:ring-vino/30" />
                         </div>
-                        <button v-if="puede.gestionar && vista !== 'cola'" type="button" class="flex items-center gap-2 rounded-xl bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90" @click="abrirNuevo()">
+                        <button v-if="puede.gestionar && vista !== 'cola'" type="button" class="flex items-center gap-2 rounded-full bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90" @click="abrirNuevo()">
                             <Plus class="size-4" /> Nuevo caso
                         </button>
                     </div>
@@ -384,7 +384,7 @@ const crearEmbudo = (plantilla) => {
         <!-- Nuevo caso -->
         <Modal :show="modal" max-width="lg" @close="modal = false">
             <form class="space-y-4 p-6" @submit.prevent="crear">
-                <h3 class="text-lg font-bold text-ink">Nuevo caso en {{ embudo?.nombre }}</h3>
+                <h3 class="text-lg text-ink font-medium">Nuevo caso en {{ embudo?.nombre }}</h3>
 
                 <label class="block text-sm">
                     <span class="mb-1 block font-semibold text-ink">Título</span>
@@ -434,7 +434,7 @@ const crearEmbudo = (plantilla) => {
 
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" class="rounded-xl px-4 py-2 text-sm font-semibold text-ink/60 hover:bg-surface" @click="modal = false">Cancelar</button>
-                    <button type="submit" :disabled="creando" class="flex items-center gap-2 rounded-xl bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90 disabled:opacity-50">
+                    <button type="submit" :disabled="creando" class="flex items-center gap-2 rounded-full bg-vino px-4 py-2 text-sm font-semibold text-white hover:bg-vino/90 disabled:opacity-50">
                         <Loader2 v-if="creando" class="size-4 animate-spin" /> Crear caso
                     </button>
                 </div>
