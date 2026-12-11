@@ -113,7 +113,7 @@ const resources = computed(() => (esAdmin.value
         <SidebarContent class="mt-4">
             <!-- Plataforma (super admin) -->
             <SidebarGroup v-if="plataforma.length">
-                <SidebarGroupLabel class="px-4 text-ink/45 font-medium uppercase tracking-[0.28em] text-[10px]">
+                <SidebarGroupLabel class="px-4 text-ink/45 font-normal uppercase tracking-[0.28em] text-[10px]">
                     Super admin
                 </SidebarGroupLabel>
                 <SidebarGroupContent>
@@ -122,11 +122,11 @@ const resources = computed(() => (esAdmin.value
                             <SidebarMenuButton
                                 as-child
                                 :is-active="item.current"
-                                class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-10 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-semibold group-data-[collapsible=icon]:before:hidden"
+                                class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-10 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-normal group-data-[collapsible=icon]:before:hidden"
                             >
                                 <Link :href="item.href" class="flex items-center gap-3">
                                     <component :is="item.icon" class="size-5" />
-                                    <span class="font-medium">{{ item.name }}</span>
+                                    <span class="font-normal">{{ item.name }}</span>
                                 </Link>
                             </SidebarMenuButton>
                         </SidebarMenuItem>
@@ -135,7 +135,7 @@ const resources = computed(() => (esAdmin.value
             </SidebarGroup>
 
             <SidebarGroup>
-                <SidebarGroupLabel class="px-4 text-ink/45 font-medium uppercase tracking-[0.28em] text-[10px]">
+                <SidebarGroupLabel class="px-4 text-ink/45 font-normal uppercase tracking-[0.28em] text-[10px]">
                     Menú Principal
                 </SidebarGroupLabel>
                 <SidebarGroupContent>
@@ -145,11 +145,11 @@ const resources = computed(() => (esAdmin.value
                                 <SidebarMenuButton 
                                     as-child 
                                     :is-active="item.current"
-                                    class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-10 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-semibold group-data-[collapsible=icon]:before:hidden"
+                                    class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-10 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-normal group-data-[collapsible=icon]:before:hidden"
                                 >
                                     <Link :href="item.href" class="flex items-center gap-3">
                                         <component :is="item.icon" class="size-5" />
-                                        <span class="font-medium">{{ item.name }}</span>
+                                        <span class="font-normal">{{ item.name }}</span>
                                     </Link>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -158,18 +158,18 @@ const resources = computed(() => (esAdmin.value
                                 <SidebarMenuItem>
                                     <CollapsibleTrigger as-child>
                                         <SidebarMenuButton 
-                                            class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-10 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-semibold group-data-[collapsible=icon]:before:hidden"
+                                            class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-10 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-normal group-data-[collapsible=icon]:before:hidden"
                                             :is-active="item.current"
                                         >
                                             <component :is="item.icon" class="size-5" />
-                                            <span class="font-medium">{{ item.name }}</span>
+                                            <span class="font-normal">{{ item.name }}</span>
                                             <ChevronRight class="ml-auto size-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
                                         </SidebarMenuButton>
                                     </CollapsibleTrigger>
                                     <CollapsibleContent>
                                         <SidebarMenuSub class="border-l border-sidebar-border ml-4 pl-2 my-1">
                                             <SidebarMenuSubItem v-for="subItem in item.items" :key="subItem.title">
-                                                <SidebarMenuSubButton as-child :is-active="subItem.current" class="text-ink/60 hover:text-vino hover:bg-surface transition-colors data-[active=true]:text-vino data-[active=true]:font-semibold data-[active=true]:bg-transparent">
+                                                <SidebarMenuSubButton as-child :is-active="subItem.current" class="text-ink/60 hover:text-vino hover:bg-surface transition-colors data-[active=true]:text-vino data-[active=true]:font-normal data-[active=true]:bg-transparent">
                                                     <Link :href="subItem.url">
                                                         <span>{{ subItem.title }}</span>
                                                     </Link>
@@ -186,7 +186,7 @@ const resources = computed(() => (esAdmin.value
 
             <!-- Resources Group -->
             <SidebarGroup v-if="resources.length">
-                <SidebarGroupLabel class="px-4 text-ink/45 font-medium uppercase tracking-[0.28em] text-[10px]">
+                <SidebarGroupLabel class="px-4 text-ink/45 font-normal uppercase tracking-[0.28em] text-[10px]">
                     Recursos
                 </SidebarGroupLabel>
                 <SidebarGroupContent>
@@ -195,11 +195,11 @@ const resources = computed(() => (esAdmin.value
                             <SidebarMenuButton
                                 as-child
                                 :is-active="item.current"
-                                class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-10 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-semibold group-data-[collapsible=icon]:before:hidden"
+                                class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-10 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-normal group-data-[collapsible=icon]:before:hidden"
                             >
                                 <Link :href="item.href" class="flex items-center gap-3">
                                     <component :is="item.icon" class="size-5" />
-                                    <span class="font-medium">{{ item.name }}</span>
+                                    <span class="font-normal">{{ item.name }}</span>
                                 </Link>
                             </SidebarMenuButton>
                         </SidebarMenuItem>
