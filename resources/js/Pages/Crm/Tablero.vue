@@ -173,7 +173,7 @@ const crearEmbudo = (plantilla) => {
     <AuthenticatedLayout>
         <template #cabecera>
             <Cabecera
-                :antetitulo="vista === 'cola' ? 'CRM · Cola de entrada' : (embudo ? `Embudo · ${embudo.nombre}` : 'CRM')"
+                :antetitulo="vista === 'cola' ? 'Pipeline · Cola de entrada' : (embudo ? `Embudo · ${embudo.nombre}` : 'CRM')"
                 :titulo="vista === 'cola' ? 'Casos por' : 'Casos'"
                 :acento="vista === 'cola' ? 'identificar' : 'en curso'"
                 :descripcion="vista === 'cola' ? 'Conversaciones nuevas que aún no tienen embudo.' : (embudo ? `${totalAbiertos} ${totalAbiertos === 1 ? 'caso abierto' : 'casos abiertos'} en este embudo.` : '')"

@@ -14,6 +14,8 @@ import {
     Building2,
     UserCog,
     KanbanSquare,
+    Inbox,
+    Settings2,
     ChevronsUpDown,
     UserRound,
     Moon,
@@ -52,6 +54,7 @@ import {
     DropdownMenuTrigger,
 } from '@/Components/ui/dropdown-menu';
 import { isDark, toggleTheme } from '@/composables/useTheme';
+import { color as colorCrm } from '@/Pages/Crm/util';
 
 // Usuario del pie del menú (perfil, tema y cerrar sesión)
 const usuario = computed(() => usePage().props.auth.user);
@@ -61,9 +64,38 @@ const { isMobile, state } = useSidebar();
 // Un colaborador solo ve el chat y su perfil; el resto es del administrador de la cuenta.
 const esAdmin = computed(() => usePage().props.auth.esAdmin);
 
-const navegacionAdmin = [
+// Pipeline (CRM): sección "Embudos" (hasta dos embudos y la cola de entrada) y sección "Configuración".
+// El tablero recuerda el último embudo en sesión, así que el activo se lee de la página abierta.
+const pipeline = computed(() => {
+    const page = usePage();
+    const menu = page.props.menuCrm;
+    if (!menu) return null;
+
+    const enTablero = page.component === 'Crm/Tablero';
+    const items = [{ seccion: 'Embudos' }];
+    menu.embudos.forEach((e) => items.push({
+        title: e.nombre,
+        url: route('crm', { embudo: e.id }),
+        color: e.color,
+        current: enTablero && page.props.vista !== 'cola' && page.props.embudo?.id === e.id,
+    }));
+    if (menu.totalEmbudos > menu.embudos.length) {
+        items.push({ title: `Ver los ${menu.totalEmbudos} embudos`, url: route('crm'), tenue: true, current: false });
+    }
+    if (menu.cola) {
+        items.push({ title: 'Cola de entrada', url: route('crm', { embudo: 'cola' }), icono: Inbox, current: enTablero && page.props.vista === 'cola' });
+    }
+    if (menu.configurar) {
+        items.push({ seccion: 'Configuración' });
+        items.push({ title: 'Embudos y etapas', url: route('crm.embudos'), icono: Settings2, current: route().current('crm.embudos') });
+    }
+
+    return { name: 'Pipeline', href: '#', icon: KanbanSquare, current: route().current('crm*'), items };
+});
+
+const navegacionAdmin = computed(() => [
     { name: 'Chat', href: route('chat'), icon: MessageCircle, current: route().current('chat') },
-    { name: 'CRM', href: route('crm'), icon: KanbanSquare, current: route().current('crm*') },
+    ...(pipeline.value ? [pipeline.value] : []),
     { name: 'Dashboard', href: route('dashboard'), icon: LayoutDashboard, current: route().current('dashboard') },
     { name: 'Equipo',
         href: '#',
@@ -92,17 +124,15 @@ const navegacionAdmin = [
         ] 
     },
     { name: 'Perfil', href: route('profile.edit'), icon: User, current: route().current('profile.edit') },
-];
+]);
 
 const navegacionColaborador = computed(() => [
     { name: 'Chat', href: route('chat'), icon: MessageCircle, current: route().current('chat') },
-    ...((usePage().props.auth.permisos || []).includes('crm.ver')
-        ? [{ name: 'CRM', href: route('crm'), icon: KanbanSquare, current: route().current('crm*') }]
-        : []),
+    ...(pipeline.value ? [pipeline.value] : []),
     { name: 'Perfil', href: route('profile.edit'), icon: User, current: route().current('profile.edit') },
 ]);
 
-const navigation = computed(() => (esAdmin.value ? navegacionAdmin : navegacionColaborador.value));
+const navigation = computed(() => (esAdmin.value ? navegacionAdmin.value : navegacionColaborador.value));
 
 // Panel de la plataforma: solo el super admin.
 const plataforma = computed(() => (usePage().props.auth.esSuperAdmin
@@ -189,13 +219,21 @@ const resources = computed(() => (esAdmin.value
                                     </CollapsibleTrigger>
                                     <CollapsibleContent>
                                         <SidebarMenuSub class="border-l border-sidebar-border ml-4 pl-2 my-1">
-                                            <SidebarMenuSubItem v-for="subItem in item.items" :key="subItem.title">
-                                                <SidebarMenuSubButton as-child :is-active="subItem.current" class="text-ink/60 hover:text-vino hover:bg-surface transition-colors data-[active=true]:text-vino data-[active=true]:font-normal data-[active=true]:bg-transparent">
-                                                    <Link :href="subItem.url">
-                                                        <span>{{ subItem.title }}</span>
-                                                    </Link>
-                                                </SidebarMenuSubButton>
-                                            </SidebarMenuSubItem>
+                                            <template v-for="subItem in item.items" :key="subItem.seccion || subItem.url + subItem.title">
+                                                <!-- Subtítulo de sección (p. ej. "Embudos", "Configuración") -->
+                                                <li v-if="subItem.seccion" class="list-none px-2 pb-1 pt-2.5 text-[9.5px] uppercase tracking-[0.26em] text-ink/40 first:pt-1">
+                                                    {{ subItem.seccion }}
+                                                </li>
+                                                <SidebarMenuSubItem v-else>
+                                                    <SidebarMenuSubButton as-child :is-active="subItem.current" class="text-ink/60 hover:text-vino hover:bg-surface transition-colors data-[active=true]:text-vino data-[active=true]:font-normal data-[active=true]:bg-transparent" :class="{ 'text-ink/45 text-xs': subItem.tenue }">
+                                                        <Link :href="subItem.url" class="flex min-w-0 items-center gap-2">
+                                                            <span v-if="subItem.color" class="size-2 shrink-0 rounded-full" :class="colorCrm(subItem.color).dot"></span>
+                                                            <component :is="subItem.icono" v-else-if="subItem.icono" class="size-3.5 shrink-0 text-ink/45" />
+                                                            <span class="truncate">{{ subItem.title }}</span>
+                                                        </Link>
+                                                    </SidebarMenuSubButton>
+                                                </SidebarMenuSubItem>
+                                            </template>
                                         </SidebarMenuSub>
                                     </CollapsibleContent>
                                 </SidebarMenuItem>

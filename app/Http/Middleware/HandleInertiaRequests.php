@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Embudo;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -40,11 +41,30 @@ class HandleInertiaRequests extends Middleware
                 'area' => fn () => $request->user()?->rol?->nombre,
                 'cuenta' => fn () => $request->user()?->id_cuenta ? $request->user()->cuenta?->nombreCompleto() : null,
             ],
+            // Submenú "Pipeline" del menú lateral: hasta dos embudos, la cola y la configuración (según permisos).
+            'menuCrm' => fn () => $this->menuCrm($request),
             'flash' => [
                 'message' => fn () => $request->session()->get('message'),
                 // Resumen del último envío de estado (EstadoController@store).
                 'envio' => fn () => $request->session()->get('envio'),
             ],
+        ];
+    }
+
+    private function menuCrm(Request $request): ?array
+    {
+        $user = $request->user();
+        if (! $user || ! $user->tienePermiso('crm.ver')) {
+            return null;
+        }
+
+        $embudos = Embudo::deCuenta($user->cuentaId())->where('activo', true);
+
+        return [
+            'embudos' => (clone $embudos)->limit(2)->get(['id', 'nombre', 'color'])->toArray(),
+            'totalEmbudos' => $embudos->count(),
+            'cola' => $user->tienePermiso('crm.todos'),
+            'configurar' => $user->tienePermiso('embudos.configurar'),
         ];
     }
 }
