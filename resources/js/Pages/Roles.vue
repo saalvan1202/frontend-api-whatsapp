@@ -1,4 +1,5 @@
 <script setup>
+import Cabecera from '@/Components/Cabecera.vue';
 import { ref } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Pencil, Plus, ShieldCheck, Trash2, Users } from 'lucide-vue-next';
@@ -61,11 +62,10 @@ const eliminar = (rol) => {
     <Head title="Áreas y permisos" />
 
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex items-center justify-between gap-3">
-                <h2 class="font-display text-xl text-ink font-medium">Áreas y permisos</h2>
+        <template #cabecera>
+            <Cabecera antetitulo="Equipo" titulo="Áreas y" acento="permisos">
                 <PrimaryButton @click="abrir()"><Plus class="mr-1.5 size-4" /> Nueva área</PrimaryButton>
-            </div>
+            </Cabecera>
         </template>
 
         <div class="space-y-4">

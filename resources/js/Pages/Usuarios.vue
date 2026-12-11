@@ -1,4 +1,5 @@
 <script setup>
+import Cabecera from '@/Components/Cabecera.vue';
 import { computed, ref } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Mail, MoreHorizontal, Pencil, Plus, Send, Smartphone, Trash2, UserPlus } from 'lucide-vue-next';
@@ -82,11 +83,10 @@ const eliminar = (u) => {
     <Head title="Colaboradores" />
 
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex items-center justify-between gap-3">
-                <h2 class="font-display text-xl text-ink font-medium">Colaboradores</h2>
+        <template #cabecera>
+            <Cabecera antetitulo="Equipo" titulo="Tus" acento="colaboradores">
                 <PrimaryButton :disabled="sinAreas || !dispositivos.length" @click="abrir()"><UserPlus class="mr-1.5 size-4" /> Agregar colaborador</PrimaryButton>
-            </div>
+            </Cabecera>
         </template>
 
         <div class="space-y-4">

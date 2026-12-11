@@ -1,4 +1,5 @@
 <script setup>
+import Cabecera from '@/Components/Cabecera.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import axios from 'axios';
@@ -218,11 +219,10 @@ const errorDe = (campo) => errores.value[campo]?.[0] || (typeof errores.value[ca
     <Head title="WhatsApp Business" />
 
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex flex-wrap items-center gap-3">
-                <h2 class="font-display text-xl text-ink font-medium">WhatsApp Business (Meta)</h2>
-                <PrimaryButton class="ml-auto" @click="abrirCuenta()"><Plus class="mr-1.5 size-4" /> Conectar cuenta</PrimaryButton>
-            </div>
+        <template #cabecera>
+            <Cabecera antetitulo="Super admin · Meta" titulo="WhatsApp" acento="Business" descripcion="Cuentas de la API oficial: números, perfil y plantillas.">
+                <PrimaryButton @click="abrirCuenta()"><Plus class="mr-1.5 size-4" /> Conectar cuenta</PrimaryButton>
+            </Cabecera>
         </template>
 
         <div class="space-y-6">

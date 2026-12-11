@@ -1,4 +1,5 @@
 <script setup>
+import Cabecera from '@/Components/Cabecera.vue';
 import { computed, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
@@ -108,37 +109,30 @@ const donutCenter = computed(() => {
     <Head title="Dashboard" />
 
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex items-center gap-3 min-w-0">
-                <h2 class="font-display text-xl text-ink truncate font-medium">Dashboard</h2>
-                <span v-if="actualizado" class="hidden md:inline text-xs text-ink/50">Actualizado {{ actualizado }}</span>
-            </div>
+        <template #cabecera>
+            <Cabecera
+                antetitulo="Dashboard · API WhatsApp"
+                titulo="Resumen de"
+                acento="tus dispositivos"
+                :descripcion="actualizado ? `Actualizado a las ${actualizado}.` : ''"
+            >
+                <button
+                    @click="refresh"
+                    :disabled="refreshing"
+                    class="inline-flex items-center gap-2 rounded-full border border-vino px-5 py-2 text-sm font-medium text-vino transition-colors hover:bg-vino-subtle disabled:opacity-60"
+                >
+                    <RefreshCw :class="['size-4', refreshing && 'animate-spin']" /> Actualizar
+                </button>
+                <Link
+                    :href="route('dispositivos')"
+                    class="inline-flex items-center gap-2 rounded-full bg-vino px-5 py-2 text-sm font-medium text-white shadow-cta transition-colors hover:bg-vino-hover"
+                >
+                    <Plus class="size-4" /> Nuevo dispositivo
+                </Link>
+            </Cabecera>
         </template>
 
         <div class="space-y-6">
-            <!-- Título + acciones -->
-            <div class="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                    <p class="antetitulo mb-1.5">API WhatsApp</p>
-                    <h1 class="font-display text-2xl sm:text-3xl text-ink font-normal">Resumen de <span class="acento">tus dispositivos</span></h1>
-                </div>
-                <div class="flex items-center gap-2">
-                    <button
-                        @click="refresh"
-                        :disabled="refreshing"
-                        class="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-sm font-semibold text-ink hover:bg-surface transition-colors disabled:opacity-60"
-                    >
-                        <RefreshCw :class="['size-4', refreshing && 'animate-spin']" /> Actualizar
-                    </button>
-                    <Link
-                        :href="route('dispositivos')"
-                        class="inline-flex items-center gap-2 rounded-full bg-celeste px-3.5 py-2 text-sm font-semibold text-cacao hover:bg-celeste-hover transition-colors"
-                    >
-                        <Plus class="size-4" /> Nuevo dispositivo
-                    </Link>
-                </div>
-            </div>
-
             <!-- API caída -->
             <div v-if="!apiOnline" class="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
                 <AlertTriangle class="size-5 shrink-0 mt-0.5" />

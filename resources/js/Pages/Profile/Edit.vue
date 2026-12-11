@@ -1,4 +1,5 @@
 <script setup>
+import Cabecera from '@/Components/Cabecera.vue';
 import { computed } from 'vue';
 import { Head, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
@@ -40,8 +41,8 @@ const secciones = [
     <Head title="Mi perfil" />
 
     <AuthenticatedLayout>
-        <template #header>
-            <h2 class="font-display text-xl text-ink font-medium">Mi perfil</h2>
+        <template #cabecera>
+            <Cabecera antetitulo="Cuenta" titulo="Mi" acento="perfil" descripcion="Tus datos, tu contraseña y la seguridad de tu cuenta." />
         </template>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">

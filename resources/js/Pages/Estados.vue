@@ -1,4 +1,5 @@
 <script setup>
+import Cabecera from '@/Components/Cabecera.vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
@@ -245,8 +246,8 @@ function reutilizar(e) {
     </Head>
 
     <AuthenticatedLayout>
-        <template #header>
-            <h2 class="font-display text-xl text-ink font-medium">Estados de WhatsApp</h2>
+        <template #cabecera>
+            <Cabecera antetitulo="API WhatsApp" titulo="Publica" acento="estados" descripcion="Texto, imagen, video o audio que verán tus contactos durante 24 horas." />
         </template>
 
         <div class="space-y-6">

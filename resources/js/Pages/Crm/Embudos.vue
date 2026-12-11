@@ -1,4 +1,5 @@
 <script setup>
+import Cabecera from '@/Components/Cabecera.vue';
 import { computed, ref } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ArrowDown, ArrowLeft, ArrowUp, Headset, Inbox, KanbanSquare, Pencil, Plus, ShoppingBag, Sparkles, Ticket, Trash2, X } from 'lucide-vue-next';
@@ -108,12 +109,10 @@ const erroresEditor = computed(() => Object.values(form.errors));
     <Head title="Embudos" />
 
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex flex-wrap items-center gap-3">
-                <Link :href="route('crm')" class="rounded-lg p-1 text-ink/50 hover:bg-surface hover:text-ink" title="Volver al tablero"><ArrowLeft class="size-5" /></Link>
-                <h2 class="font-display text-xl text-ink font-medium">Embudos</h2>
-                <span class="text-sm text-ink/50">Los pasos de cada proceso de tu negocio</span>
-            </div>
+        <template #cabecera>
+            <Cabecera antetitulo="CRM · Configuración" titulo="Tus" acento="embudos" descripcion="Los pasos de cada proceso de tu negocio: ventas, soporte, tickets o el que necesites.">
+                <Link :href="route('crm')" class="inline-flex items-center gap-2 rounded-full border border-vino px-5 py-2 text-sm font-medium text-vino transition hover:bg-vino-subtle"><ArrowLeft class="size-4" /> Volver al tablero</Link>
+            </Cabecera>
         </template>
 
         <div class="space-y-6">

@@ -31,7 +31,8 @@ const initial = computed(() => (user.value?.name || '?').charAt(0).toUpperCase()
             <header class="flex h-16 shrink-0 items-center gap-2 border-b border-border/70 bg-card/85 backdrop-blur-md sticky top-0 z-10">
                 <div class="flex items-center gap-3 px-4 sm:px-6 w-full">
                     <SidebarTrigger class="-ml-1 text-ink hover:bg-surface-2 transition-colors" />
-                    <Separator orientation="vertical" class="h-5 bg-border" />
+                    <Separator v-if="$slots.header" orientation="vertical" class="h-5 bg-border" />
+                    <!-- Barra compacta: solo la usan las páginas de pantalla completa (chat); el resto usa #cabecera -->
                     <div class="flex-1 min-w-0">
                         <slot name="header" />
                     </div>
@@ -84,6 +85,9 @@ const initial = computed(() => (user.value?.name || '?').charAt(0).toUpperCase()
                 class="flex-1 w-full relative z-0"
                 :class="completo ? 'overflow-hidden' : 'max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto custom-scrollbar'"
             >
+                <div v-if="$slots.cabecera" class="mb-6">
+                    <slot name="cabecera" />
+                </div>
                 <slot />
             </div>
         </SidebarInset>

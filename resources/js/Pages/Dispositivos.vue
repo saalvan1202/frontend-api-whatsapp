@@ -1,20 +1,17 @@
 <template>
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex items-center justify-between">
-                <h2 class="text-2xl text-ink leading-tight tracking-[-0.01em] font-normal">
-                    Dispositivos WhatsApp
-                </h2>
-                <span v-if="limiteAlcanzado" class="rounded-xl bg-vino-subtle px-3 py-2 text-xs font-semibold text-vino">Número del negocio: solo puedes tener uno</span>
-                <PrimaryButton v-else @click="openCreateModal" class="!bg-vino hover:!bg-vino-hover !text-vino-fg font-bold border-none shadow-cta transition-all hover:scale-105 active:scale-95">
-                    <Plus class="w-4 h-4 mr-2" />
-                    Nuevo Dispositivo
+        <template #cabecera>
+            <Cabecera antetitulo="API WhatsApp" titulo="Tus" acento="dispositivos" descripcion="Los números de WhatsApp conectados a tu cuenta.">
+                <span v-if="limiteAlcanzado" class="rounded-full bg-vino-subtle px-4 py-2 text-xs font-medium text-vino">Número del negocio: solo puedes tener uno</span>
+                <PrimaryButton v-else @click="openCreateModal" class="shadow-cta">
+                    <Plus class="w-4 h-4 mr-1" />
+                    Nuevo dispositivo
                 </PrimaryButton>
-            </div>
+            </Cabecera>
         </template>
 
-        <div class="py-2">
-            <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+        <div>
+            <div>
                 <AvisoFlash class="mb-4" />
                 <DataTable 
                     :columns="columns" 
@@ -111,6 +108,7 @@
 </template>
 
 <script setup>
+import Cabecera from '@/Components/Cabecera.vue';
 import AvisoFlash from '@/Components/AvisoFlash.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import DataTable from '@/Components/ui/DataTable.vue';

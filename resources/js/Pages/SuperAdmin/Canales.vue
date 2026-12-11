@@ -1,4 +1,5 @@
 <script setup>
+import Cabecera from '@/Components/Cabecera.vue';
 import { computed, ref } from 'vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
@@ -109,20 +110,19 @@ const probar = () => formPrueba.post(route('super.canales.probar', prueba.value.
     <Head title="Canales" />
 
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex flex-wrap items-center gap-3">
-                <h2 class="font-display text-xl text-ink font-medium">Canales de envío</h2>
-                <div class="ml-auto flex rounded-xl bg-surface p-0.5">
+        <template #cabecera>
+            <Cabecera antetitulo="Super admin" titulo="Canales de" acento="envío" descripcion="Desde dónde salen los correos y mensajes de WhatsApp del sistema.">
+                <div class="flex rounded-full bg-card p-1 shadow-soft">
                     <button
                         v-for="t in [['correo', 'Correo', Mail], ['whatsapp', 'WhatsApp', Whatsapp]]"
                         :key="t[0]"
                         type="button"
-                        class="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition"
-                        :class="tab === t[0] ? 'bg-card text-ink shadow-sm' : 'text-ink/60 hover:text-ink'"
+                        class="flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition"
+                        :class="tab === t[0] ? 'bg-vino text-vino-fg' : 'text-ink/60 hover:text-ink'"
                         @click="tab = t[0]"
                     ><component :is="t[2]" class="size-4" /> {{ t[1] }}</button>
                 </div>
-            </div>
+            </Cabecera>
         </template>
 
         <div class="space-y-6">

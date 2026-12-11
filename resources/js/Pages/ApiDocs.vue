@@ -1,4 +1,5 @@
 <script setup>
+import Cabecera from '@/Components/Cabecera.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head } from '@inertiajs/vue3';
 import { ref, computed, reactive } from 'vue';
@@ -185,14 +186,8 @@ const quotedExample = `{
 <template>
     <Head title="Documentación API — WhatsApp" />
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex items-center gap-3">
-                <div class="w-8 h-8 rounded-lg bg-[#0B2E2B] flex items-center justify-center">
-                    <BookOpen class="w-4 h-4 text-[#8DBE6E]" />
-                </div>
-                <h2 class="text-xl text-slate-900 tracking-[-0.01em] font-medium">Documentación API</h2>
-                <span class="px-2 py-0.5 text-xs font-bold bg-vino/10 text-vino rounded-full border border-vino/20">v1.0</span>
-            </div>
+        <template #cabecera>
+            <Cabecera antetitulo="Recursos · v1.0" titulo="Documentación" acento="API" descripcion="Envía mensajes de WhatsApp desde tus sistemas con tus instancias conectadas." />
         </template>
 
         <div class="flex gap-6 min-h-[calc(100vh-9rem)] relative pb-10">

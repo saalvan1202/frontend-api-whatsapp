@@ -1,4 +1,5 @@
 <script setup>
+import Cabecera from '@/Components/Cabecera.vue';
 import { computed, ref, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import axios from 'axios';
@@ -170,11 +171,13 @@ const crearEmbudo = (plantilla) => {
     <Head title="CRM" />
 
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex flex-wrap items-center gap-3">
-                <h2 class="font-display text-xl text-ink font-medium">CRM</h2>
-                <span v-if="embudo" class="text-sm text-ink/50">{{ totalAbiertos }} casos abiertos</span>
-            </div>
+        <template #cabecera>
+            <Cabecera
+                :antetitulo="vista === 'cola' ? 'CRM · Cola de entrada' : (embudo ? `Embudo · ${embudo.nombre}` : 'CRM')"
+                :titulo="vista === 'cola' ? 'Casos por' : 'Casos'"
+                :acento="vista === 'cola' ? 'identificar' : 'en curso'"
+                :descripcion="vista === 'cola' ? 'Conversaciones nuevas que aún no tienen embudo.' : (embudo ? `${totalAbiertos} ${totalAbiertos === 1 ? 'caso abierto' : 'casos abiertos'} en este embudo.` : '')"
+            />
         </template>
 
         <div class="space-y-4">

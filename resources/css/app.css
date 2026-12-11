@@ -222,6 +222,14 @@
   color: rgb(var(--vino));
 }
 
+/* Trama de puntos (detalle de la identidad) que se desvanece hacia la izquierda */
+.puntos-marca {
+  background-image: radial-gradient(rgb(var(--ink) / 0.16) 1.4px, transparent 1.6px);
+  background-size: 16px 16px;
+  -webkit-mask-image: linear-gradient(to left, black 30%, transparent);
+  mask-image: linear-gradient(to left, black 30%, transparent);
+}
+
 /* Brand Divider */
 .divider-brand {
   height: 3px;

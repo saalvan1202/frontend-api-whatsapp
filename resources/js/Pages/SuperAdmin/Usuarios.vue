@@ -1,4 +1,5 @@
 <script setup>
+import Cabecera from '@/Components/Cabecera.vue';
 import { ref, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
@@ -66,11 +67,8 @@ const reenviarConfirmacion = (u) => router.post(route('super.usuarios.confirmaci
     <Head title="Usuarios" />
 
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex flex-wrap items-center gap-3">
-                <h2 class="font-display text-xl text-ink font-medium">Usuarios</h2>
-                <span class="rounded-full bg-vino-subtle px-2.5 py-0.5 text-xs font-semibold text-vino">Super admin</span>
-            </div>
+        <template #cabecera>
+            <Cabecera antetitulo="Super admin" titulo="Usuarios de" acento="la plataforma" descripcion="Las cuentas registradas en Hilead y su actividad." />
         </template>
 
         <div class="space-y-6">

@@ -1,4 +1,5 @@
 <script setup>
+import Cabecera from '@/Components/Cabecera.vue';
 import { computed, ref } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import {
@@ -80,26 +81,22 @@ const telefono = (t) => (t ? `+${t}` : '—');
     <Head title="Panel general" />
 
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex flex-wrap items-center gap-3">
-                <h2 class="font-display text-xl text-ink font-medium">Panel general</h2>
-                <span class="rounded-full bg-vino-subtle px-2.5 py-0.5 text-xs font-semibold text-vino">Super admin</span>
-                <div class="ml-auto flex items-center gap-2">
-                    <div class="flex rounded-xl bg-surface p-0.5">
-                        <button
-                            v-for="p in periodos"
-                            :key="p"
-                            type="button"
-                            class="rounded-lg px-3 py-1 text-xs font-semibold transition"
-                            :class="p === dias ? 'bg-card text-ink shadow-sm' : 'text-ink/60 hover:text-ink'"
-                            @click="cambiarPeriodo(p)"
-                        >{{ p }} días</button>
-                    </div>
-                    <button type="button" class="rounded-xl p-2 text-ink/60 hover:bg-surface hover:text-ink" title="Actualizar" @click="actualizar">
-                        <RefreshCw class="size-4" :class="{ 'animate-spin': actualizando }" />
-                    </button>
+        <template #cabecera>
+            <Cabecera antetitulo="Super admin" titulo="Panel" acento="general" descripcion="Uso de la plataforma y de cada cuenta.">
+                <div class="flex rounded-full bg-card p-1 shadow-soft">
+                    <button
+                        v-for="p in periodos"
+                        :key="p"
+                        type="button"
+                        class="rounded-full px-3.5 py-1.5 text-xs font-medium transition"
+                        :class="p === dias ? 'bg-vino text-vino-fg' : 'text-ink/60 hover:text-ink'"
+                        @click="cambiarPeriodo(p)"
+                    >{{ p }} días</button>
                 </div>
-            </div>
+                <button type="button" class="flex size-10 items-center justify-center rounded-full border border-border bg-card text-ink/60 hover:text-ink" title="Actualizar" @click="actualizar">
+                    <RefreshCw class="size-4" :class="{ 'animate-spin': actualizando }" />
+                </button>
+            </Cabecera>
         </template>
 
         <div class="space-y-6">
