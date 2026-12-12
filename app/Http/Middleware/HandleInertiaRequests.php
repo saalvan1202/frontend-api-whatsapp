@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Caso;
 use App\Models\Embudo;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -64,6 +65,7 @@ class HandleInertiaRequests extends Middleware
             'embudos' => (clone $embudos)->limit(2)->get(['id', 'nombre', 'color'])->toArray(),
             'totalEmbudos' => $embudos->count(),
             'cola' => $user->tienePermiso('crm.todos'),
+            'colaTotal' => $user->tienePermiso('crm.todos') ? Caso::where('id_cuenta', $user->cuentaId())->where('estado', 'cola')->count() : 0,
             'configurar' => $user->tienePermiso('embudos.configurar'),
         ];
     }

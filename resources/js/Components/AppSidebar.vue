@@ -63,7 +63,7 @@ const { isMobile, state } = useSidebar();
 // El administrador de la cuenta ve todo; un colaborador, el chat y lo que su área permita.
 const esAdmin = computed(() => usePage().props.auth.esAdmin);
 
-// Pipeline (CRM): la cola de entrada y la sección "Embudos" (hasta dos, con "+" para crear uno).
+// Pipeline (CRM): la sección "Embudos" (hasta dos, con "+" para crear uno). La cola va aparte, como opción principal.
 // La configuración de la cola se abre desde la propia cola ("Configurar la cola").
 // El tablero recuerda el último embudo en sesión, así que el activo se lee de la página abierta.
 const pipeline = computed(() => {
@@ -73,9 +73,7 @@ const pipeline = computed(() => {
 
     const enTablero = page.component === 'Crm/Tablero';
     const items = [];
-    if (menu.cola) {
-        items.push({ title: 'Cola de entrada', url: route('crm', { embudo: 'cola' }), icono: Inbox, current: (enTablero && page.props.vista === 'cola') || route().current('crm.configuracion') });
-    }
+
     // El "+" abre el formulario de nuevo embudo en el tablero.
     items.push({ seccion: 'Embudos', accion: menu.configurar ? { url: route('crm', { nuevo: 1 }), titulo: 'Nuevo embudo' } : null });
     menu.embudos.forEach((e) => items.push({
@@ -91,13 +89,23 @@ const pipeline = computed(() => {
         items.push({ title: 'Aún no hay embudos', url: menu.configurar ? route('crm', { nuevo: 1 }) : route('crm'), tenue: true, current: false });
     }
 
-    return { name: 'Pipeline', href: '#', icon: KanbanSquare, current: route().current('crm*'), items };
+    const enCola = (enTablero && page.props.vista === 'cola') || route().current('crm.configuracion');
+    return { name: 'Pipeline', href: '#', icon: KanbanSquare, current: route().current('crm*') && !enCola, items };
 });
 
 // Menú por secciones con subtítulo. El perfil está en el menú de usuario del pie.
 const grupos = computed(() => {
     const chat = { name: 'Chat', href: route('chat'), icon: MessageCircle, current: route().current('chat') };
-    const crm = pipeline.value ? [pipeline.value] : [];
+    // Cola de entrada: opción principal del CRM, antes del pipeline, con los casos que esperan.
+    const page = usePage();
+    const cola = page.props.menuCrm?.cola ? [{
+        name: 'Cola de entrada',
+        href: route('crm', { embudo: 'cola' }),
+        icon: Inbox,
+        badge: page.props.menuCrm.colaTotal || null,
+        current: (page.component === 'Crm/Tablero' && page.props.vista === 'cola') || route().current('crm.configuracion'),
+    }] : [];
+    const crm = [...cola, ...(pipeline.value ? [pipeline.value] : [])];
 
     // Un colaborador solo ve el chat y, si su área lo permite, el pipeline.
     if (!esAdmin.value) {
@@ -108,7 +116,7 @@ const grupos = computed(() => {
     }
 
     return [
-        { titulo: null, items: [{ name: 'Dashboard', href: route('dashboard'), icon: LayoutDashboard, current: route().current('dashboard') }] },
+        { titulo: 'Menú principal', items: [{ name: 'Dashboard', href: route('dashboard'), icon: LayoutDashboard, current: route().current('dashboard') }] },
         { titulo: 'WhatsApp', items: [
             chat,
             { name: 'Dispositivos', href: route('dispositivos'), icon: Smartphone, current: route().current('dispositivos*') },
@@ -156,7 +164,7 @@ const resources = computed(() => (esAdmin.value
         </SidebarHeader>
 
         <!-- Navigation Section -->
-        <SidebarContent class="gap-0 pt-3">
+        <SidebarContent class="gap-0 pt-1">
             <!-- Plataforma (super admin) -->
             <SidebarGroup v-if="plataforma.length" class="py-1">
                 <SidebarGroupLabel class="mt-1.5 h-7 px-4 text-ink/45 font-normal uppercase tracking-[0.28em] text-[10px]">
@@ -180,7 +188,7 @@ const resources = computed(() => (esAdmin.value
                 </SidebarGroupContent>
             </SidebarGroup>
 
-            <SidebarGroup v-for="grupo in grupos" :key="grupo.titulo || 'inicio'" class="py-1">
+            <SidebarGroup v-for="grupo in grupos" :key="grupo.titulo" class="py-1">
                 <SidebarGroupLabel v-if="grupo.titulo" class="mt-1.5 h-7 px-4 text-ink/45 font-normal uppercase tracking-[0.28em] text-[10px]">
                     {{ grupo.titulo }}
                 </SidebarGroupLabel>
@@ -196,6 +204,7 @@ const resources = computed(() => (esAdmin.value
                                     <Link :href="item.href" class="flex items-center gap-3">
                                         <component :is="item.icon" class="size-5" />
                                         <span class="font-normal">{{ item.name }}</span>
+                                        <span v-if="item.badge" class="ml-auto rounded-full bg-amber-500 px-1.5 text-[11px] tabular-nums leading-[18px] text-white group-data-[collapsible=icon]:hidden">{{ item.badge }}</span>
                                     </Link>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
