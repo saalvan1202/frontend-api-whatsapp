@@ -25,6 +25,7 @@ export const TIPOS_ETAPA = {
 
 export const ESTADOS_CASO = {
     cola: ['En cola', 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'],
+    descartado: ['Descartado', 'bg-stone-100 text-stone-600 dark:bg-stone-500/20 dark:text-stone-300'],
     abierto: ['Abierto', 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'],
     ganado: ['Ganado', 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'],
     perdido: ['Perdido', 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300'],
@@ -36,6 +37,31 @@ export const PRIORIDADES = {
     media: ['Media', 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'],
     alta: ['Alta', 'bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300'],
     urgente: ['Urgente', 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300'],
+};
+
+// Avance de etapas con IA (por embudo).
+export const MODOS_AVANCE = {
+    apagado: { nombre: 'Desactivado', ayuda: 'Las etapas las cambia tu equipo.' },
+    sugerir: { nombre: 'Sugerir', ayuda: 'La tarjeta muestra la etapa que propone la IA y la aceptas con un clic.' },
+    automatico: { nombre: 'Automático', ayuda: 'La IA mueve el caso sola y lo deja en el historial, con opción de deshacer.' },
+};
+
+// Variables de los mensajes automáticos.
+export const VARIABLES_MENSAJE = [
+    ['{nombre}', 'Nombre del cliente'],
+    ['{caso}', 'Código del caso'],
+    ['{etapa}', 'Etapa'],
+    ['{embudo}', 'Embudo'],
+    ['{responsable}', 'Responsable'],
+];
+
+/** "Al entrar", "a los 30 min", "a las 2 h", "al día". */
+export const esperaTexto = (min) => {
+    const m = Number(min) || 0;
+    if (!m) return 'al entrar';
+    if (m < 60) return `a los ${m} min`;
+    if (m % 1440 === 0) return m === 1440 ? 'al día siguiente' : `a los ${m / 1440} días`;
+    return `a las ${+(m / 60).toFixed(1)} h`;
 };
 
 export const TIPOS_CAMPO = { texto: 'Texto', numero: 'Número', fecha: 'Fecha', opcion: 'Opciones' };

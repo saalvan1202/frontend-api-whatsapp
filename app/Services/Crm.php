@@ -106,6 +106,8 @@ class Crm
             'cerrado_en' => $etapa->esFinal() ? now() : null,
             'campos' => $this->limpiarCampos($embudo, $caso->campos ?? []),
             'clasificacion' => $clasificacion,
+            // Otro embudo: la sugerencia y el último movimiento de la IA ya no aplican.
+            'avance' => array_diff_key($caso->avance ?? [], array_flip(['sugerencia', 'movido'])) ?: null,
         ]);
 
         $quien = ['palabra' => 'Palabra clave', 'ia' => 'IA', 'manual' => null][$origen] ?? null;
@@ -116,6 +118,7 @@ class Crm
         event(new CasoEntroAEtapa($caso->fresh(), null));
     }
 
+    /** Una persona (o el sistema, $autor null) mueve el caso. Una persona borra la sugerencia de la IA y la frena un rato. */
     public function mover(Caso $caso, Etapa $etapa, ?User $autor): bool
     {
         if ($etapa->id_embudo !== $caso->id_embudo) {
@@ -126,17 +129,99 @@ class Crm
         }
 
         $anterior = $caso->etapa;
-        $caso->update([
-            'id_etapa' => $etapa->id,
-            'estado' => Etapa::ESTADO_CASO[$etapa->tipo],
-            'etapa_desde' => now(),
-            'cerrado_en' => $etapa->esFinal() ? ($caso->cerrado_en ?? now()) : null,
-        ]);
+        $avance = $caso->avance ?? [];
+        if ($autor) {
+            unset($avance['sugerencia'], $avance['movido']);
+            $avance['manual_en'] = now()->toIso8601String();
+        }
+        $this->cambiarEtapa($caso, $etapa, $avance);
         $this->evento($caso, $autor, 'etapa', "«{$anterior?->nombre}» → «{$etapa->nombre}»", ['de' => $anterior?->id, 'a' => $etapa->id]);
 
         event(new CasoEntroAEtapa($caso, $anterior));
 
         return true;
+    }
+
+    /** La IA mueve el caso (modo automático). Queda en el historial con el motivo y se puede deshacer. */
+    public function moverPorIa(Caso $caso, Etapa $etapa, string $motivo, float $confianza): void
+    {
+        $anterior = $caso->etapa;
+        $avance = $caso->avance ?? [];
+        unset($avance['sugerencia']);
+        $avance['movido'] = [
+            'de' => $anterior?->id, 'deNombre' => $anterior?->nombre, 'a' => $etapa->id, 'aNombre' => $etapa->nombre,
+            'motivo' => $motivo, 'confianza' => $confianza, 'en' => now()->toIso8601String(),
+        ];
+        $this->cambiarEtapa($caso, $etapa, $avance);
+        $this->evento($caso, null, 'etapa', "Movido por IA: «{$anterior?->nombre}» → «{$etapa->nombre}»".($motivo ? ". {$motivo}" : '.'), [
+            'de' => $anterior?->id, 'a' => $etapa->id, 'origen' => 'ia', 'confianza' => $confianza,
+        ]);
+
+        event(new CasoEntroAEtapa($caso, $anterior));
+    }
+
+    /** La IA propone una etapa (modo sugerir, o un cierre que no puede hacer sola). Una persona la acepta o la descarta. */
+    public function sugerir(Caso $caso, Etapa $etapa, string $motivo, float $confianza): void
+    {
+        $avance = $caso->avance ?? [];
+        if (($avance['sugerencia']['id_etapa'] ?? null) === $etapa->id) {
+            return; // ya la estaba sugiriendo
+        }
+        $avance['sugerencia'] = ['id_etapa' => $etapa->id, 'etapa' => $etapa->nombre, 'motivo' => $motivo, 'confianza' => $confianza, 'en' => now()->toIso8601String()];
+        $caso->update(['avance' => $avance]);
+        $this->evento($caso, null, 'sugerencia', "La IA sugiere pasar a «{$etapa->nombre}»".($motivo ? ": {$motivo}" : '.'), ['a' => $etapa->id, 'origen' => 'ia', 'confianza' => $confianza]);
+    }
+
+    public function descartarSugerencia(Caso $caso, User $autor): void
+    {
+        $avance = $caso->avance ?? [];
+        $etapa = $avance['sugerencia']['etapa'] ?? null;
+        if (! $etapa) {
+            return;
+        }
+        unset($avance['sugerencia']);
+        $caso->update(['avance' => $avance]);
+        $this->evento($caso, $autor, 'sugerencia', "Descartó la sugerencia de la IA («{$etapa}»).");
+    }
+
+    /**
+     * Charla personal (no es un caso): sale de la cola a "Descartadas". Queda así hasta que una persona la cambie
+     * (o, si la cuenta lo activó, hasta que el contacto vuelva a escribir).
+     */
+    public function descartar(Caso $caso, ?User $autor, string $origen = 'manual', ?string $motivo = null): void
+    {
+        $motivo ??= $autor ? 'Lo descartó '.$autor->nombreCompleto().'.' : null;
+        $caso->update([
+            'id_embudo' => null,
+            'id_etapa' => null,
+            'estado' => 'descartado',
+            'etapa_desde' => now(),
+            'clasificacion' => array_merge($caso->clasificacion ?? [], ['estado' => 'descartado', 'origen' => $origen, 'motivo' => $motivo, 'en' => now()->toIso8601String()]),
+        ]);
+        $this->evento($caso, $autor, 'clasificado', 'Descartado: no es un caso'.($origen === 'ia' ? ' · IA' : '').($motivo ? ": {$motivo}" : '.'), ['origen' => $origen]);
+    }
+
+    /** Devuelve a la cola un caso descartado. */
+    public function restaurar(Caso $caso, ?User $autor, ?string $motivo = null): void
+    {
+        $caso->update([
+            'estado' => 'cola',
+            'etapa_desde' => now(),
+            'clasificacion' => array_merge($caso->clasificacion ?? [], ['estado' => 'sin_identificar', 'origen' => null, 'motivo' => $motivo, 'intentos' => 0]),
+        ]);
+        $this->evento($caso, $autor, 'clasificado', 'Volvió a la cola de entrada'.($motivo ? ": {$motivo}" : '.'));
+    }
+
+    private function cambiarEtapa(Caso $caso, Etapa $etapa, array $avance): void
+    {
+        $caso->update([
+            'id_etapa' => $etapa->id,
+            'estado' => Etapa::ESTADO_CASO[$etapa->tipo],
+            'etapa_desde' => now(),
+            'cerrado_en' => $etapa->esFinal() ? ($caso->cerrado_en ?? now()) : null,
+            'avance' => $avance ?: null,
+        ]);
+        $caso->setRelation('etapa', $etapa);
     }
 
     public function asignar(Caso $caso, ?User $destino, ?User $autor): bool

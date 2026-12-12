@@ -18,6 +18,10 @@ class EventServiceProvider extends ServiceProvider
         Registered::class => [
             SendEmailVerificationNotification::class,
         ],
+        // CRM: mensajes automáticos al entrar a una etapa.
+        \App\Events\CasoEntroAEtapa::class => [
+            \App\Listeners\ProgramarMensajesEtapa::class,
+        ],
     ];
 
     /**

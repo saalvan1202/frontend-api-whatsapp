@@ -3,7 +3,7 @@ import Cabecera from '@/Components/Cabecera.vue';
 import { computed, ref, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import axios from 'axios';
-import { Clock, Inbox, KanbanSquare, Loader2, Plus, Search, Settings2, Sparkles, UserRound } from 'lucide-vue-next';
+import { Archive, Ban, Check, Clock, Inbox, KanbanSquare, Loader2, Plus, Search, Settings2, Sparkles, Undo2, UserRound, X } from 'lucide-vue-next';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AvisoFlash from '@/Components/AvisoFlash.vue';
 import Modal from '@/Components/Modal.vue';
@@ -26,6 +26,8 @@ const props = defineProps({
     vista: { type: String, default: 'embudo' }, // embudo | cola
     colaTotal: { type: Number, default: null },  // null = sin permiso para ver la cola
     colaActiva: { type: Boolean, default: false },
+    bandeja: { type: String, default: 'cola' },        // en la cola: cola (por identificar) | descartadas
+    descartadasTotal: { type: Number, default: null },
     config: { type: Object, default: null },     // null = sin permiso para configurar embudos
     abrir: { type: String, default: null },      // editor | nuevo (desde el menú o al crear un embudo)
 });
@@ -59,6 +61,7 @@ const avisar = (t) => {
 const q = ref(props.filtros.q || '');
 const ir = (cambios = {}) => router.get(route('crm'), {
     embudo: props.vista === 'cola' ? 'cola' : props.embudo?.id,
+    bandeja: props.vista === 'cola' && props.bandeja === 'descartadas' ? 'descartadas' : undefined,
     q: q.value || undefined,
     asignado: props.filtros.asignado || undefined,
     ...cambios,
@@ -153,9 +156,10 @@ const enviarA = async (caso, idEmbudo) => {
     try {
         const { data } = await axios.post(route('crm.casos.ubicar', caso.id), { id_embudo: Number(idEmbudo) });
         lista.value = lista.value.filter((c) => c.id !== caso.id);
+        if (props.bandeja === 'descartadas') cuentaDescartadas.value -= 1;
+        else cuentaCola.value -= 1;
         const destino = props.embudos.find((e) => e.id === Number(idEmbudo));
-        avisoOk.value = `${data.caso.codigo} pasó a ${destino?.nombre}.`;
-        setTimeout(() => { avisoOk.value = ''; }, 4000);
+        avisarOk(`${data.caso.codigo} pasó a ${destino?.nombre}.`);
     } catch (e) {
         avisar(errorDe(e));
     } finally {
@@ -163,13 +167,66 @@ const enviarA = async (caso, idEmbudo) => {
     }
 };
 const avisoOk = ref('');
+const avisarOk = (t) => {
+    avisoOk.value = t;
+    setTimeout(() => { avisoOk.value = ''; }, 4000);
+};
 const ESTADO_COLA = {
     pendiente: ['Clasificando…', 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'],
     sin_identificar: ['Sin identificar', 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'],
+    descartado: ['Descartado', 'bg-stone-100 text-stone-600 dark:bg-stone-500/20 dark:text-stone-300'],
+};
+// Conteos de las pestañas de la cola (se ajustan al descartar o devolver sin recargar).
+const cuentaCola = ref(props.colaTotal);
+const cuentaDescartadas = ref(props.descartadasTotal);
+watch(() => [props.colaTotal, props.descartadasTotal], ([c, d]) => { cuentaCola.value = c; cuentaDescartadas.value = d; });
+
+// "No es un caso" (cola → Descartadas) y "Devolver a la cola".
+const cambiarBandeja = async (caso, accion) => {
+    enviando.value = caso.id;
+    try {
+        await axios.post(route(accion === 'descartar' ? 'crm.casos.descartar' : 'crm.casos.restaurar', caso.id));
+        lista.value = lista.value.filter((c) => c.id !== caso.id);
+        const d = accion === 'descartar' ? 1 : -1;
+        cuentaCola.value -= d;
+        cuentaDescartadas.value += d;
+        avisarOk(accion === 'descartar' ? `${caso.codigo} pasó a Descartadas.` : `${caso.codigo} volvió a la cola.`);
+    } catch (e) {
+        avisar(errorDe(e));
+    } finally {
+        enviando.value = null;
+    }
+};
+
+// ── Avance con IA: aceptar o descartar la etapa sugerida ──
+const decidiendo = ref(null);
+const aceptarSugerencia = async (caso) => {
+    const etapa = props.etapas.find((e) => e.id === caso.ia?.sugerencia?.id_etapa);
+    if (!etapa) return;
+    decidiendo.value = caso.id;
+    try {
+        const { data } = await axios.post(route('crm.casos.mover', caso.id), { id_etapa: etapa.id }, { silent: true });
+        Object.assign(caso, data.caso);
+    } catch (e) {
+        avisar(errorDe(e));
+    } finally {
+        decidiendo.value = null;
+    }
+};
+const descartarSugerencia = async (caso) => {
+    decidiendo.value = caso.id;
+    try {
+        const { data } = await axios.delete(route('crm.casos.sugerencia', caso.id), { silent: true });
+        Object.assign(caso, data.caso);
+    } catch (e) {
+        avisar(errorDe(e));
+    } finally {
+        decidiendo.value = null;
+    }
 };
 const alActualizarCola = (c) => {
     // Si desde el detalle lo mandaron a un embudo, sale de la cola.
-    if (props.vista === 'cola' && c.estado !== 'cola') alEliminar(c.id);
+    if (props.vista === 'cola' && c.estado !== (props.bandeja === 'descartadas' ? 'descartado' : 'cola')) alEliminar(c.id);
     else alActualizar(c);
 };
 
@@ -193,7 +250,7 @@ const crearEmbudo = (plantilla) => {
                 :antetitulo="vista === 'cola' ? 'Pipeline · Cola de entrada' : (embudo ? `Embudo · ${embudo.nombre}` : 'CRM')"
                 :titulo="vista === 'cola' ? 'Casos por' : 'Casos'"
                 :acento="vista === 'cola' ? 'identificar' : 'en curso'"
-                :descripcion="vista === 'cola' ? 'Conversaciones nuevas que aún no tienen embudo.' : (embudo ? `${totalAbiertos} ${totalAbiertos === 1 ? 'caso abierto' : 'casos abiertos'} en este embudo.` : '')"
+                :descripcion="vista === 'cola' ? (bandeja === 'descartadas' ? 'Charlas personales que no son casos. Quedan aquí hasta que alguien las cambie.' : 'Conversaciones nuevas que aún no tienen embudo.') : (embudo ? `${totalAbiertos} ${totalAbiertos === 1 ? 'caso abierto' : 'casos abiertos'} en este embudo.` : '')"
             >
                 <button v-if="vista !== 'cola' && config?.embudo" type="button" class="inline-flex items-center gap-2 rounded-full border border-vino px-5 py-2 text-sm font-medium text-vino transition hover:bg-vino-subtle" @click="configurar()">
                     <Settings2 class="size-4" /> Configurar embudo
@@ -238,10 +295,10 @@ const crearEmbudo = (plantilla) => {
                             type="button"
                             class="flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold transition"
                             :class="vista === 'cola' ? 'bg-card text-ink shadow-sm' : 'text-ink/60 hover:text-ink'"
-                            @click="ir({ embudo: 'cola', asignado: undefined })"
+                            @click="ir({ embudo: 'cola', asignado: undefined, bandeja: undefined })"
                         >
                             <Inbox class="size-4" /> Cola de entrada
-                            <span v-if="colaTotal" class="rounded-full bg-amber-500 px-1.5 text-[11px] tabular-nums text-white">{{ colaTotal }}</span>
+                            <span v-if="cuentaCola" class="rounded-full bg-amber-500 px-1.5 text-[11px] tabular-nums text-white">{{ cuentaCola }}</span>
                         </button>
                         <button
                             v-for="e in embudos"
@@ -249,7 +306,7 @@ const crearEmbudo = (plantilla) => {
                             type="button"
                             class="flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold transition"
                             :class="vista !== 'cola' && embudo?.id === e.id ? 'bg-card text-ink shadow-sm' : 'text-ink/60 hover:text-ink'"
-                            @click="ir({ embudo: e.id })"
+                            @click="ir({ embudo: e.id, bandeja: undefined })"
                         >
                             <span class="size-2 rounded-full" :class="color(e.color).dot"></span>{{ e.nombre }}
                         </button>
@@ -287,11 +344,27 @@ const crearEmbudo = (plantilla) => {
                         La cola está desactivada: las conversaciones nuevas no entran como casos.
                         <Link v-if="puede.configurar" :href="route('crm.configuracion')" class="font-semibold underline">Activarla</Link>
                     </div>
-                    <p class="text-sm text-ink/60">
-                        Cada conversación nueva entra aquí. Se identifica sola por palabras clave o con IA; si no, elige tú a qué embudo va.
-                    </p>
+                    <!-- Por identificar / Descartadas -->
+                    <div class="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border">
+                        <button
+                            v-for="b in [['cola', 'Por identificar', cuentaCola, Inbox], ['descartadas', 'Descartadas', cuentaDescartadas, Archive]]"
+                            :key="b[0]"
+                            type="button"
+                            class="-mb-px flex items-center gap-2 border-b-2 px-1 pb-2 text-sm font-medium transition"
+                            :class="bandeja === b[0] ? 'border-vino text-ink' : 'border-transparent text-ink/50 hover:text-ink'"
+                            @click="ir({ bandeja: b[0] === 'descartadas' ? 'descartadas' : undefined })"
+                        >
+                            <component :is="b[3]" class="size-4" /> {{ b[1] }}
+                            <span v-if="b[2]" class="tabular-nums text-ink/40">{{ b[2] }}</span>
+                        </button>
+                        <p class="ml-auto pb-2 text-xs text-ink/50">
+                            {{ bandeja === 'descartadas'
+                                ? 'La IA las apartó por ser conversaciones personales. Devuélvelas a la cola o envíalas a un embudo si te equivocaste.'
+                                : 'Se identifican solas por palabras clave o con IA; si no, elige tú a qué embudo va.' }}
+                        </p>
+                    </div>
                     <p v-if="!lista.length" class="rounded-2xl border border-dashed border-border bg-card py-12 text-center text-sm text-ink/50">
-                        No hay casos esperando. 🎉
+                        {{ bandeja === 'descartadas' ? 'No hay conversaciones descartadas.' : 'No hay casos esperando. 🎉' }}
                     </p>
                     <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                         <article v-for="c in lista" :key="c.id" class="flex flex-col rounded-2xl border border-border bg-card p-4 shadow-soft">
@@ -330,6 +403,20 @@ const crearEmbudo = (plantilla) => {
                                     <option v-for="e in embudos" :key="e.id" :value="e.id">{{ e.nombre }}</option>
                                 </select>
                                 <Loader2 v-if="enviando === c.id" class="size-4 animate-spin text-ink/40" />
+                                <button
+                                    v-else-if="bandeja === 'descartadas'"
+                                    type="button"
+                                    class="flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-ink/60 hover:bg-surface hover:text-ink"
+                                    title="Devolver a la cola"
+                                    @click="cambiarBandeja(c, 'restaurar')"
+                                ><Undo2 class="size-3.5" /> A la cola</button>
+                                <button
+                                    v-else
+                                    type="button"
+                                    class="flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-ink/60 hover:bg-surface hover:text-ink"
+                                    title="Es una charla personal: pasa a Descartadas"
+                                    @click="cambiarBandeja(c, 'descartar')"
+                                ><Ban class="size-3.5" /> No es un caso</button>
                             </div>
                         </article>
                     </div>
@@ -377,6 +464,26 @@ const crearEmbudo = (plantilla) => {
                                 <p class="line-clamp-2 text-sm font-semibold text-ink">{{ c.titulo }}</p>
                                 <p v-if="c.descripcion" class="mt-0.5 line-clamp-2 text-xs text-ink/60">{{ c.descripcion }}</p>
                                 <p v-if="c.contacto" class="mt-0.5 flex items-center gap-1 truncate text-xs text-ink/50"><UserRound class="size-3" /> {{ c.contacto.etiqueta }}</p>
+                                <!-- La IA sugiere otra etapa -->
+                                <div
+                                    v-if="c.ia?.sugerencia"
+                                    class="mt-2 flex items-center gap-1.5 rounded-lg bg-vino-subtle/70 px-2 py-1.5 text-xs text-vino"
+                                    :title="c.ia.sugerencia.motivo"
+                                    @click.stop
+                                >
+                                    <Sparkles class="size-3.5 shrink-0" />
+                                    <span class="min-w-0 flex-1 truncate">IA sugiere: <span class="font-medium">{{ c.ia.sugerencia.etapa }}</span></span>
+                                    <template v-if="puede.gestionar">
+                                        <Loader2 v-if="decidiendo === c.id" class="size-3.5 animate-spin" />
+                                        <template v-else>
+                                            <button type="button" class="rounded p-0.5 hover:bg-vino hover:text-vino-fg" title="Aceptar y mover" @click="aceptarSugerencia(c)"><Check class="size-3.5" /></button>
+                                            <button type="button" class="rounded p-0.5 text-ink/40 hover:bg-card hover:text-ink" title="Descartar sugerencia" @click="descartarSugerencia(c)"><X class="size-3.5" /></button>
+                                        </template>
+                                    </template>
+                                </div>
+                                <p v-else-if="c.ia?.movido" class="mt-1.5 flex items-center gap-1 truncate text-[11px] text-ink/45" :title="c.ia.movido.motivo">
+                                    <Sparkles class="size-3 shrink-0 text-vino" /> Movido por IA desde «{{ c.ia.movido.deNombre }}»
+                                </p>
                                 <div class="mt-2 flex items-center gap-2">
                                     <span v-if="c.valor" class="text-xs font-semibold tabular-nums text-ink">{{ dinero(c.valor) }}</span>
                                     <span v-if="c.prioridad" class="rounded-full px-1.5 py-0.5 text-[10px] font-semibold" :class="PRIORIDADES[c.prioridad][1]">{{ PRIORIDADES[c.prioridad][0] }}</span>

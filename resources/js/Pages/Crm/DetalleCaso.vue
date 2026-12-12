@@ -5,7 +5,7 @@ import { computed, ref, watch } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
-    ArrowRightLeft, CircleDot, History, Inbox, Loader2, MessageCircle, Phone, Send, Sparkles, StickyNote, Tag, Trash2, UserRound,
+    Archive, ArrowRightLeft, Ban, Check, CircleDot, History, Inbox, Loader2, MessageCircle, Phone, Send, Sparkles, StickyNote, Tag, Trash2, Undo2, UserRound, X,
 } from 'lucide-vue-next';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/Components/ui/sheet';
 import { ESTADOS_CASO, PRIORIDADES, color, dinero, errorDe, fechaHora, hace } from './util';
@@ -165,7 +165,36 @@ const eliminar = async () => {
 };
 
 const etapaActual = computed(() => datos.value?.etapas.find((e) => e.id === caso.value?.idEtapa));
-const enCola = computed(() => caso.value?.estado === 'cola');
+// En la cola de entrada: por identificar (cola) o descartado (charla personal).
+const enCola = computed(() => ['cola', 'descartado'].includes(caso.value?.estado));
+const descartado = computed(() => caso.value?.estado === 'descartado');
+
+const cambiandoBandeja = ref(false);
+const cambiarBandeja = async (accion) => {
+    cambiandoBandeja.value = true;
+    error.value = '';
+    try {
+        const { data } = await axios.post(route(accion === 'descartar' ? 'crm.casos.descartar' : 'crm.casos.restaurar', caso.value.id));
+        aplicar(data.caso);
+    } catch (e) {
+        error.value = errorDe(e);
+    } finally {
+        cambiandoBandeja.value = false;
+    }
+};
+
+// ── Avance con IA ──
+const etapaSugerida = computed(() => datos.value?.etapas.find((e) => e.id === caso.value?.ia?.sugerencia?.id_etapa));
+const etapaAnteriorIa = computed(() => datos.value?.etapas.find((e) => e.id === caso.value?.ia?.movido?.de));
+const descartarSugerencia = async () => {
+    error.value = '';
+    try {
+        const { data } = await axios.delete(route('crm.casos.sugerencia', caso.value.id));
+        aplicar(data.caso);
+    } catch (e) {
+        error.value = errorDe(e);
+    }
+};
 
 // Enviar a un embudo (desde la cola) o cambiarlo de embudo.
 const ubicando = ref(false);
@@ -192,7 +221,7 @@ const ORIGENES = {
 };
 const origen = computed(() => ORIGENES[caso.value?.clasificacion?.origen]);
 
-const ICONOS = { creado: CircleDot, etapa: ArrowRightLeft, asignado: UserRound, campo: History, nota: StickyNote, automatizacion: Send, clasificado: Sparkles };
+const ICONOS = { creado: CircleDot, etapa: ArrowRightLeft, asignado: UserRound, campo: History, nota: StickyNote, automatizacion: Send, clasificado: Sparkles, sugerencia: Sparkles };
 </script>
 
 <template>
@@ -230,8 +259,25 @@ const ICONOS = { creado: CircleDot, etapa: ArrowRightLeft, asignado: UserRound, 
                     <p v-if="error" class="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{{ error }}</p>
 
                     <!-- En cola: qué escribió y a qué embudo va -->
-                    <section v-if="enCola" class="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-500/30 dark:bg-amber-500/10">
-                        <p class="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-200"><Inbox class="size-4" /> En cola de entrada</p>
+                    <section
+                        v-if="enCola"
+                        class="space-y-3 rounded-2xl border p-4"
+                        :class="descartado ? 'border-border bg-surface/60' : 'border-amber-200 bg-amber-50/60 dark:border-amber-500/30 dark:bg-amber-500/10'"
+                    >
+                        <div class="flex items-center gap-2">
+                            <p v-if="descartado" class="flex items-center gap-2 font-semibold text-ink/70"><Archive class="size-4" /> Descartado: no es un caso</p>
+                            <p v-else class="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-200"><Inbox class="size-4" /> En cola de entrada</p>
+                            <button
+                                v-if="puedeGestionar"
+                                type="button"
+                                :disabled="cambiandoBandeja"
+                                class="ml-auto flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-ink/60 hover:bg-card hover:text-ink disabled:opacity-50"
+                                @click="cambiarBandeja(descartado ? 'restaurar' : 'descartar')"
+                            >
+                                <template v-if="descartado"><Undo2 class="size-3.5" /> Devolver a la cola</template>
+                                <template v-else><Ban class="size-3.5" /> No es un caso</template>
+                            </button>
+                        </div>
                         <p v-if="caso.clasificacion?.motivo" class="flex items-start gap-1.5 text-sm text-ink/70"><Sparkles class="mt-0.5 size-3.5 shrink-0" /> {{ caso.clasificacion.motivo }}</p>
                         <div v-if="caso.clasificacion?.mensajes?.length" class="space-y-1">
                             <p v-for="(m, i) in caso.clasificacion.mensajes" :key="i" class="rounded-lg bg-card px-2.5 py-1.5 text-sm text-ink/80">{{ m }}</p>
@@ -260,6 +306,35 @@ const ICONOS = { creado: CircleDot, etapa: ArrowRightLeft, asignado: UserRound, 
                                 <p v-for="(m, i) in caso.clasificacion.mensajes" :key="i" class="rounded-lg bg-card px-2.5 py-1.5 text-ink/80">{{ m }}</p>
                             </div>
                         </details>
+                    </section>
+
+                    <!-- Avance con IA: etapa sugerida o último movimiento (deshacer) -->
+                    <section v-if="!enCola && caso.ia?.sugerencia" class="rounded-2xl border border-vino/30 bg-vino-subtle/50 p-4">
+                        <p class="flex items-center gap-1.5 text-sm font-medium text-vino"><Sparkles class="size-4" /> La IA sugiere pasar a «{{ caso.ia.sugerencia.etapa }}»</p>
+                        <p v-if="caso.ia.sugerencia.motivo" class="mt-1 text-sm text-ink/70">{{ caso.ia.sugerencia.motivo }}</p>
+                        <p class="mt-1 text-xs text-ink/45">Seguridad {{ Math.round(caso.ia.sugerencia.confianza * 100) }} % · {{ fechaHora(caso.ia.sugerencia.en) }}</p>
+                        <div v-if="puedeGestionar" class="mt-3 flex gap-2">
+                            <button v-if="etapaSugerida" type="button" class="flex items-center gap-1.5 rounded-full bg-vino px-4 py-1.5 text-sm font-medium text-vino-fg hover:bg-vino-hover" @click="mover(etapaSugerida)">
+                                <Check class="size-4" /> Aceptar
+                            </button>
+                            <button type="button" class="flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium text-ink/60 hover:bg-card hover:text-ink" @click="descartarSugerencia">
+                                <X class="size-4" /> Descartar
+                            </button>
+                        </div>
+                    </section>
+                    <section v-else-if="!enCola && caso.ia?.movido" class="flex items-start gap-3 rounded-2xl border border-border bg-surface/50 p-4">
+                        <Sparkles class="mt-0.5 size-4 shrink-0 text-vino" />
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-medium text-ink">La IA lo movió de «{{ caso.ia.movido.deNombre }}» a «{{ caso.ia.movido.aNombre }}»</p>
+                            <p v-if="caso.ia.movido.motivo" class="mt-0.5 text-sm text-ink/70">{{ caso.ia.movido.motivo }}</p>
+                            <p class="mt-0.5 text-xs text-ink/45">{{ fechaHora(caso.ia.movido.en) }}</p>
+                        </div>
+                        <button
+                            v-if="puedeGestionar && etapaAnteriorIa"
+                            type="button"
+                            class="flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-medium text-ink/60 hover:bg-card hover:text-ink"
+                            @click="mover(etapaAnteriorIa)"
+                        ><Undo2 class="size-3.5" /> Deshacer</button>
                     </section>
 
                     <!-- Etapas -->

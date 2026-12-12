@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Dispositivos;
+use App\Services\AvanceIa;
 use App\Services\EntradaCrm;
 use App\Support\ChatEquipo;
 use App\Support\Contactos;
@@ -66,6 +67,8 @@ class WhatsappWebhookController extends Controller
             if ($mensaje) {
                 ChatEventos::agregar($instancia, ['tipo' => 'mensaje', 'mensaje' => $mensaje]);
                 UsoWhatsapp::registrar($instancia, $mensaje);
+                // CRM: con el caso ya en un embudo, la IA sigue la conversación (cliente y respuestas) para moverlo de etapa.
+                app(AvanceIa::class)->alMensaje($dispositivo, $mensaje);
 
                 // Si el cliente vuelve a escribir en un chat resuelto, se reabre con la misma persona.
                 if (! $mensaje['deMi'] && $mensaje['tipo'] !== 'reaccion' && $mensaje['jid'] && $mensaje['jid'] !== 'status@broadcast') {

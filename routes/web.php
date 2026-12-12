@@ -134,6 +134,9 @@ Route::middleware(['auth', 'verified'])->prefix('crm')->name('crm')->group(funct
     Route::patch('/casos/{caso}', [CrmController::class, 'update'])->name('.casos.update');
     Route::post('/casos/{caso}/mover', [CrmController::class, 'mover'])->name('.casos.mover');
     Route::post('/casos/{caso}/ubicar', [CrmController::class, 'ubicar'])->name('.casos.ubicar');
+    Route::post('/casos/{caso}/descartar', [CrmController::class, 'descartar'])->name('.casos.descartar');
+    Route::post('/casos/{caso}/restaurar', [CrmController::class, 'restaurar'])->name('.casos.restaurar');
+    Route::delete('/casos/{caso}/sugerencia', [CrmController::class, 'descartarSugerencia'])->name('.casos.sugerencia');
     Route::post('/casos/{caso}/notas', [CrmController::class, 'nota'])->middleware('throttle:60,1')->name('.casos.nota');
     Route::delete('/casos/{caso}', [CrmController::class, 'destroy'])->name('.casos.destroy');
     Route::get('/chat/{instancia}', [CrmController::class, 'chat'])->name('.chat');

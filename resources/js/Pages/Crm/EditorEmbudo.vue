@@ -1,10 +1,11 @@
 <script setup>
-// Editor de un embudo (nombre, prefijo, color, cómo entra, etapas y campos). Se abre desde su tablero.
+// Editor de un embudo (nombre, prefijo, color, cómo entra, etapas con su criterio y mensajes automáticos,
+// avance con IA y campos). Se abre desde su tablero.
 import { computed, nextTick, watch } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
-import { ArrowDown, ArrowUp, Plus, Sparkles, Trash2, X } from 'lucide-vue-next';
+import { ArrowDown, ArrowUp, ChevronDown, MessageSquareText, Plus, Sparkles, Trash2, X } from 'lucide-vue-next';
 import Modal from '@/Components/Modal.vue';
-import { COLORES, TIPOS_CAMPO, TIPOS_ETAPA, color } from './util';
+import { COLORES, MODOS_AVANCE, TIPOS_CAMPO, TIPOS_ETAPA, VARIABLES_MENSAJE, color, esperaTexto } from './util';
 
 const props = defineProps({
     show: { type: Boolean, default: false },
@@ -16,7 +17,14 @@ const props = defineProps({
 });
 const emit = defineEmits(['cerrar']);
 
-const form = useForm({ nombre: '', prefijo: '', descripcion: '', color: 'vino', activo: true, etapas: [], campos: [], descripcionIa: '', palabrasTexto: '' });
+const form = useForm({
+    nombre: '', prefijo: '', descripcion: '', color: 'vino', activo: true, etapas: [], campos: [], descripcionIa: '', palabrasTexto: '',
+    avance: { modo: 'apagado', cerrar: false, respuestas: true },
+});
+
+const MAX_MENSAJES = 3;
+const ESPERAS = [0, 5, 15, 30, 60, 120, 240, 1440, 2880];
+const esperas = (m) => (ESPERAS.includes(Number(m)) ? ESPERAS : [...ESPERAS, Number(m)].sort((a, b) => a - b));
 
 const cargar = () => {
     const e = props.embudo;
@@ -29,7 +37,8 @@ const cargar = () => {
     form.palabrasTexto = (e.entrada?.palabras || []).join(', ');
     form.color = e.color;
     form.activo = e.activo;
-    form.etapas = e.etapas.map((x) => ({ ...x }));
+    form.avance = { modo: 'apagado', cerrar: false, respuestas: true, ...(e.avance || {}) };
+    form.etapas = e.etapas.map((x) => ({ ...x, criterio: x.criterio || '', mensajes: (x.mensajes || []).map((m) => ({ ...m })), expandida: false }));
     form.campos = (e.campos || []).map((c) => ({ ...c, opcionesTexto: (c.opciones || []).join(', ') }));
     if (props.conEtapaNueva) {
         agregarEtapa();
@@ -48,12 +57,20 @@ const moverEtapa = (i, d) => {
 const agregarEtapa = () => {
     // Las etapas nuevas van antes de las de cierre.
     const i = form.etapas.findIndex((e) => e.tipo !== 'abierta');
-    const nueva = { id: null, nombre: '', color: 'azul', tipo: 'abierta', casos: 0, nueva: true };
+    const nueva = { id: null, nombre: '', color: 'azul', tipo: 'abierta', casos: 0, nueva: true, criterio: '', mensajes: [], expandida: false };
     const arr = [...form.etapas];
     arr.splice(i === -1 ? arr.length : i, 0, nueva);
     form.etapas = arr;
 };
 const quitarEtapa = (i) => { form.etapas = form.etapas.filter((_, k) => k !== i); };
+
+// Mensajes automáticos de una etapa.
+const agregarMensaje = (et) => {
+    if (et.mensajes.length >= MAX_MENSAJES) return;
+    et.mensajes.push({ texto: '', minutos: 0, activo: true });
+    et.expandida = true;
+};
+const insertarVariable = (m, v) => { m.texto = `${m.texto}${m.texto && !m.texto.endsWith(' ') ? ' ' : ''}${v}`; };
 
 const agregarCampo = () => { form.campos = [...form.campos, { clave: null, nombre: '', tipo: 'texto', opcionesTexto: '' }]; };
 const quitarCampo = (i) => { form.campos = form.campos.filter((_, k) => k !== i); };
@@ -62,7 +79,10 @@ const guardar = () => {
     form.transform(({ descripcionIa, palabrasTexto, ...d }) => ({
         ...d,
         entrada: { descripcion: descripcionIa, palabras: palabrasTexto.split(',').map((p) => p.trim()).filter(Boolean) },
-        etapas: d.etapas.map(({ id, nombre, color: c, tipo }) => ({ id, nombre, color: c, tipo })),
+        etapas: d.etapas.map(({ id, nombre, color: c, tipo, criterio, mensajes }) => ({
+            id, nombre, color: c, tipo, criterio: criterio || null,
+            mensajes: mensajes.map((m) => ({ texto: m.texto, minutos: Number(m.minutos) || 0, activo: m.activo })),
+        })),
         campos: d.campos.map((c) => ({
             clave: c.clave, nombre: c.nombre, tipo: c.tipo,
             opciones: c.tipo === 'opcion' ? c.opcionesTexto.split(',').map((o) => o.trim()).filter(Boolean) : [],
@@ -144,40 +164,144 @@ const errores = computed(() => Object.values(form.errors));
                     <div
                         v-for="(et, i) in form.etapas"
                         :key="et.id ?? `n${i}`"
-                        class="flex items-center gap-2 rounded-xl border bg-surface/50 p-2"
+                        class="rounded-xl border bg-surface/50"
                         :class="et.nueva ? 'border-vino/50 ring-2 ring-vino/15' : 'border-border'"
                     >
-                        <div class="flex flex-col">
-                            <button type="button" class="text-ink/40 hover:text-ink disabled:opacity-20" :disabled="i === 0" title="Subir" @click="moverEtapa(i, -1)"><ArrowUp class="size-3.5" /></button>
-                            <button type="button" class="text-ink/40 hover:text-ink disabled:opacity-20" :disabled="i === form.etapas.length - 1" title="Bajar" @click="moverEtapa(i, 1)"><ArrowDown class="size-3.5" /></button>
+                        <div class="flex items-center gap-2 p-2">
+                            <div class="flex flex-col">
+                                <button type="button" class="text-ink/40 hover:text-ink disabled:opacity-20" :disabled="i === 0" title="Subir" @click="moverEtapa(i, -1)"><ArrowUp class="size-3.5" /></button>
+                                <button type="button" class="text-ink/40 hover:text-ink disabled:opacity-20" :disabled="i === form.etapas.length - 1" title="Bajar" @click="moverEtapa(i, 1)"><ArrowDown class="size-3.5" /></button>
+                            </div>
+                            <select v-model="et.color" class="w-24 rounded-lg border-border bg-card py-1 text-xs text-ink focus:border-vino focus:ring-vino/30" title="Color">
+                                <option v-for="c in colores" :key="c" :value="c">{{ c }}</option>
+                            </select>
+                            <span class="size-3 shrink-0 rounded-full" :class="color(et.color).dot"></span>
+                            <input
+                                v-model="et.nombre"
+                                required
+                                maxlength="60"
+                                placeholder="Nombre de la etapa"
+                                :data-etapa-nueva="et.nueva ? '' : null"
+                                class="min-w-0 flex-1 rounded-lg border-border bg-card py-1 text-sm text-ink focus:border-vino focus:ring-vino/30"
+                            />
+                            <select v-model="et.tipo" class="w-28 rounded-lg border-border bg-card py-1 text-xs text-ink focus:border-vino focus:ring-vino/30" :title="TIPOS_ETAPA[et.tipo].ayuda">
+                                <option v-for="(t, k) in TIPOS_ETAPA" :key="k" :value="k">{{ t.nombre }}</option>
+                            </select>
+                            <span v-if="et.casos" class="shrink-0 text-xs tabular-nums text-ink/40" title="Casos abiertos en la etapa">{{ et.casos }}</span>
+                            <!-- Automatizaciones e IA de la etapa -->
+                            <button
+                                type="button"
+                                class="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs transition"
+                                :class="et.expandida || et.mensajes.length || et.criterio ? 'bg-vino-subtle text-vino' : 'text-ink/45 hover:bg-card hover:text-ink'"
+                                :title="et.expandida ? 'Ocultar' : 'Mensajes automáticos y criterio para la IA'"
+                                @click="et.expandida = !et.expandida"
+                            >
+                                <Sparkles v-if="et.criterio" class="size-3.5" />
+                                <MessageSquareText class="size-3.5" />
+                                <span v-if="et.mensajes.length" class="tabular-nums">{{ et.mensajes.length }}</span>
+                                <ChevronDown class="size-3.5 transition" :class="{ 'rotate-180': et.expandida }" />
+                            </button>
+                            <button
+                                type="button"
+                                class="rounded-lg p-1 text-ink/40 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30"
+                                :disabled="et.casos > 0 || form.etapas.length <= 2"
+                                :title="et.casos ? 'Tiene casos: muévelos antes de quitarla' : 'Quitar'"
+                                @click="quitarEtapa(i)"
+                            ><X class="size-4" /></button>
                         </div>
-                        <select v-model="et.color" class="w-24 rounded-lg border-border bg-card py-1 text-xs text-ink focus:border-vino focus:ring-vino/30" title="Color">
-                            <option v-for="c in colores" :key="c" :value="c">{{ c }}</option>
-                        </select>
-                        <span class="size-3 shrink-0 rounded-full" :class="color(et.color).dot"></span>
-                        <input
-                            v-model="et.nombre"
-                            required
-                            maxlength="60"
-                            placeholder="Nombre de la etapa"
-                            :data-etapa-nueva="et.nueva ? '' : null"
-                            class="min-w-0 flex-1 rounded-lg border-border bg-card py-1 text-sm text-ink focus:border-vino focus:ring-vino/30"
-                        />
-                        <select v-model="et.tipo" class="w-28 rounded-lg border-border bg-card py-1 text-xs text-ink focus:border-vino focus:ring-vino/30" :title="TIPOS_ETAPA[et.tipo].ayuda">
-                            <option v-for="(t, k) in TIPOS_ETAPA" :key="k" :value="k">{{ t.nombre }}</option>
-                        </select>
-                        <span v-if="et.casos" class="shrink-0 text-xs tabular-nums text-ink/40" title="Casos abiertos en la etapa">{{ et.casos }}</span>
-                        <button
-                            type="button"
-                            class="rounded-lg p-1 text-ink/40 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30"
-                            :disabled="et.casos > 0 || form.etapas.length <= 2"
-                            :title="et.casos ? 'Tiene casos: muévelos antes de quitarla' : 'Quitar'"
-                            @click="quitarEtapa(i)"
-                        ><X class="size-4" /></button>
+
+                        <div v-if="et.expandida" class="space-y-4 border-t border-border px-3 pb-3 pt-3">
+                            <label class="block">
+                                <span class="mb-1 flex items-center gap-1 text-xs font-medium text-ink/60"><Sparkles class="size-3.5" /> ¿Cuándo entra un caso aquí? <span class="font-normal text-ink/40">(lo lee la IA)</span></span>
+                                <input
+                                    v-model="et.criterio"
+                                    maxlength="300"
+                                    placeholder="Ej: El cliente pide o acepta una reunión"
+                                    class="w-full rounded-lg border-border bg-card py-1.5 text-sm text-ink focus:border-vino focus:ring-vino/30"
+                                />
+                                <span v-if="form.avance.modo === 'apagado'" class="mt-1 block text-[11px] text-ink/40">Se usa cuando actives el avance con IA (más abajo).</span>
+                            </label>
+
+                            <div>
+                                <div class="mb-1.5 flex items-center justify-between">
+                                    <span class="flex items-center gap-1 text-xs font-medium text-ink/60"><MessageSquareText class="size-3.5" /> Mensajes automáticos al entrar a esta etapa</span>
+                                    <button
+                                        v-if="et.mensajes.length < MAX_MENSAJES"
+                                        type="button"
+                                        class="flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium text-vino hover:bg-vino-subtle"
+                                        @click="agregarMensaje(et)"
+                                    ><Plus class="size-3.5" /> Mensaje</button>
+                                </div>
+                                <p v-if="!et.mensajes.length" class="rounded-lg border border-dashed border-border py-3 text-center text-xs text-ink/40">
+                                    Sin mensajes. Se envían por WhatsApp al cliente del caso, por el número con el que escribió.
+                                </p>
+                                <div class="space-y-2">
+                                    <div v-for="(m, k) in et.mensajes" :key="k" class="rounded-lg border border-border bg-card p-2" :class="{ 'opacity-60': !m.activo }">
+                                        <textarea
+                                            v-model="m.texto"
+                                            rows="2"
+                                            maxlength="1000"
+                                            placeholder="Hola {nombre}, recibimos tu consulta. Tu código es {caso}."
+                                            class="w-full resize-y rounded-lg border-border bg-surface/50 text-sm text-ink focus:border-vino focus:ring-vino/30"
+                                        ></textarea>
+                                        <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                            <button
+                                                v-for="v in VARIABLES_MENSAJE"
+                                                :key="v[0]"
+                                                type="button"
+                                                class="rounded-full bg-surface px-2 py-0.5 font-mono text-[11px] text-ink/60 hover:bg-vino-subtle hover:text-vino"
+                                                :title="v[1]"
+                                                @click="insertarVariable(m, v[0])"
+                                            >{{ v[0] }}</button>
+                                            <div class="ml-auto flex items-center gap-2">
+                                                <select v-model.number="m.minutos" class="rounded-lg border-border bg-surface py-0.5 text-xs text-ink focus:border-vino focus:ring-vino/30" title="Cuándo se envía">
+                                                    <option v-for="op in esperas(m.minutos)" :key="op" :value="op">{{ esperaTexto(op).replace(/^./, (c) => c.toUpperCase()) }}</option>
+                                                </select>
+                                                <label class="flex items-center gap-1 text-xs text-ink/60">
+                                                    <input v-model="m.activo" type="checkbox" class="rounded border-border text-vino focus:ring-vino/30" /> Activo
+                                                </label>
+                                                <button type="button" class="rounded p-0.5 text-ink/40 hover:text-red-600" title="Quitar mensaje" @click="et.mensajes.splice(k, 1)"><X class="size-3.5" /></button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <p v-if="et.mensajes.length" class="mt-1.5 text-[11px] text-ink/40">Si el caso sale de la etapa antes de la espera, ese mensaje ya no se envía.</p>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>
 
+            <!-- Avance con IA -->
+            <section class="space-y-3 rounded-xl border border-border bg-surface/40 p-4">
+                <div>
+                    <p class="flex items-center gap-1.5 font-medium text-ink"><Sparkles class="size-4 text-vino" /> Avance de etapas con IA</p>
+                    <p class="text-xs text-ink/50">La IA lee la conversación del caso y, según el criterio de cada etapa, propone o hace el cambio. «Gracias», «ok» o emojis no lo mueven.</p>
+                </div>
+                <div class="grid gap-2 sm:grid-cols-3">
+                    <button
+                        v-for="(m, k) in MODOS_AVANCE"
+                        :key="k"
+                        type="button"
+                        class="rounded-xl border p-3 text-left transition"
+                        :class="form.avance.modo === k ? 'border-vino bg-vino-subtle/60 ring-1 ring-vino/30' : 'border-border bg-card hover:border-vino/40'"
+                        @click="form.avance.modo = k"
+                    >
+                        <p class="text-sm font-medium" :class="form.avance.modo === k ? 'text-vino' : 'text-ink'">{{ m.nombre }}</p>
+                        <p class="mt-0.5 text-xs leading-snug text-ink/55">{{ m.ayuda }}</p>
+                    </button>
+                </div>
+                <div class="space-y-2 pt-1" :class="{ 'pointer-events-none opacity-40': form.avance.modo === 'apagado' }">
+                    <label class="flex items-start gap-2 text-sm text-ink">
+                        <input v-model="form.avance.respuestas" type="checkbox" class="mt-0.5 rounded border-border text-vino focus:ring-vino/30" />
+                        <span>Tener en cuenta también nuestras respuestas <span class="block text-xs text-ink/50">Ej: si escribes «Te agendo el jueves a las 3», puede pasar el caso a la etapa de reunión.</span></span>
+                    </label>
+                    <label class="flex items-start gap-2 text-sm text-ink" :class="{ 'opacity-50': form.avance.modo !== 'automatico' }">
+                        <input v-model="form.avance.cerrar" :disabled="form.avance.modo !== 'automatico'" type="checkbox" class="mt-0.5 rounded border-border text-vino focus:ring-vino/30" />
+                        <span>Permitir que la IA cierre casos sola <span class="block text-xs text-ink/50">Etapas Ganada, Perdida o Terminada. Si no, el cierre siempre queda como sugerencia.</span></span>
+                    </label>
+                </div>
+            </section>
             <!-- Cómo entra -->
             <section class="space-y-3 rounded-xl border border-border bg-surface/40 p-4">
                 <div>

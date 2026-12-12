@@ -20,19 +20,23 @@ use Illuminate\Support\Str;
  *    a) palabras clave de cada embudo (gratis); b) si solo saluda, se espera el siguiente mensaje;
  *    c) IA (Gemini), como máximo MAX_INTENTOS_IA veces por caso.
  * 3. Si se identifica, el caso pasa a la primera etapa del embudo. Si no, sigue en cola para que una persona lo ubique.
+ * 4. Si la IA ve que es una charla personal (y la cuenta lo permite), el caso pasa a "Descartadas" y queda ahí hasta que
+ *    una persona lo cambie; si la cuenta activó reevaluar_descartadas, vuelve a la cola cuando el contacto escribe otra vez.
  */
 class EntradaCrm
 {
     public const ESPERA_SEGUNDOS = 8;
+
     public const MAX_INTENTOS_IA = 3;
+
     public const CONFIANZA_MINIMA = 0.6;
+
     private const MENSAJES_GUARDADOS = 6;
+
     // "Gracias", "ok"… justo después de cerrar un caso no abren otro.
     private const MINUTOS_TRAS_CIERRE = 30;
 
-    public function __construct(private Crm $crm, private Gemini $gemini)
-    {
-    }
+    public function __construct(private Crm $crm, private Gemini $gemini) {}
 
     /** Llamado por el webhook con cada mensaje ya normalizado (ChatMensaje). Nunca lanza excepciones. */
     public function alRecibir(Dispositivos $dispositivo, array $mensaje): void
@@ -59,9 +63,26 @@ class EntradaCrm
 
     private function registrar(Dispositivos $dispositivo, Contacto $contacto, array $mensaje): void
     {
-        $caso = Caso::where('id_contacto', $contacto->id)->whereIn('estado', ['abierto', 'cola'])->latest('id')->first();
+        $caso = Caso::where('id_contacto', $contacto->id)->whereIn('estado', ['abierto', 'cola', 'descartado'])->latest('id')->first();
         if ($caso?->estado === 'abierto') {
             return; // ya lo atiende un embudo
+        }
+        $texto = trim((string) ($mensaje['texto'] ?? ''));
+
+        if ($caso?->estado === 'descartado') {
+            if (! CrmAjuste::de($dispositivo->id_usuario)->reevaluar_descartadas) {
+                // Sigue descartado: solo se guarda lo que escribió, por si alguien lo revisa.
+                if ($texto !== '') {
+                    $c = $caso->clasificacion ?? [];
+                    $c['mensajes'] = array_slice([...($c['mensajes'] ?? []), mb_substr($texto, 0, 500)], -self::MENSAJES_GUARDADOS);
+                    $c['ultimo'] = now()->toIso8601String();
+                    $caso->update(['clasificacion' => $c]);
+                }
+
+                return;
+            }
+            $this->crm->restaurar($caso, null, 'Volvió a escribir.');
+            $caso->refresh();
         }
 
         if (! $caso) {
@@ -72,7 +93,6 @@ class EntradaCrm
             $caso = $this->crm->crearEnCola($dispositivo->id_usuario, $contacto, $dispositivo->instancia);
         }
 
-        $texto = trim((string) ($mensaje['texto'] ?? ''));
         $c = $caso->clasificacion ?? [];
         if ($texto !== '') {
             $c['mensajes'] = array_slice([...($c['mensajes'] ?? []), mb_substr($texto, 0, 500)], -self::MENSAJES_GUARDADOS);
@@ -160,6 +180,14 @@ class EntradaCrm
 
         // Aunque no se identifique el embudo, el asunto y el resumen dicen qué pide el cliente.
         $this->describir($caso, $r['asunto'], $r['resumen']);
+
+        // Charla personal: a Descartadas (si la cuenta lo permite y la IA está segura).
+        if ($r['personal'] && $r['confianza'] >= self::CONFIANZA_MINIMA && CrmAjuste::de($caso->id_cuenta)->descartar_personales) {
+            $caso->save();
+            $this->crm->descartar($caso, null, 'ia', $r['motivo'] ?: 'Conversación personal.');
+
+            return;
+        }
 
         $embudo = $r['embudo'] ? $embudos->firstWhere('id', $r['embudo']) : null;
         if ($embudo && $r['confianza'] >= self::CONFIANZA_MINIMA) {

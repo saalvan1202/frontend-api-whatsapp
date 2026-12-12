@@ -25,11 +25,10 @@ class CrmController extends Controller
 {
     // Los casos cerrados (ganados, perdidos, terminados) se muestran en el tablero durante estos días.
     private const DIAS_CERRADOS = 30;
+
     private const MAX_POR_ETAPA = 200;
 
-    public function __construct(private Crm $crm)
-    {
-    }
+    public function __construct(private Crm $crm) {}
 
     public function index(Request $request)
     {
@@ -48,8 +47,10 @@ class CrmController extends Controller
         $etapas = [];
         $casos = [];
         $embudo = null;
+        // En la cola: «Por identificar» (estado cola) o «Descartadas» (charlas personales).
+        $bandeja = $request->query('bandeja') === 'descartadas' ? 'descartadas' : 'cola';
         if ($enCola) {
-            $casos = Caso::visiblesPara($user)->where('estado', 'cola')
+            $casos = Caso::visiblesPara($user)->where('estado', $bandeja === 'descartadas' ? 'descartado' : 'cola')
                 ->with(['contacto:id,nombre,telefono,jid', 'asignado:id,name,apellido_paterno'])
                 ->orderByDesc('updated_at')->limit(300)->get()
                 ->map(fn (Caso $c) => $this->json($c))->values();
@@ -83,13 +84,15 @@ class CrmController extends Controller
 
         return Inertia::render('Crm/Tablero', [
             'embudos' => $embudos,
-            'embudo' => $embudo ? ['id' => $embudo->id, 'nombre' => $embudo->nombre, 'tipo' => $embudo->tipo, 'campos' => $embudo->campos ?? []] : null,
+            'embudo' => $embudo ? ['id' => $embudo->id, 'nombre' => $embudo->nombre, 'tipo' => $embudo->tipo, 'campos' => $embudo->campos ?? [], 'avance' => $embudo->avanceIa()['modo']] : null,
             'etapas' => $etapas,
             'casos' => $casos,
             'equipo' => $this->equipo($cuenta),
             'dispositivos' => $user->dispositivosPermitidos()->orderBy('created_at')->get(['instancia', 'nombre_perfil', 'numero'])
                 ->map(fn ($d) => ['instancia' => $d->instancia, 'nombre' => $d->nombre_perfil ?: ($d->numero ? '+'.$d->numero : 'Número')]),
             'vista' => $enCola ? 'cola' : 'embudo',
+            'bandeja' => $bandeja,
+            'descartadasTotal' => $puedeCola ? Caso::where('id_cuenta', $cuenta)->where('estado', 'descartado')->count() : null,
             'colaTotal' => $puedeCola ? Caso::where('id_cuenta', $cuenta)->where('estado', 'cola')->count() : null,
             'colaActiva' => \App\Models\CrmAjuste::de($cuenta)->cola_activa,
             'filtros' => ['q' => $request->query('q', ''), 'asignado' => $request->query('asignado')],
@@ -186,7 +189,7 @@ class CrmController extends Controller
                 'id' => $e->id,
                 'tipo' => $e->tipo,
                 'texto' => $e->texto,
-                'autor' => $e->usuario?->nombreCompleto() ?? 'Sistema',
+                'autor' => $e->usuario?->nombreCompleto() ?? ($e->tipo === 'automatizacion' ? 'Automatización' : (($e->datos['origen'] ?? null) === 'ia' ? 'IA' : 'Sistema')),
                 'fecha' => $e->created_at?->toIso8601String(),
             ]);
 
@@ -257,10 +260,42 @@ class CrmController extends Controller
         }
 
         // Al sacarlo de la cola, queda a cargo de quien lo ubicó si no tenía responsable.
-        if ($caso->estado === 'cola' && ! $caso->id_asignado) {
+        if (in_array($caso->estado, ['cola', 'descartado'], true) && ! $caso->id_asignado) {
             $caso->update(['id_asignado' => $user->id]);
         }
         $this->crm->ubicar($caso, $embudo, $etapa, $user);
+
+        return response()->json(['caso' => $this->json($caso->fresh(['contacto', 'asignado', 'embudo']))]);
+    }
+
+    /** «No es un caso»: de la cola a Descartadas. */
+    public function descartar(Caso $caso)
+    {
+        $user = $this->permitir('crm.gestionar');
+        $this->visible($caso, $user);
+        abort_unless($caso->estado === 'cola', 422, 'Solo se descartan casos de la cola.');
+        $this->crm->descartar($caso, $user);
+
+        return response()->json(['caso' => $this->json($caso->fresh(['contacto', 'asignado']))]);
+    }
+
+    /** De Descartadas a la cola. */
+    public function restaurar(Caso $caso)
+    {
+        $user = $this->permitir('crm.gestionar');
+        $this->visible($caso, $user);
+        abort_unless($caso->estado === 'descartado', 422, 'El caso no está descartado.');
+        $this->crm->restaurar($caso, $user, 'Lo devolvió '.$user->nombreCompleto().'.');
+
+        return response()->json(['caso' => $this->json($caso->fresh(['contacto', 'asignado']))]);
+    }
+
+    /** Descarta la sugerencia de etapa de la IA (para aceptarla se usa mover). */
+    public function descartarSugerencia(Caso $caso)
+    {
+        $user = $this->permitir('crm.gestionar');
+        $this->visible($caso, $user);
+        $this->crm->descartarSugerencia($caso, $user);
 
         return response()->json(['caso' => $this->json($caso->fresh(['contacto', 'asignado', 'embudo']))]);
     }
@@ -327,6 +362,11 @@ class CrmController extends Controller
             'prioridad' => $c->prioridad,
             'campos' => (object) ($c->campos ?? []),
             'instancia' => $c->instancia,
+            // Avance con IA: etapa sugerida y último movimiento hecho por la IA (para deshacerlo).
+            'ia' => [
+                'sugerencia' => $c->avance['sugerencia'] ?? null,
+                'movido' => ($c->avance['movido']['a'] ?? null) === $c->id_etapa && $c->id_etapa ? $c->avance['movido'] : null,
+            ],
             'contacto' => $c->contacto ? [
                 'id' => $c->contacto->id, 'nombre' => $c->contacto->nombre, 'telefono' => $c->contacto->telefono, 'jid' => $c->contacto->jid,
                 'etiqueta' => $c->contacto->etiqueta(),

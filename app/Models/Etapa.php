@@ -14,7 +14,7 @@ class Etapa extends Model
 
     protected $table = 'etapas';
 
-    protected $fillable = ['id_embudo', 'nombre', 'color', 'orden', 'tipo', 'sla_horas', 'acciones'];
+    protected $fillable = ['id_embudo', 'nombre', 'color', 'orden', 'tipo', 'criterio', 'sla_horas', 'acciones'];
 
     protected $casts = ['acciones' => 'array'];
 
@@ -26,5 +26,14 @@ class Etapa extends Model
     public function esFinal(): bool
     {
         return $this->tipo !== 'abierta';
+    }
+
+    /** Mensajes automáticos al entrar a la etapa: [{texto, minutos, activo}]. */
+    public function mensajes(): array
+    {
+        return collect($this->acciones ?? [])
+            ->filter(fn ($a) => ($a['tipo'] ?? null) === 'mensaje' && trim((string) ($a['texto'] ?? '')) !== '')
+            ->map(fn ($a) => ['texto' => (string) $a['texto'], 'minutos' => (int) ($a['minutos'] ?? 0), 'activo' => (bool) ($a['activo'] ?? true)])
+            ->values()->all();
     }
 }

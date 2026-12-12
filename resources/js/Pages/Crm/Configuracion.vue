@@ -1,17 +1,18 @@
 <script setup>
 // Configuración del pipeline: la cola de entrada. Cada embudo se configura en su propio tablero.
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowRight, Inbox, KeyRound, MessageCircle, Sparkles, Users } from 'lucide-vue-next';
+import { Archive, ArrowRight, Inbox, KeyRound, MessageCircle, Sparkles, Users } from 'lucide-vue-next';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AvisoFlash from '@/Components/AvisoFlash.vue';
 import Cabecera from '@/Components/Cabecera.vue';
 import { Switch } from '@/Components/ui/switch';
-import { color } from './util';
+import { MODOS_AVANCE, color } from './util';
 
 const props = defineProps({
-    ajustes: { type: Object, default: () => ({ cola_activa: false, ia_activa: false }) },
+    ajustes: { type: Object, default: () => ({ cola_activa: false, ia_activa: false, descartar_personales: true, reevaluar_descartadas: false }) },
     iaDisponible: { type: Boolean, default: false },
     colaTotal: { type: Number, default: 0 },
+    descartadasTotal: { type: Number, default: 0 },
     embudos: { type: Array, default: () => [] },
 });
 
@@ -19,6 +20,7 @@ const ajustes = useForm({ ...props.ajustes });
 const guardar = (campo, valor) => {
     ajustes[campo] = valor;
     if (campo === 'cola_activa' && !valor) ajustes.ia_activa = false;
+    if (campo === 'descartar_personales' && !valor) ajustes.reevaluar_descartadas = false;
     ajustes.patch(route('crm.ajustes'), { preserveScroll: true });
 };
 
@@ -26,7 +28,7 @@ const PASOS = [
     { icono: MessageCircle, titulo: 'Llega una conversación', texto: 'Un cliente nuevo escribe a tu WhatsApp y entra como caso sin identificar.' },
     { icono: KeyRound, titulo: 'Palabras clave', texto: 'Si escribe una palabra clave de un embudo, va directo ahí. Sin costo.' },
     { icono: Sparkles, titulo: 'Inteligencia artificial', texto: 'Si no alcanza, la IA lee los mensajes y elige el embudo (y le pone asunto).' },
-    { icono: Users, titulo: 'Tu equipo decide', texto: 'Lo que no se identifica queda en la cola para que alguien lo ubique.' },
+    { icono: Users, titulo: 'Tu equipo decide', texto: 'Lo dudoso queda en la cola para que alguien lo ubique; las charlas personales van a Descartadas.' },
 ];
 </script>
 
@@ -44,6 +46,10 @@ const PASOS = [
                 <Link :href="route('crm', { embudo: 'cola' })" class="inline-flex items-center gap-2 rounded-full border border-vino px-5 py-2 text-sm font-medium text-vino transition hover:bg-vino-subtle">
                     <Inbox class="size-4" /> Ver la cola
                     <span v-if="colaTotal" class="rounded-full bg-vino px-1.5 text-[11px] tabular-nums text-vino-fg">{{ colaTotal }}</span>
+                </Link>
+                <Link :href="route('crm', { embudo: 'cola', bandeja: 'descartadas' })" class="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-ink/60 transition hover:bg-surface hover:text-ink">
+                    <Archive class="size-4" /> Descartadas
+                    <span v-if="descartadasTotal" class="tabular-nums text-ink/40">{{ descartadasTotal }}</span>
                 </Link>
             </Cabecera>
         </template>
@@ -100,20 +106,51 @@ const PASOS = [
                             @update:model-value="guardar('ia_activa', $event)"
                         />
                     </div>
+                    <div class="flex items-center gap-6 py-6" :class="{ 'opacity-50': !ajustes.ia_activa }">
+                        <div class="min-w-0 flex-1">
+                            <p class="flex items-center gap-2 text-base font-medium text-ink"><Archive class="size-4 text-vino" /> Apartar las charlas personales</p>
+                            <p class="mt-1 max-w-2xl text-sm text-ink/60">«¿Cómo estás?», «¿qué haces?», amigos o familia: si la IA ve que no es un tema del negocio, el caso pasa a <span class="font-medium text-ink">Descartadas</span> y no ensucia la cola. Puedes devolverlo cuando quieras.</p>
+                        </div>
+                        <Switch
+                            :model-value="ajustes.descartar_personales"
+                            :disabled="!ajustes.ia_activa || ajustes.processing"
+                            class="data-[state=checked]:bg-vino"
+                            aria-label="Apartar las charlas personales"
+                            @update:model-value="guardar('descartar_personales', $event)"
+                        />
+                    </div>
+                    <div class="flex items-center gap-6 py-6" :class="{ 'opacity-50': !ajustes.ia_activa || !ajustes.descartar_personales }">
+                        <div class="min-w-0 flex-1">
+                            <p class="text-base font-medium text-ink">Volver a evaluar si la persona escribe de nuevo</p>
+                            <p class="mt-1 max-w-2xl text-sm text-ink/60">Apagado: lo descartado queda así hasta que alguien de tu equipo lo cambie. Encendido: cuando vuelve a escribir, regresa a la cola y se clasifica otra vez.</p>
+                        </div>
+                        <Switch
+                            :model-value="ajustes.reevaluar_descartadas"
+                            :disabled="!ajustes.ia_activa || !ajustes.descartar_personales || ajustes.processing"
+                            class="data-[state=checked]:bg-vino"
+                            aria-label="Volver a evaluar si la persona escribe de nuevo"
+                            @update:model-value="guardar('reevaluar_descartadas', $event)"
+                        />
+                    </div>
                 </div>
             </section>
 
             <!-- Cómo reconoce cada embudo -->
             <section>
                 <p class="antetitulo mb-2">Cómo reconoce cada embudo</p>
-                <p class="mb-4 max-w-2xl text-sm text-ink/60">Las palabras clave y la descripción para la IA se editan en el tablero de cada embudo, con «Configurar embudo».</p>
+                <p class="mb-4 max-w-2xl text-sm text-ink/60">Las palabras clave, la descripción para la IA, el avance de etapas con IA y los mensajes automáticos se editan en el tablero de cada embudo, con «Configurar embudo».</p>
                 <p v-if="!embudos.length" class="py-6 text-sm text-ink/50">Aún no tienes embudos activos. Crea uno con el «+» de la sección Embudos del menú.</p>
                 <ul class="divide-y divide-border border-y border-border">
                     <li v-for="e in embudos" :key="e.id">
                         <Link :href="route('crm', { embudo: e.id, configurar: 1 })" class="group flex items-center gap-4 py-4">
                             <span class="size-2.5 shrink-0 rounded-full" :class="color(e.color).dot"></span>
                             <div class="min-w-0 flex-1">
-                                <p class="text-sm font-medium text-ink">{{ e.nombre }}</p>
+                                <p class="flex items-center gap-2 text-sm font-medium text-ink">
+                                    {{ e.nombre }}
+                                    <span v-if="e.avance && e.avance !== 'apagado'" class="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[11px] font-normal text-ink/60" title="Avance de etapas con IA">
+                                        <Sparkles class="size-3 text-vino" /> {{ MODOS_AVANCE[e.avance].nombre }}
+                                    </span>
+                                </p>
                                 <p class="mt-1 flex flex-wrap gap-1.5">
                                     <span v-for="p in e.palabras.slice(0, 8)" :key="p" class="rounded-full bg-vino-subtle px-2.5 py-0.5 text-xs text-vino">{{ p }}</span>
                                     <span v-if="e.palabras.length > 8" class="px-1 text-xs text-ink/40">+{{ e.palabras.length - 8 }}</span>

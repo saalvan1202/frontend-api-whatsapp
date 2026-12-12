@@ -9,9 +9,9 @@ class Embudo extends Model
 {
     protected $table = 'embudos';
 
-    protected $fillable = ['id_cuenta', 'nombre', 'prefijo', 'descripcion', 'tipo', 'color', 'orden', 'activo', 'campos', 'entrada'];
+    protected $fillable = ['id_cuenta', 'nombre', 'prefijo', 'descripcion', 'tipo', 'color', 'orden', 'activo', 'campos', 'entrada', 'avance'];
 
-    protected $casts = ['activo' => 'boolean', 'campos' => 'array', 'entrada' => 'array'];
+    protected $casts = ['activo' => 'boolean', 'campos' => 'array', 'entrada' => 'array', 'avance' => 'array'];
 
     public function etapas(): HasMany
     {
@@ -40,6 +40,23 @@ class Embudo extends Model
     public function palabrasClave(): array
     {
         return array_values(array_filter(array_map('trim', $this->entrada['palabras'] ?? [])));
+    }
+
+    public const MODOS_AVANCE = ['apagado', 'sugerir', 'automatico'];
+
+    /**
+     * Avance de etapas con IA: modo (apagado | sugerir | automatico), si puede cerrar casos sola (cerrar)
+     * y si también lee las respuestas del negocio (respuestas).
+     */
+    public function avanceIa(): array
+    {
+        $a = $this->avance ?? [];
+
+        return [
+            'modo' => in_array($a['modo'] ?? null, self::MODOS_AVANCE, true) ? $a['modo'] : 'apagado',
+            'cerrar' => (bool) ($a['cerrar'] ?? false),
+            'respuestas' => (bool) ($a['respuestas'] ?? true),
+        ];
     }
 
     public function scopeDeCuenta($query, int $cuentaId)

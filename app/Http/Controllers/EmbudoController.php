@@ -21,8 +21,12 @@ use Inertia\Inertia;
 class EmbudoController extends Controller
 {
     private const MAX_EMBUDOS = 20;
+
     private const MAX_ETAPAS = 15;
+
     private const MAX_CAMPOS = 20;
+
+    private const MAX_MENSAJES = 3;
 
     /** Configuración del pipeline: la cola de entrada (cada embudo se configura en su propio tablero). */
     public function configuracion()
@@ -30,9 +34,10 @@ class EmbudoController extends Controller
         $cuenta = $this->permitir();
 
         return Inertia::render('Crm/Configuracion', [
-            'ajustes' => CrmAjuste::de($cuenta)->only(['cola_activa', 'ia_activa']),
+            'ajustes' => CrmAjuste::de($cuenta)->only(['cola_activa', 'ia_activa', 'descartar_personales', 'reevaluar_descartadas']),
             'iaDisponible' => app(\App\Services\Gemini::class)->disponible(),
             'colaTotal' => Caso::where('id_cuenta', $cuenta)->where('estado', 'cola')->count(),
+            'descartadasTotal' => Caso::where('id_cuenta', $cuenta)->where('estado', 'descartado')->count(),
             // Cómo identifica la cola cada embudo (palabras clave y descripción para la IA).
             'embudos' => Embudo::deCuenta($cuenta)->where('activo', true)->get()->map(fn (Embudo $e) => [
                 'id' => $e->id,
@@ -40,6 +45,7 @@ class EmbudoController extends Controller
                 'color' => $e->color,
                 'palabras' => $e->palabrasClave(),
                 'descripcionIa' => $e->entrada['descripcion'] ?? '',
+                'avance' => $e->avanceIa()['modo'],
             ]),
         ]);
     }
@@ -61,8 +67,10 @@ class EmbudoController extends Controller
             'color' => $e->color,
             'activo' => $e->activo,
             'campos' => $e->campos ?? [],
+            'avance' => $e->avanceIa(),
             'etapas' => $e->etapas->map(fn (Etapa $et) => [
                 'id' => $et->id, 'nombre' => $et->nombre, 'color' => $et->color, 'tipo' => $et->tipo, 'casos' => (int) ($abiertos[$et->id] ?? 0),
+                'criterio' => $et->criterio ?? '', 'mensajes' => $et->mensajes(),
             ])->values(),
             'casosAbiertos' => (int) $abiertos->sum(),
         ];
@@ -72,9 +80,19 @@ class EmbudoController extends Controller
     public function ajustes(Request $request)
     {
         $cuenta = $this->permitir();
-        $data = $request->validate(['cola_activa' => 'required|boolean', 'ia_activa' => 'required|boolean']);
+        $data = $request->validate([
+            'cola_activa' => 'required|boolean',
+            'ia_activa' => 'required|boolean',
+            'descartar_personales' => 'sometimes|boolean',
+            'reevaluar_descartadas' => 'sometimes|boolean',
+        ]);
 
+        $antes = CrmAjuste::de($cuenta)->cola_activa;
         CrmAjuste::updateOrCreate(['id_cuenta' => $cuenta], $data);
+
+        if ($antes === $data['cola_activa']) {
+            return back()->with('message', 'Ajustes de la cola guardados.');
+        }
 
         return back()->with('message', $data['cola_activa']
             ? 'Cola de entrada activa: cada conversación nueva entra como caso sin identificar.'.($data['ia_activa'] ? ' La IA la clasificará.' : '')
@@ -145,6 +163,15 @@ class EmbudoController extends Controller
             'etapas.*.nombre' => 'required|string|max:60',
             'etapas.*.color' => ['required', Rule::in(PlantillasEmbudo::COLORES)],
             'etapas.*.tipo' => ['required', Rule::in(Etapa::TIPOS)],
+            'etapas.*.criterio' => 'nullable|string|max:300',
+            'etapas.*.mensajes' => 'array|max:'.self::MAX_MENSAJES,
+            'etapas.*.mensajes.*.texto' => 'required|string|max:1000',
+            'etapas.*.mensajes.*.minutos' => 'nullable|integer|min:0|max:10080',
+            'etapas.*.mensajes.*.activo' => 'boolean',
+            'avance' => 'array',
+            'avance.modo' => ['nullable', Rule::in(Embudo::MODOS_AVANCE)],
+            'avance.cerrar' => 'boolean',
+            'avance.respuestas' => 'boolean',
             'campos' => 'array|max:'.self::MAX_CAMPOS,
             'campos.*.clave' => 'nullable|string|max:40',
             'campos.*.nombre' => 'required|string|max:60',
@@ -156,6 +183,8 @@ class EmbudoController extends Controller
             'prefijo.regex' => 'El prefijo solo lleva letras y números (ej: VEN).',
             'etapas.*.nombre.required' => 'Cada etapa necesita un nombre.',
             'campos.*.nombre.required' => 'Cada campo necesita un nombre.',
+            'etapas.*.mensajes.*.texto.required' => 'Cada mensaje automático necesita un texto.',
+            'etapas.*.mensajes.max' => 'Máximo '.self::MAX_MENSAJES.' mensajes automáticos por etapa.',
         ]);
 
         if (! collect($data['etapas'])->contains('tipo', 'abierta')) {
@@ -177,7 +206,14 @@ class EmbudoController extends Controller
             }
 
             foreach ($data['etapas'] as $i => $et) {
-                $valores = ['nombre' => trim($et['nombre']), 'color' => $et['color'], 'tipo' => $et['tipo'], 'orden' => $i];
+                $valores = [
+                    'nombre' => trim($et['nombre']), 'color' => $et['color'], 'tipo' => $et['tipo'], 'orden' => $i,
+                    'criterio' => trim((string) ($et['criterio'] ?? '')) ?: null,
+                    // Automatizaciones al entrar a la etapa (por ahora, mensajes).
+                    'acciones' => array_values(array_map(fn ($m) => [
+                        'tipo' => 'mensaje', 'texto' => trim($m['texto']), 'minutos' => (int) ($m['minutos'] ?? 0), 'activo' => (bool) ($m['activo'] ?? true),
+                    ], $et['mensajes'] ?? [])) ?: null,
+                ];
                 $existente = isset($et['id']) ? $actuales->get((int) $et['id']) : null;
                 if ($existente) {
                     $tipoAntes = $existente->tipo;
@@ -205,6 +241,11 @@ class EmbudoController extends Controller
                 'color' => $data['color'],
                 'activo' => $data['activo'] ?? $embudo->activo,
                 'campos' => $campos,
+                'avance' => [
+                    'modo' => $data['avance']['modo'] ?? $embudo->avanceIa()['modo'],
+                    'cerrar' => (bool) ($data['avance']['cerrar'] ?? $embudo->avanceIa()['cerrar']),
+                    'respuestas' => (bool) ($data['avance']['respuestas'] ?? $embudo->avanceIa()['respuestas']),
+                ],
             ]);
         });
 

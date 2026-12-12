@@ -15,12 +15,13 @@ class Caso extends Model
 
     protected $fillable = [
         'id_cuenta', 'numero', 'id_embudo', 'id_etapa', 'id_contacto', 'instancia', 'titulo', 'descripcion', 'id_asignado', 'valor',
-        'prioridad', 'campos', 'clasificacion', 'estado', 'etapa_desde', 'cerrado_en', 'creado_por',
+        'prioridad', 'campos', 'clasificacion', 'avance', 'estado', 'etapa_desde', 'cerrado_en', 'creado_por',
     ];
 
     protected $casts = [
         'campos' => 'array',
         'clasificacion' => 'array',
+        'avance' => 'array',
         'valor' => 'decimal:2',
         'etapa_desde' => 'datetime',
         'cerrado_en' => 'datetime',
