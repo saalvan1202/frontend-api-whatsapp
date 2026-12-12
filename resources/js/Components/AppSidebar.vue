@@ -23,6 +23,7 @@ import {
     LogOut,
 } from 'lucide-vue-next';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import MenuFlotante from '@/Components/MenuFlotante.vue';
 import {
     Sidebar,
     SidebarContent,
@@ -173,6 +174,7 @@ const resources = computed(() => (esAdmin.value
                 <SidebarGroupContent>
                     <SidebarMenu class="px-2 space-y-0.5 group-data-[collapsible=icon]:px-0">
                         <SidebarMenuItem v-for="item in plataforma" :key="item.name">
+                            <MenuFlotante :item="item">
                             <SidebarMenuButton
                                 as-child
                                 :is-active="item.current"
@@ -183,6 +185,7 @@ const resources = computed(() => (esAdmin.value
                                     <span class="font-normal group-data-[collapsible=icon]:hidden">{{ item.name }}</span>
                                 </Link>
                             </SidebarMenuButton>
+                            </MenuFlotante>
                         </SidebarMenuItem>
                     </SidebarMenu>
                 </SidebarGroupContent>
@@ -196,6 +199,7 @@ const resources = computed(() => (esAdmin.value
                     <SidebarMenu class="px-2 space-y-0.5 group-data-[collapsible=icon]:px-0">
                         <template v-for="item in grupo.items" :key="item.name">
                             <SidebarMenuItem v-if="!item.items">
+                                <MenuFlotante :item="item">
                                 <SidebarMenuButton
                                     as-child
                                     :is-active="item.current"
@@ -207,10 +211,12 @@ const resources = computed(() => (esAdmin.value
                                         <span v-if="item.badge" class="ml-auto rounded-full bg-amber-500 px-1.5 text-[11px] tabular-nums leading-[18px] text-white group-data-[collapsible=icon]:hidden">{{ item.badge }}</span>
                                     </Link>
                                 </SidebarMenuButton>
+                                </MenuFlotante>
                             </SidebarMenuItem>
 
                             <Collapsible v-else as-child :default-open="item.current" class="group/collapsible">
                                 <SidebarMenuItem>
+                                    <MenuFlotante :item="item">
                                     <CollapsibleTrigger as-child>
                                         <SidebarMenuButton
                                             class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-9 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-normal group-data-[collapsible=icon]:before:hidden group-data-[collapsible=icon]:!p-[7px] group-data-[collapsible=icon]:justify-center"
@@ -221,6 +227,7 @@ const resources = computed(() => (esAdmin.value
                                             <ChevronRight class="ml-auto size-4 group-data-[collapsible=icon]:hidden transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
                                         </SidebarMenuButton>
                                     </CollapsibleTrigger>
+                                    </MenuFlotante>
                                     <CollapsibleContent>
                                         <SidebarMenuSub class="border-l border-sidebar-border ml-4 pl-2 my-1">
                                             <template v-for="subItem in item.items" :key="subItem.seccion || subItem.url + subItem.title">
@@ -262,6 +269,7 @@ const resources = computed(() => (esAdmin.value
                 <SidebarGroupContent>
                     <SidebarMenu class="px-2 space-y-0.5 group-data-[collapsible=icon]:px-0">
                         <SidebarMenuItem v-for="item in resources" :key="item.name">
+                            <MenuFlotante :item="item">
                             <SidebarMenuButton
                                 as-child
                                 :is-active="item.current"
@@ -272,6 +280,7 @@ const resources = computed(() => (esAdmin.value
                                     <span class="font-normal group-data-[collapsible=icon]:hidden">{{ item.name }}</span>
                                 </Link>
                             </SidebarMenuButton>
+                            </MenuFlotante>
                         </SidebarMenuItem>
                     </SidebarMenu>
                 </SidebarGroupContent>
