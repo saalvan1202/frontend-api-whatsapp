@@ -3,9 +3,7 @@ import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import {
     LayoutDashboard,
-    User,
     ChevronRight,
-    Shield,
     BookOpen,
     MessageCircle,
     Users,
@@ -14,6 +12,8 @@ import {
     Building2,
     UserCog,
     KanbanSquare,
+    Smartphone,
+    CircleDashed,
     Inbox,
     Plus,
     ChevronsUpDown,
@@ -22,7 +22,6 @@ import {
     Sun,
     LogOut,
 } from 'lucide-vue-next';
-import Whatsapp from '@/Icons/Whatsapp.vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import {
     Sidebar,
@@ -61,7 +60,7 @@ const usuario = computed(() => usePage().props.auth.user);
 const inicial = computed(() => (usuario.value?.name || '?').charAt(0).toUpperCase());
 const { isMobile, state } = useSidebar();
 
-// Un colaborador solo ve el chat y su perfil; el resto es del administrador de la cuenta.
+// El administrador de la cuenta ve todo; un colaborador, el chat y lo que su área permita.
 const esAdmin = computed(() => usePage().props.auth.esAdmin);
 
 // Pipeline (CRM): la cola de entrada y la sección "Embudos" (hasta dos, con "+" para crear uno).
@@ -95,46 +94,40 @@ const pipeline = computed(() => {
     return { name: 'Pipeline', href: '#', icon: KanbanSquare, current: route().current('crm*'), items };
 });
 
-const navegacionAdmin = computed(() => [
-    { name: 'Chat', href: route('chat'), icon: MessageCircle, current: route().current('chat') },
-    ...(pipeline.value ? [pipeline.value] : []),
-    { name: 'Dashboard', href: route('dashboard'), icon: LayoutDashboard, current: route().current('dashboard') },
-    { name: 'Equipo',
-        href: '#',
-        icon: Users,
-        current: route().current('usuarios*') || route().current('roles*'),
-        items: [
-            { title: 'Colaboradores', url: route('usuarios'), current: route().current('usuarios*') },
-            { title: 'Áreas y permisos', url: route('roles'), current: route().current('roles*') },
-        ],
-    },
-    { name: 'API Whatsapp',
-        href: '#',
-        icon: Whatsapp,
-        current: route().current('dispositivos*') || route().current('estados*'),
-        items:[
-            {
-                title:"Dispositivos",
-                url: route('dispositivos'),
-                current: route().current('dispositivos*')
+// Menú por secciones con subtítulo. El perfil está en el menú de usuario del pie.
+const grupos = computed(() => {
+    const chat = { name: 'Chat', href: route('chat'), icon: MessageCircle, current: route().current('chat') };
+    const crm = pipeline.value ? [pipeline.value] : [];
+
+    // Un colaborador solo ve el chat y, si su área lo permite, el pipeline.
+    if (!esAdmin.value) {
+        return [
+            { titulo: 'WhatsApp', items: [chat] },
+            ...(crm.length ? [{ titulo: 'CRM', items: crm }] : []),
+        ];
+    }
+
+    return [
+        { titulo: null, items: [{ name: 'Dashboard', href: route('dashboard'), icon: LayoutDashboard, current: route().current('dashboard') }] },
+        { titulo: 'WhatsApp', items: [
+            chat,
+            { name: 'Dispositivos', href: route('dispositivos'), icon: Smartphone, current: route().current('dispositivos*') },
+            { name: 'Estados', href: route('estados'), icon: CircleDashed, current: route().current('estados*') },
+        ] },
+        { titulo: 'CRM', items: [
+            ...crm,
+            { name: 'Equipo',
+                href: '#',
+                icon: Users,
+                current: route().current('usuarios*') || route().current('roles*'),
+                items: [
+                    { title: 'Colaboradores', url: route('usuarios'), current: route().current('usuarios*') },
+                    { title: 'Áreas y permisos', url: route('roles'), current: route().current('roles*') },
+                ],
             },
-            {
-                title:"Estados",
-                url: route('estados'),
-                current: route().current('estados*')
-            }
-        ]
-    },
-    { name: 'Perfil', href: route('profile.edit'), icon: User, current: route().current('profile.edit') },
-]);
-
-const navegacionColaborador = computed(() => [
-    { name: 'Chat', href: route('chat'), icon: MessageCircle, current: route().current('chat') },
-    ...(pipeline.value ? [pipeline.value] : []),
-    { name: 'Perfil', href: route('profile.edit'), icon: User, current: route().current('profile.edit') },
-]);
-
-const navigation = computed(() => (esAdmin.value ? navegacionAdmin.value : navegacionColaborador.value));
+        ] },
+    ];
+});
 
 // Panel de la plataforma: solo el super admin.
 const plataforma = computed(() => (usePage().props.auth.esSuperAdmin
@@ -155,7 +148,7 @@ const resources = computed(() => (esAdmin.value
 <template>
     <Sidebar collapsible="icon" variant="sidebar" class="border-r border-sidebar-border">
         <!-- Logo Section -->
-        <SidebarHeader class="h-20 flex items-center justify-center flex-shrink-0">
+        <SidebarHeader class="h-16 flex items-center justify-center flex-shrink-0 pt-3">
             <Link :href="esAdmin ? route('dashboard') : route('chat')" class="flex items-center justify-center w-full px-4 group-data-[collapsible=icon]:px-0">
                 <ApplicationLogo show-text class="text-[28px] group-data-[collapsible=icon]:hidden" />
                 <ApplicationLogo class="hidden text-[26px] group-data-[collapsible=icon]:inline-flex" />
@@ -163,7 +156,7 @@ const resources = computed(() => (esAdmin.value
         </SidebarHeader>
 
         <!-- Navigation Section -->
-        <SidebarContent class="mt-4">
+        <SidebarContent>
             <!-- Plataforma (super admin) -->
             <SidebarGroup v-if="plataforma.length">
                 <SidebarGroupLabel class="px-4 text-ink/45 font-normal uppercase tracking-[0.28em] text-[10px]">
@@ -187,13 +180,13 @@ const resources = computed(() => (esAdmin.value
                 </SidebarGroupContent>
             </SidebarGroup>
 
-            <SidebarGroup>
-                <SidebarGroupLabel class="px-4 text-ink/45 font-normal uppercase tracking-[0.28em] text-[10px]">
-                    Menú Principal
+            <SidebarGroup v-for="grupo in grupos" :key="grupo.titulo || 'inicio'">
+                <SidebarGroupLabel v-if="grupo.titulo" class="px-4 text-ink/45 font-normal uppercase tracking-[0.28em] text-[10px]">
+                    {{ grupo.titulo }}
                 </SidebarGroupLabel>
                 <SidebarGroupContent>
                     <SidebarMenu class="px-2 space-y-1">
-                        <template v-for="item in navigation" :key="item.name">
+                        <template v-for="item in grupo.items" :key="item.name">
                             <SidebarMenuItem v-if="!item.items">
                                 <SidebarMenuButton
                                     as-child
