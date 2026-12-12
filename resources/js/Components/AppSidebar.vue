@@ -156,19 +156,19 @@ const resources = computed(() => (esAdmin.value
         </SidebarHeader>
 
         <!-- Navigation Section -->
-        <SidebarContent>
+        <SidebarContent class="gap-0 pt-3">
             <!-- Plataforma (super admin) -->
-            <SidebarGroup v-if="plataforma.length">
-                <SidebarGroupLabel class="px-4 text-ink/45 font-normal uppercase tracking-[0.28em] text-[10px]">
+            <SidebarGroup v-if="plataforma.length" class="py-1">
+                <SidebarGroupLabel class="mt-1.5 h-7 px-4 text-ink/45 font-normal uppercase tracking-[0.28em] text-[10px]">
                     Super admin
                 </SidebarGroupLabel>
                 <SidebarGroupContent>
-                    <SidebarMenu class="px-2 space-y-1">
+                    <SidebarMenu class="px-2 space-y-0.5">
                         <SidebarMenuItem v-for="item in plataforma" :key="item.name">
                             <SidebarMenuButton
                                 as-child
                                 :is-active="item.current"
-                                class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-10 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-normal group-data-[collapsible=icon]:before:hidden"
+                                class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-9 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-normal group-data-[collapsible=icon]:before:hidden"
                             >
                                 <Link :href="item.href" class="flex items-center gap-3">
                                     <component :is="item.icon" class="size-5" />
@@ -180,18 +180,18 @@ const resources = computed(() => (esAdmin.value
                 </SidebarGroupContent>
             </SidebarGroup>
 
-            <SidebarGroup v-for="grupo in grupos" :key="grupo.titulo || 'inicio'">
-                <SidebarGroupLabel v-if="grupo.titulo" class="px-4 text-ink/45 font-normal uppercase tracking-[0.28em] text-[10px]">
+            <SidebarGroup v-for="grupo in grupos" :key="grupo.titulo || 'inicio'" class="py-1">
+                <SidebarGroupLabel v-if="grupo.titulo" class="mt-1.5 h-7 px-4 text-ink/45 font-normal uppercase tracking-[0.28em] text-[10px]">
                     {{ grupo.titulo }}
                 </SidebarGroupLabel>
                 <SidebarGroupContent>
-                    <SidebarMenu class="px-2 space-y-1">
+                    <SidebarMenu class="px-2 space-y-0.5">
                         <template v-for="item in grupo.items" :key="item.name">
                             <SidebarMenuItem v-if="!item.items">
                                 <SidebarMenuButton
                                     as-child
                                     :is-active="item.current"
-                                    class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-10 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-normal group-data-[collapsible=icon]:before:hidden"
+                                    class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-9 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-normal group-data-[collapsible=icon]:before:hidden"
                                 >
                                     <Link :href="item.href" class="flex items-center gap-3">
                                         <component :is="item.icon" class="size-5" />
@@ -204,7 +204,7 @@ const resources = computed(() => (esAdmin.value
                                 <SidebarMenuItem>
                                     <CollapsibleTrigger as-child>
                                         <SidebarMenuButton
-                                            class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-10 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-normal group-data-[collapsible=icon]:before:hidden"
+                                            class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-9 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-normal group-data-[collapsible=icon]:before:hidden"
                                             :is-active="item.current"
                                         >
                                             <component :is="item.icon" class="size-5" />
@@ -246,17 +246,17 @@ const resources = computed(() => (esAdmin.value
             </SidebarGroup>
 
             <!-- Resources Group -->
-            <SidebarGroup v-if="resources.length">
-                <SidebarGroupLabel class="px-4 text-ink/45 font-normal uppercase tracking-[0.28em] text-[10px]">
+            <SidebarGroup v-if="resources.length" class="py-1">
+                <SidebarGroupLabel class="mt-1.5 h-7 px-4 text-ink/45 font-normal uppercase tracking-[0.28em] text-[10px]">
                     Recursos
                 </SidebarGroupLabel>
                 <SidebarGroupContent>
-                    <SidebarMenu class="px-2 space-y-1">
+                    <SidebarMenu class="px-2 space-y-0.5">
                         <SidebarMenuItem v-for="item in resources" :key="item.name">
                             <SidebarMenuButton
                                 as-child
                                 :is-active="item.current"
-                                class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-10 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-normal group-data-[collapsible=icon]:before:hidden"
+                                class="text-ink/70 hover:bg-surface hover:text-ink transition-all duration-200 rounded-lg h-9 relative before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-vino before:opacity-0 data-[active=true]:before:opacity-100 data-[active=true]:bg-vino-subtle data-[active=true]:text-vino data-[active=true]:font-normal group-data-[collapsible=icon]:before:hidden"
                             >
                                 <Link :href="item.href" class="flex items-center gap-3">
                                     <component :is="item.icon" class="size-5" />
