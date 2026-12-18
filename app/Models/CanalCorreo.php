@@ -39,6 +39,11 @@ class CanalCorreo extends Model
     /** Configuración de mailer SMTP de Laravel para este canal. */
     public function configMailer(): array
     {
+        // Mailtrap Email Sending va por su API HTTPS (Railway bloquea SMTP en el plan Hobby); el sandbox sigue por SMTP.
+        if ($this->host === 'live.smtp.mailtrap.io') {
+            return ['transport' => 'mailtrap-api', 'token' => $this->password, 'timeout' => 15];
+        }
+
         return [
             'transport' => 'smtp',
             'host' => $this->host,
