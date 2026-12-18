@@ -141,9 +141,19 @@ class DispositivoController extends Controller
         // Solo el dueño puede eliminar su dispositivo.
         $dispositivo = $this->propio($instanceName);
 
-        $response = Http::withHeaders([
-            "apiKey" => $this->apiKey,
-        ])->delete("{$this->baseUrl}/delete/{$instanceName}");
+        try {
+            $response = Http::withHeaders([
+                "apiKey" => $this->apiKey,
+            ])->timeout(20)->delete("{$this->baseUrl}/delete/{$instanceName}");
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->back()->withErrors(['error' => 'No se pudo conectar con la API de WhatsApp. Revisa WHATSAPP_API_URL y WHATSAPP_API_KEY.']);
+        }
+
+        if ($response->status() === 401) {
+            return redirect()->back()->withErrors(['error' => 'La API de WhatsApp rechazó la clave (401). Revisa WHATSAPP_API_KEY.']);
+        }
 
         // 404 = la instancia ya no existe en la API. Si la API respondió otro error,
         // se confirma con fetchInstances: si ya no está, igual se limpia el registro local.
