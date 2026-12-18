@@ -17,7 +17,7 @@ defineProps({
                 <component :is="icon" class="size-5" />
             </div>
             <div>
-                <h2 class="font-display text-lg font-bold text-ink">{{ title }}</h2>
+                <h2 class="font-display text-lg text-ink font-medium">{{ title }}</h2>
                 <p v-if="description" class="mt-0.5 text-sm text-ink/60">{{ description }}</p>
             </div>
         </header>

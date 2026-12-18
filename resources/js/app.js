@@ -7,13 +7,14 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 import { setupInertiaLoading, withLoading, startLoading, stopLoading, useLoading } from './lib/loading';
 import GlobalLoadingSpinner from './Components/GlobalLoadingSpinner.vue';
+import { registrarServiceWorker } from './lib/push';
 
 // Global helper access
 window.withLoading = withLoading;
 window.startLoading = startLoading;
 window.stopLoading = stopLoading;
 
-const appName = import.meta.env.VITE_APP_NAME || 'Prime Code';
+const appName = import.meta.env.VITE_APP_NAME || 'Hilead';
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
@@ -35,3 +36,6 @@ createInertiaApp({
         showSpinner: false,
     },
 });
+
+// App instalable y notificaciones push (public/sw.js).
+registrarServiceWorker();

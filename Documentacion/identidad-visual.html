@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Identidad visual · Hilead</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* ── Tokens tomados de las referencias (Identidad/Referencias) ── */
+  :root {
+    --pino: #0E4F47;      /* primario: frase destacada, bordes, precios */
+    --petroleo: #125956;  /* círculos, botón play, barra lateral */
+    --abismo: #0B2E2B;    /* fondo modo oscuro */
+    --salvia: #7F9870;    /* hojas, ilustración */
+    --brote: #8DBE6E;     /* círculo claro, marca en oscuro */
+    --viva: #4FA640;      /* punto vivo: en línea, nuevo */
+    --niebla: #F2F7F8;    /* fondo de página */
+    --blanco: #FFFFFF;
+    --tinta: #1F1F1F;     /* títulos y texto */
+    --gris: #5F6669;      /* texto secundario */
+    --tenue: #B3B5B7;     /* pestañas inactivas (solo decorativo) */
+    --puntos: #DBE0E0;    /* trama de puntos */
+    --foto: #EBEDEE;      /* fondo de fotos de producto */
+    --radio-foto: 20px;
+    --font: "Poppins", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font); color: var(--tinta); background: var(--niebla); line-height: 1.6; }
+  main { max-width: 1120px; margin: 0 auto; padding: 0 28px 120px; }
+  section { position: relative; padding-top: 88px; }
+  p { margin: 0 0 12px; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--gris); }
+
+  /* Tipografía de la referencia */
+  .eyebrow { font-size: 11px; font-weight: 500; letter-spacing: .32em; text-transform: uppercase; color: var(--pino); margin-bottom: 18px; }
+  .display { font-size: clamp(34px, 5vw, 52px); font-weight: 400; line-height: 1.32; letter-spacing: -0.01em; margin: 0; }
+  .h2 { font-size: clamp(28px, 3.6vw, 38px); font-weight: 400; line-height: 1.35; margin: 0 0 10px; }
+  .acento { color: var(--pino); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 7px; }
+  .cuerpo { font-size: 14px; line-height: 2.1; color: var(--tinta); max-width: 620px; }
+  .gris { color: var(--gris); }
+  .chico { font-size: 12.5px; }
+
+  /* Componentes de la referencia */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 34px; border-radius: 999px; font: 500 14px var(--font); border: 1px solid var(--pino); color: var(--pino); background: transparent; }
+  .btn.solido { background: var(--pino); color: #fff; }
+  .play { display: inline-flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 500; color: var(--tinta); text-decoration: underline; text-underline-offset: 4px; }
+  .play i { width: 30px; height: 30px; border-radius: 50%; background: var(--petroleo); display: grid; place-items: center; box-shadow: 0 6px 16px rgba(18,89,86,.25); }
+  .play i::after { content: ""; border-left: 8px solid #fff; border-top: 5px solid transparent; border-bottom: 5px solid transparent; margin-left: 2px; }
+  .flecha { width: 34px; height: 34px; border-radius: 8px; border: 1.5px solid var(--pino); color: var(--pino); display: inline-grid; place-items: center; }
+  .tabs { display: flex; gap: 28px; font-size: 13px; }
+  .tabs span { color: var(--tenue); padding-bottom: 6px; position: relative; }
+  .tabs span.activa { color: var(--tinta); font-weight: 500; }
+  .tabs span.activa::after { content: ""; position: absolute; left: 0; bottom: 0; width: 12px; height: 2px; background: var(--pino); border-radius: 2px; }
+
+  /* Detalles decorativos */
+  .propuesta > :not(.puntos), .ui .main > :not(.puntos):not(.rama) { position: relative; z-index: 1; }
+  .puntos { pointer-events: none; z-index: 0; background-image: radial-gradient(var(--puntos) 1.6px, transparent 1.8px); background-size: 16px 16px; }
+  .circulo { position: absolute; border-radius: 50%; }
+  .rama { position: absolute; width: 120px; height: 160px; }
+
+  /* Cabecera */
+  header.portada { position: relative; overflow: hidden; padding: 40px 0 72px; }
+  nav { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 500; }
+  nav .links { display: flex; gap: 40px; color: #3a3d3f; }
+  nav .iconos { display: flex; gap: 22px; color: var(--tinta); }
+  .portada .contenido { display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; margin-top: 76px; }
+
+  /* Referencias */
+  .refs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 28px; }
+  .refs figure { margin: 0; }
+  .refs img { width: 100%; aspect-ratio: 16/10; object-fit: cover; border-radius: 14px; border: 1px solid var(--puntos); background: #fff; }
+  .refs figcaption { font-size: 12px; color: var(--gris); margin-top: 6px; }
+  .tomamos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 28px; }
+  .tomamos div { background: #fff; border-radius: var(--radio-foto); padding: 20px 22px; font-size: 13.5px; line-height: 1.9; }
+  .tomamos b { display: block; font-weight: 500; color: var(--pino); margin-bottom: 4px; }
+
+  /* Paleta */
+  .paleta { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 28px; }
+  .color { background: #fff; border-radius: var(--radio-foto); overflow: hidden; }
+  .color .m { height: 96px; display: flex; align-items: flex-end; padding: 10px 14px; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; font-weight: 500; }
+  .color .d { padding: 12px 14px 16px; font-size: 12.5px; line-height: 1.7; }
+  .color .d b { display: block; font-size: 14px; font-weight: 500; }
+
+  /* Tipografía */
+  .tipo { display: grid; grid-template-columns: .8fr 1.2fr; gap: 28px; margin-top: 28px; background: #fff; border-radius: var(--radio-foto); padding: 32px; }
+  .tipo .aa { font-size: 120px; line-height: 1; font-weight: 400; color: var(--pino); }
+  .escala div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #eef1f1; }
+  .escala div:last-child { border-bottom: 0; }
+
+  /* Componentes */
+  .comp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 28px; }
+  .caja { background: #fff; border-radius: var(--radio-foto); padding: 26px; min-height: 170px; position: relative; overflow: hidden; }
+  .caja h4 { margin: 0 0 18px; font-size: 11px; font-weight: 500; letter-spacing: .24em; text-transform: uppercase; color: var(--gris); }
+  .fila { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .iconos-linea svg { width: 22px; height: 22px; stroke: var(--tinta); stroke-width: 1.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .producto .foto { aspect-ratio: 4/3.4; border-radius: var(--radio-foto); background: var(--foto); position: relative; overflow: hidden; }
+  .producto p { margin: 12px 0 0; font-size: 14px; }
+  .producto .precio { margin-top: 2px; color: var(--pino); font-weight: 500; }
+
+  /* Logos */
+  .propuesta { background: #fff; border-radius: 28px; padding: 34px; margin-top: 24px; position: relative; overflow: hidden; }
+  .propuesta .top { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 26px; }
+  .propuesta .letra { font-size: 11px; font-weight: 500; letter-spacing: .32em; color: var(--pino); }
+  .propuesta h3 { margin: 4px 0 0; font-size: 24px; font-weight: 400; }
+  .rec { background: var(--pino); color: #fff; font-size: 12px; font-weight: 500; padding: 5px 16px; border-radius: 999px; }
+  .logos { display: grid; grid-template-columns: 1.35fr 1.35fr 1fr; gap: 14px; }
+  .lienzo { border-radius: var(--radio-foto); min-height: 180px; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .marca { display: flex; align-items: center; gap: 12px; }
+  .marca svg { width: 56px; height: 56px; flex: none; }
+  .marca .nom { font-size: 30px; font-weight: 500; letter-spacing: -0.01em; line-height: 1; }
+  .marca .nom small { display: block; font-size: 10px; font-weight: 500; letter-spacing: .3em; text-transform: uppercase; margin-top: 8px; opacity: .65; }
+  .app { flex-direction: column; gap: 14px; }
+  .app .ico { width: 96px; height: 96px; border-radius: 24px; display: grid; place-items: center; box-shadow: 0 10px 24px rgba(14,79,71,.22); }
+  .app .ico svg { width: 60px; height: 60px; }
+  .concepto { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 22px; font-size: 13.5px; line-height: 1.95; }
+
+  /* Interfaz */
+  .ui { margin-top: 28px; background: #fff; border-radius: 28px; display: grid; grid-template-columns: 210px 1fr; overflow: hidden; min-height: 420px; font-size: 13px; }
+  .ui .lado { padding: 26px 18px; border-right: 1px solid #edf1f1; display: flex; flex-direction: column; gap: 4px; }
+  .ui .lado .it { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; color: #3a3d3f; }
+  .ui .lado .it svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .ui .lado .it.on { background: var(--niebla); color: var(--pino); font-weight: 500; }
+  .ui .main { padding: 28px 30px; background: var(--niebla); position: relative; overflow: hidden; }
+  .kanban { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 20px; }
+  .col h5 { margin: 0 0 10px; font-size: 12px; font-weight: 500; display: flex; justify-content: space-between; }
+  .card { background: #fff; border-radius: 16px; padding: 14px; margin-bottom: 10px; box-shadow: 0 1px 0 rgba(0,0,0,.03); }
+  .card .cod { font-size: 11px; letter-spacing: .12em; color: var(--pino); font-weight: 500; }
+  .card .t { font-weight: 500; margin: 4px 0 2px; }
+  .card .s { font-size: 12px; color: var(--gris); line-height: 1.6; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; padding: 3px 10px; border-radius: 999px; background: var(--niebla); color: var(--pino); margin-top: 8px; }
+  .chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--viva); }
+  .oscuro { margin-top: 14px; background: var(--abismo); border-radius: 28px; padding: 28px 30px; color: #E6EFEE; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; }
+  .oscuro .card { background: #123A36; color: #E6EFEE; }
+  .oscuro .card .cod { color: var(--brote); }
+  .oscuro .card .s { color: #9FB5B1; }
+
+  .reglas { margin-top: 28px; background: #fff; border-radius: var(--radio-foto); padding: 28px 32px; font-size: 14px; line-height: 2; }
+  .reglas li { margin-bottom: 4px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 24px; background: #fff; border-radius: var(--radio-foto); overflow: hidden; font-size: 13.5px; }
+  th, td { text-align: left; padding: 14px 18px; border-bottom: 1px solid #eef1f1; vertical-align: top; line-height: 1.8; }
+  th { font-size: 11px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; color: var(--gris); }
+  tr:last-child td { border-bottom: 0; }
+  .si { color: var(--pino); font-weight: 500; } .no { color: #A23B3B; font-weight: 500; }
+
+  @media (max-width: 900px) {
+    nav .links { display: none; }
+    .portada .contenido, .tipo, .concepto, .oscuro, .ui { grid-template-columns: 1fr; }
+    .refs, .paleta, .tomamos, .comp, .logos, .kanban { grid-template-columns: 1fr 1fr; }
+    .ui .lado { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Piezas reutilizables: rama de hojas y los tres íconos de marca (colores por variables CSS) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="hoja"><path d="M0 0 C6 -9 20 -10 30 -2 C20 7 7 7 0 0Z" fill="var(--hoja, #7F9870)"/><path d="M1 0 L27 -2" stroke="var(--nervio, #66805A)" stroke-width="1"/></g>
+    <symbol id="rama" viewBox="0 0 120 160">
+      <path d="M58 158 C56 110 60 64 72 6" stroke="#6E8862" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <use href="#hoja" transform="translate(57 136) rotate(200)"/><use href="#hoja" transform="translate(58 122) rotate(-25)"/>
+      <use href="#hoja" transform="translate(58 102) rotate(205)"/><use href="#hoja" transform="translate(60 86) rotate(-30)"/>
+      <use href="#hoja" transform="translate(62 64) rotate(210) scale(.9)"/><use href="#hoja" transform="translate(65 48) rotate(-35) scale(.9)"/>
+      <use href="#hoja" transform="translate(68 28) rotate(215) scale(.75)"/><use href="#hoja" transform="translate(71 14) rotate(-60) scale(.7)"/>
+    </symbol>
+
+    <!-- A · Hilead (saludo): globo de línea con un brote -->
+    <symbol id="logo-a" viewBox="0 0 64 64">
+      <path d="M15 9h34a9 9 0 0 1 9 9v21a9 9 0 0 1-9 9H31l-12 9v-9h-4a9 9 0 0 1-9-9V18a9 9 0 0 1 9-9z" fill="none" stroke="var(--c1, #0E4F47)" stroke-width="3.4" stroke-linejoin="round"/>
+      <path d="M23 38c1-10 8-16 19-16-1 10-8 16-19 16z" fill="var(--c2, #7F9870)"/>
+      <path d="M23 38 37 26" stroke="var(--c1, #0E4F47)" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="50" cy="9" r="5" fill="var(--c4, #4FA640)" stroke="var(--anillo, #fff)" stroke-width="2.5"/>
+    </symbol>
+
+    <!-- B · Hilead (embudo): tallo con hojas que se angostan = embudo -->
+    <symbol id="logo-b" viewBox="0 0 64 64">
+      <path d="M32 6V47" stroke="var(--c1, #0E4F47)" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M32 13C24 4 12 4 4 10c9 7 20 8 28 3z M32 13C40 4 52 4 60 10c-9 7-20 8-28 3z" fill="var(--c1, #0E4F47)"/>
+      <path d="M32 27c-6-7-14-7-20-3 6 6 14 7 20 3z M32 27c6-7 14-7 20-3-6 6-14 7-20 3z" fill="var(--c2, #7F9870)"/>
+      <path d="M32 39c-3-5-8-5-12-2 4 4 8 5 12 2z M32 39c3-5 8-5 12-2-4 4-8 5-12 2z" fill="var(--c3, #8DBE6E)"/>
+      <circle cx="32" cy="55" r="5" fill="var(--c4, #4FA640)"/>
+    </symbol>
+
+    <!-- C · monograma «h» con un brote: el hola que crece -->
+    <symbol id="logo-c" viewBox="0 0 64 64">
+      <path d="M18 8V56M18 37c0-11 26-11 26 0v19" fill="none" stroke="var(--c1, #0E4F47)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      <use href="#hoja" transform="translate(33 16) rotate(-38) scale(.72)" style="--hoja: var(--c2, #7F9870); --nervio: var(--c1, #0E4F47)"/>
+      <circle cx="49" cy="54" r="5" fill="var(--c4, #4FA640)"/>
+    </symbol>
+  </defs>
+</svg>
+
+<main>
+
+  <!-- ═════════ Portada (ya en el estilo de la referencia) ═════════ -->
+  <header class="portada">
+    <nav>
+      <div class="marca" style="gap:8px"><svg style="width:26px;height:26px"><use href="#logo-b"/></svg><span style="font-size:17px;font-weight:500"><span style="color:var(--pino)">Hi</span>lead<span style="color:var(--viva)">.</span></span></div>
+      <div class="links"><span>Referencias</span><span>Colores</span><span>Tipografía</span><span>Componentes</span><span>Logos</span></div>
+      <div class="iconos iconos-linea">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+      </div>
+    </nav>
+
+    <div class="contenido">
+      <div>
+        <p class="eyebrow">Hilead · Identidad visual</p>
+        <h1 class="display">Cada <span class="acento">«hola»</span><br>es una nueva<br>oportunidad</h1>
+        <p class="cuerpo" style="margin-top:22px">Guía de marca de <b style="font-weight:500">Hilead</b>, la plataforma de atención y ventas por WhatsApp de Prime Code, construida a partir de las referencias de <code>Identidad/Referencias</code>: mucho aire, verde pino profundo, hojas, círculos y tipografía geométrica.</p>
+        <div class="fila" style="margin-top:26px"><span class="btn">Ver los logos</span><span class="play"><i></i>Cómo se ve en la app</span></div>
+      </div>
+      <div style="position:relative;height:360px">
+        <div class="puntos" style="position:absolute;right:0;top:10px;width:200px;height:150px"></div>
+        <span class="circulo" style="width:52px;height:52px;background:var(--brote);left:10px;top:20px"></span>
+        <span class="circulo" style="width:22px;height:22px;background:var(--viva);left:70px;bottom:60px"></span>
+        <span class="circulo" style="width:62px;height:62px;background:var(--petroleo);right:30px;bottom:20px"></span>
+        <div style="position:absolute;left:90px;top:40px;width:240px;height:280px;border-radius:var(--radio-foto);background:#fff;box-shadow:0 30px 60px -30px rgba(14,79,71,.35);display:grid;place-items:center">
+          <div style="text-align:center"><svg style="width:120px;height:120px"><use href="#logo-b"/></svg><p style="margin:16px 0 0;font-size:26px;font-weight:500"><span style="color:var(--pino)">Hi</span>lead<span style="color:var(--viva)">.</span></p></div>
+        </div>
+        <svg class="rama" style="right:-4px;top:110px;transform:rotate(18deg)"><use href="#rama"/></svg>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═════════ 1. Referencias ═════════ -->
+  <section id="referencias">
+    <p class="eyebrow">01 · Referencias</p>
+    <h2 class="h2">Lo que tomamos <span class="acento">de tus referencias</span></h2>
+    <p class="cuerpo gris">Las cuatro capturas de <code>Identidad/Referencias</code>. Los colores salen medidos de los píxeles, no a ojo. Tomamos el estilo; no se copian fotos, textos ni el logo de la referencia.</p>
+    <div class="refs">
+      <figure><img src="../Identidad/Referencias/Captura%20de%20pantalla%202026-12-11%20165516.png" alt="Portada con florero, círculos verdes y trama de puntos"><figcaption>Portada: título + acento subrayado</figcaption></figure>
+      <figure><img src="../Identidad/Referencias/Captura%20de%20pantalla%202026-12-11%20165527.png" alt="Bloque de imagen redondeada y texto"><figcaption>Imagen redondeada + texto</figcaption></figure>
+      <figure><img src="../Identidad/Referencias/Captura%20de%20pantalla%202026-12-11%20165540.png" alt="Bloque de texto con rama de hojas"><figcaption>Rama de hojas como detalle</figcaption></figure>
+      <figure><img src="../Identidad/Referencias/Captura%20de%20pantalla%202026-12-11%20165549.png" alt="Catálogo con pestañas y flechas"><figcaption>Pestañas, flechas y tarjetas</figcaption></figure>
+    </div>
+    <div class="tomamos">
+      <div><b>Tipografía</b>Poppins: títulos grandes en peso regular (no negrita), una frase en verde pino <span class="acento">subrayada</span>, y antetítulos en mayúsculas muy espaciadas.</div>
+      <div><b>Color y fondo</b>Fondo gris niebla casi blanco, un solo verde fuerte (pino) para lo importante, y verdes de hoja solo para detalles. Texto casi negro.</div>
+      <div><b>Botones</b>Píldora de contorno fino en verde pino, botón «play» circular sólido con enlace subrayado, y flechas en cuadrado redondeado.</div>
+      <div><b>Detalles</b>Trama de puntos gris, círculos flotantes en tres verdes y ramas de hojas salvia en los bordes. Siempre pocos y en las esquinas.</div>
+      <div><b>Imágenes y tarjetas</b>Esquinas de 20 px, fotos sobre fondo gris claro, sin bordes. Debajo, nombre en regular y el dato clave (precio) en verde pino.</div>
+      <div><b>Espacio</b>Mucho aire: interlineado alto en párrafos (≈ 2), márgenes amplios, una sola idea por bloque.</div>
+    </div>
+  </section>
+
+  <!-- ═════════ 2. Colores ═════════ -->
+  <section id="colores">
+    <p class="eyebrow">02 · Colores</p>
+    <h2 class="h2">Un verde <span class="acento">que manda</span> y el resto acompaña</h2>
+    <p class="cuerpo gris">El pino es el único color para texto y acciones. Los verdes de hoja son decorativos: puntos, círculos, ilustración y estados. Ninguno es el verde de WhatsApp (#25D366).</p>
+    <div class="paleta">
+      <div class="color"><div class="m" style="background:var(--pino);color:#fff">Primario</div><div class="d"><b>Pino</b><code>#0E4F47</code><br>Frase destacada, botones, enlaces, precios.</div></div>
+      <div class="color"><div class="m" style="background:var(--petroleo);color:#fff">Profundo</div><div class="d"><b>Petróleo</b><code>#125956</code><br>Círculo grande, botón play, ícono de app.</div></div>
+      <div class="color"><div class="m" style="background:var(--salvia);color:#fff">Detalle</div><div class="d"><b>Salvia</b><code>#7F9870</code><br>Hojas e ilustraciones. No para texto.</div></div>
+      <div class="color"><div class="m" style="background:var(--brote);color:#1c3312">Detalle</div><div class="d"><b>Brote</b><code>#8DBE6E</code><br>Círculo claro; marca sobre fondo oscuro.</div></div>
+      <div class="color"><div class="m" style="background:var(--viva);color:#fff">Señal</div><div class="d"><b>Hoja viva</b><code>#4FA640</code><br>Puntito «en línea», nuevo, ganado.</div></div>
+      <div class="color"><div class="m" style="background:var(--niebla);color:var(--pino);border-bottom:1px solid #e6ecec">Fondo</div><div class="d"><b>Niebla</b><code>#F2F7F8</code><br>Fondo de página y de áreas de trabajo.</div></div>
+      <div class="color"><div class="m" style="background:#fff;color:var(--pino);border-bottom:1px solid #eef1f1">Superficie</div><div class="d"><b>Blanco</b><code>#FFFFFF</code><br>Tarjetas, paneles, modales.</div></div>
+      <div class="color"><div class="m" style="background:var(--tinta);color:#fff">Texto</div><div class="d"><b>Tinta</b><code>#1F1F1F</code><br>Títulos y párrafos.</div></div>
+      <div class="color"><div class="m" style="background:var(--gris);color:#fff">Texto 2</div><div class="d"><b>Gris</b><code>#5F6669</code><br>Ayudas, fechas, texto secundario.</div></div>
+      <div class="color"><div class="m" style="background:var(--abismo);color:var(--brote)">Oscuro</div><div class="d"><b>Abismo</b><code>#0B2E2B</code><br>Fondo del modo oscuro.</div></div>
+    </div>
+  </section>
+
+  <!-- ═════════ 3. Tipografía ═════════ -->
+  <section id="tipografia">
+    <p class="eyebrow">03 · Tipografía</p>
+    <h2 class="h2">Poppins, <span class="acento">geométrica y amable</span></h2>
+    <div class="tipo">
+      <div>
+        <div class="aa">Aa</div>
+        <p class="cuerpo" style="margin-top:12px">Poppins (Google Fonts, gratuita). Pesos: 300 · 400 · 500 · 600. Los títulos van en <b style="font-weight:500">400</b>: la elegancia viene del tamaño y el aire, no de la negrita.</p>
+        <p class="chico gris">ABCDEFGHIJKLMNÑOPQRSTUVWXYZ<br>abcdefghijklmnñopqrstuvwxyz · 0123456789 · ¿?¡! áéíóú</p>
+      </div>
+      <div class="escala">
+        <div><span class="display" style="font-size:40px">Título <span class="acento">principal</span></span><code>40–52 · 400</code></div>
+        <div><span style="font-size:28px">Título de sección</span><code>28–38 · 400</code></div>
+        <div><span class="eyebrow" style="margin:0">Antetítulo espaciado</span><code>11 · 500 · +0.32em</code></div>
+        <div><span style="font-size:16px;font-weight:500">Nombre de tarjeta o caso</span><code>14–16 · 500</code></div>
+        <div><span style="font-size:14px;line-height:2">Párrafo con interlineado amplio para leer sin esfuerzo.</span><code>13–14 · 400 · ×2</code></div>
+        <div><span style="font-size:15px;font-weight:500;color:var(--pino)">S/ 258.00</span><code>Dato clave · 500 · pino</code></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════ 4. Componentes ═════════ -->
+  <section id="componentes">
+    <p class="eyebrow">04 · Componentes</p>
+    <h2 class="h2">Botones, íconos <span class="acento">y detalles</span></h2>
+    <div class="comp">
+      <div class="caja"><h4>Botones</h4>
+        <div class="fila"><span class="btn">Descubrir</span><span class="btn solido">Nuevo caso</span></div>
+        <div class="fila" style="margin-top:18px"><span class="play"><i></i>Ver video</span></div>
+        <p class="chico gris" style="margin-top:16px">Contorno = acción normal. Sólido = la acción principal de la pantalla (una sola).</p>
+      </div>
+      <div class="caja"><h4>Navegación</h4>
+        <div class="tabs"><span class="activa">Ofertas</span><span>Populares</span><span>Recomendados</span></div>
+        <div class="fila" style="margin-top:24px">
+          <span class="flecha"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg></span>
+          <span class="flecha"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></span>
+        </div>
+        <p class="chico gris" style="margin-top:16px">Pestaña activa: texto oscuro + rayita pino de 12 px. Inactivas en gris claro (en la app, gris <code>#5F6669</code> para que se lean).</p>
+      </div>
+      <div class="caja iconos-linea"><h4>Íconos de línea</h4>
+        <div class="fila" style="gap:20px">
+          <svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>
+          <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 3.1a4 4 0 0 1 0 7.8M22 21a7 7 0 0 0-4-6.3"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
+        </div>
+        <p class="chico gris" style="margin-top:20px">Trazo fino (1.6), puntas redondeadas, sin relleno. Es el estilo de Lucide, que la app ya usa.</p>
+      </div>
+      <div class="caja"><h4>Detalles</h4>
+        <div class="puntos" style="position:absolute;right:16px;top:16px;width:110px;height:80px"></div>
+        <span class="circulo" style="width:46px;height:46px;background:var(--brote);left:26px;top:62px"></span>
+        <span class="circulo" style="width:18px;height:18px;background:var(--viva);left:92px;top:108px"></span>
+        <span class="circulo" style="width:56px;height:56px;background:var(--petroleo);left:130px;top:70px"></span>
+        <svg class="rama" style="right:4px;bottom:-30px;width:90px;height:120px;transform:rotate(-20deg)"><use href="#rama"/></svg>
+        <p class="chico gris" style="position:absolute;left:26px;bottom:16px;max-width:60%;margin:0">Trama de puntos, círculos y ramas: máximo 3 por pantalla, en bordes y esquinas.</p>
+      </div>
+      <div class="caja producto" style="padding:18px"><div class="foto"><svg class="rama" style="left:30%;top:12%;width:90px;height:120px"><use href="#rama"/></svg></div>
+        <p>Plan Premium</p><p class="precio">S/ 258.00</p>
+      </div>
+      <div class="caja"><h4>Imágenes</h4>
+        <div style="display:flex;gap:10px"><div style="flex:1;aspect-ratio:3/4;border-radius:20px;background:var(--foto)"></div><div style="flex:1;aspect-ratio:3/4;border-radius:20px;background:#E3EAE6"></div></div>
+        <p class="chico gris" style="margin-top:14px">Radio 20 px, fondo gris claro, sin borde. Sombra solo bajo objetos «flotantes».</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════ 5. Nombre ═════════ -->
+  <section id="nombre">
+    <p class="eyebrow">05 · Nombre</p>
+    <h2 class="h2">Hi + lead = <span class="acento">Hilead</span></h2>
+    <div class="comp" style="grid-template-columns:1.2fr 1fr 1fr">
+      <div class="caja" style="display:flex;flex-direction:column;justify-content:center;align-items:flex-start">
+        <div class="marca" style="gap:14px"><svg style="width:64px;height:64px"><use href="#logo-b"/></svg><div class="nom" style="font-size:44px"><span style="color:var(--pino)">Hi</span>lead<span style="color:var(--viva)">.</span><small>by Prime Code</small></div></div>
+        <p class="chico gris" style="margin-top:18px">Se dice <b style="font-weight:500;color:var(--tinta)">«jái-lid»</b>. Se escribe en una sola palabra y solo con la H mayúscula: Hilead (no HiLead ni HILEAD en textos).</p>
+      </div>
+      <div class="caja"><h4>Qué significa</h4><p style="font-size:14px;line-height:1.95"><b style="font-weight:500;color:var(--pino)">Hi</b>: el «hola» con el que escribe el cliente.<br><b style="font-weight:500;color:var(--pino)">Lead</b>: un cliente potencial, una oportunidad de venta.<br>Juntos cuentan lo que hace el producto: <b style="font-weight:500">cada hola se convierte en una oportunidad</b>, que es justo la cola de entrada del CRM.</p></div>
+      <div class="caja"><h4>Cómo se presenta</h4><p style="font-size:14px;line-height:1.95">Lema: <b style="font-weight:500">«Cada hola, una oportunidad.»</b><br>Bajada: <b style="font-weight:500">CRM conversacional para WhatsApp</b>.<br>Respaldo: <b style="font-weight:500">by Prime Code</b>.<br><span class="gris chico">WhatsApp va en la bajada para describir, nunca en el nombre ni en el logo.</span></p></div>
+    </div>
+    <p class="chico gris" style="margin-top:14px">Pendiente antes de lanzar: revisar que estén libres el dominio (hilead.com / .pe), la marca en INDECOPI (clases 9 y 42) y, si vendes fuera, en USPTO, y los usuarios de redes. No pude verificarlo desde aquí.</p>
+  </section>
+
+  <!-- ═════════ 6. Logos ═════════ -->
+  <section id="logos">
+    <p class="eyebrow">06 · Logos</p>
+    <h2 class="h2">Tres símbolos <span class="acento">para Hilead</span></h2>
+    <p class="cuerpo gris">El mismo nombre y la misma paleta; cambia el símbolo. El nombre va en Poppins 500, «Hi» en pino y el punto final en verde vivo.</p>
+
+    <div class="propuesta">
+      <div class="top"><div><div class="letra">PROPUESTA A · EL SALUDO</div><h3>Globo con brote</h3></div><span class="chico gris">El «hi»: una conversación que empieza a crecer.</span></div>
+      <div class="logos">
+        <div class="lienzo" style="background:var(--niebla)"><div class="marca"><svg><use href="#logo-a"/></svg><div class="nom"><span style="color:var(--pino)">Hi</span>lead<span style="color:var(--viva)">.</span><small>by Prime Code</small></div></div></div>
+        <div class="lienzo" style="background:var(--abismo);--c1:#8DBE6E;--c2:#7F9870;--anillo:#0B2E2B"><div class="marca"><svg><use href="#logo-a"/></svg><div class="nom" style="color:#fff"><span style="color:var(--brote)">Hi</span>lead<span style="color:var(--viva)">.</span><small>by Prime Code</small></div></div></div>
+        <div class="lienzo app" style="background:var(--niebla)"><div class="ico" style="background:var(--pino);--c1:#fff;--c2:#8DBE6E;--anillo:#0E4F47"><svg><use href="#logo-a"/></svg></div><span class="chico gris">Ícono de app</span></div>
+      </div>
+      <div class="concepto"><p><b style="font-weight:500">Concepto.</b> Un globo de conversación en línea con una hoja adentro y el punto vivo de «mensaje nuevo». Representa el «Hi».</p><p><b style="font-weight:500">Cuándo elegirlo.</b> Si quieres que se entienda al instante que es un producto de chat.</p></div>
+    </div>
+
+    <div class="propuesta">
+      <div class="puntos" style="position:absolute;right:24px;bottom:20px;width:130px;height:60px"></div>
+      <div class="top"><div><div class="letra">PROPUESTA B · EL EMBUDO</div><h3>Rama que se angosta</h3></div><span class="rec">Recomendada</span></div>
+      <div class="logos">
+        <div class="lienzo" style="background:var(--niebla)"><div class="marca"><svg><use href="#logo-b"/></svg><div class="nom"><span style="color:var(--pino)">Hi</span>lead<span style="color:var(--viva)">.</span><small>CRM conversacional</small></div></div></div>
+        <div class="lienzo" style="background:var(--abismo);--c1:#8DBE6E;--c2:#7F9870;--c3:#4FA640;--c4:#fff"><div class="marca"><svg><use href="#logo-b"/></svg><div class="nom" style="color:#fff"><span style="color:var(--brote)">Hi</span>lead<span style="color:var(--viva)">.</span><small>CRM conversacional</small></div></div></div>
+        <div class="lienzo app" style="background:var(--niebla)"><div class="ico" style="background:var(--pino);--c1:#fff;--c2:#BFD9AE;--c3:#8DBE6E;--c4:#4FA640"><svg><use href="#logo-b"/></svg></div><span class="chico gris">Ícono de app</span></div>
+      </div>
+      <div class="concepto"><p><b style="font-weight:500">Concepto.</b> Una rama cuyas hojas se achican hacia abajo: un <b style="font-weight:500">embudo</b>. Arriba entran muchos «hola» y abajo queda el punto vivo: el <b style="font-weight:500">lead</b> que se convierte en venta. Cuenta el nombre completo.</p><p><b style="font-weight:500">Por qué la recomiendo.</b> Une tus referencias (hojas) con lo que hace el producto (embudos del CRM) y con el significado de Hilead.</p></div>
+    </div>
+
+    <div class="propuesta">
+      <div class="top"><div><div class="letra">PROPUESTA C · EL MONOGRAMA</div><h3>«h» que brota</h3></div><span class="chico gris">La inicial de Hilead con una hoja nueva.</span></div>
+      <div class="logos">
+        <div class="lienzo" style="background:var(--niebla)"><div class="marca"><svg><use href="#logo-c"/></svg><div class="nom"><span style="color:var(--pino)">Hi</span>lead<span style="color:var(--viva)">.</span><small>by Prime Code</small></div></div></div>
+        <div class="lienzo" style="background:var(--abismo);--c1:#8DBE6E;--c2:#4FA640;--c4:#fff"><div class="marca"><svg><use href="#logo-c"/></svg><div class="nom" style="color:#fff"><span style="color:var(--brote)">Hi</span>lead<span style="color:var(--viva)">.</span><small>by Prime Code</small></div></div></div>
+        <div class="lienzo app" style="background:var(--niebla)"><div class="ico" style="background:var(--pino);--c1:#fff;--c2:#8DBE6E;--c4:#8DBE6E"><svg><use href="#logo-c"/></svg></div><span class="chico gris">Ícono de app</span></div>
+      </div>
+      <div class="concepto"><p><b style="font-weight:500">Concepto.</b> La «h» de Hilead con una hoja que brota y el punto vivo del lead. Es el más propio: no se parece a ningún ícono de chat.</p><p><b style="font-weight:500">Cuándo elegirlo.</b> Si quieres un ícono de app muy reconocible y que funcione en tamaño pequeño, como en el favicon.</p></div>
+    </div>
+  </section>
+  <!-- ═════════ 7. En la app ═════════ -->
+  <section id="app">
+    <p class="eyebrow">07 · Aplicado a la app</p>
+    <h2 class="h2">Así se vería <span class="acento">el CRM</span></h2>
+    <div class="ui">
+      <div class="lado">
+        <div class="marca" style="gap:8px;margin:0 6px 22px"><svg style="width:26px;height:26px"><use href="#logo-b"/></svg><span style="font-size:16px;font-weight:500"><span style="color:var(--pino)">Hi</span>lead<span style="color:var(--viva)">.</span></span></div>
+        <div class="it"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Chat</div>
+        <div class="it on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 7v7M12 7v4M16 7v10"/></svg>CRM</div>
+        <div class="it"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/></svg>Equipo</div>
+        <div class="it"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>Dispositivos</div>
+      </div>
+      <div class="main">
+        <div class="puntos" style="position:absolute;right:20px;top:18px;width:120px;height:60px"></div>
+        <p class="eyebrow" style="margin-bottom:8px">Embudo · Ventas</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+          <h3 style="margin:0;font-size:26px;font-weight:400">Casos de <span class="acento">esta semana</span></h3>
+          <div class="fila"><span class="btn" style="height:36px;padding:0 22px">Cola de entrada · 3</span><span class="btn solido" style="height:36px;padding:0 22px">Nuevo caso</span></div>
+        </div>
+        <div class="tabs" style="margin-top:18px"><span class="activa">Tablero</span><span style="color:var(--gris)">Lista</span><span style="color:var(--gris)">Reportes</span></div>
+        <div class="kanban">
+          <div class="col"><h5>Nuevo contacto <span class="gris">2</span></h5>
+            <div class="card"><div class="cod">VEN-0012</div><div class="t">Consulta sobre plan premium</div><div class="s">Pide precio para 5 usuarios y si incluye soporte.</div><span class="chip"><i></i>Clasificado por IA</span></div>
+            <div class="card"><div class="cod">VEN-0013</div><div class="t">Cotización para tienda</div><div class="s">Quiere 3 números y catálogo.</div></div>
+          </div>
+          <div class="col"><h5>Propuesta <span class="gris">1</span></h5>
+            <div class="card"><div class="cod">VEN-0009</div><div class="t">Plan empresa · Clínica</div><div class="s">Envió la propuesta el lunes.</div><p style="margin:8px 0 0;color:var(--pino);font-weight:500">S/ 1,200.00</p></div>
+          </div>
+          <div class="col"><h5>Ganado <span class="gris">1</span></h5>
+            <div class="card"><div class="cod">VEN-0004</div><div class="t">Plan básico · Panadería</div><span class="chip"><i></i>Ganado</span></div>
+          </div>
+        </div>
+        <svg class="rama" style="right:-20px;bottom:-40px;width:90px;height:120px;transform:rotate(-25deg);opacity:.85"><use href="#rama"/></svg>
+      </div>
+    </div>
+
+    <div class="oscuro" style="--c1:#8DBE6E;--c2:#7F9870;--c3:#4FA640;--c4:#fff">
+      <div><p class="eyebrow" style="color:var(--brote)">Modo oscuro</p><h3 style="margin:0;font-size:24px;font-weight:400">Fondo abismo, <span style="color:var(--brote);text-decoration:underline;text-underline-offset:6px">acento brote</span></h3><p class="chico" style="color:#9FB5B1;margin-top:10px;line-height:1.9">El pino no se lee sobre fondo oscuro: ahí el color de marca pasa a ser el brote, y las tarjetas suben un tono.</p></div>
+      <div class="card"><div class="cod">SOP-0003</div><div class="t">La app no abre desde ayer</div><div class="s">Entró por palabra clave «no funciona».</div><span class="chip" style="background:#0B2E2B;color:var(--brote)"><i></i>En atención</span></div>
+    </div>
+  </section>
+
+  <!-- ═════════ 8. Reglas ═════════ -->
+  <section id="reglas">
+    <p class="eyebrow">08 · Reglas</p>
+    <h2 class="h2">Para que <span class="acento">siempre se vea igual</span></h2>
+    <ul class="reglas">
+      <li><b style="font-weight:500">Un solo verde fuerte.</b> Texto y botones en pino; salvia, brote y verde vivo solo para hojas, círculos, puntos y estados.</li>
+      <li><b style="font-weight:500">Títulos en peso regular</b> con una sola frase en pino subrayada. Nunca dos acentos en el mismo título.</li>
+      <li><b style="font-weight:500">Decoración con medida:</b> máximo 3 detalles (puntos, círculos, rama) por pantalla, en bordes y esquinas, nunca detrás de texto.</li>
+      <li><b style="font-weight:500">Contraste verificado:</b> pino sobre niebla y blanco sobre pino pasan para texto normal. El gris claro de pestañas inactivas (#B3B5B7) no pasa: en la app usar el gris #5F6669.</li>
+      <li><b style="font-weight:500">Nunca</b> el verde de WhatsApp (#25D366), ni un teléfono dentro de un globo.</li>
+      <li><b style="font-weight:500">Siguiente paso:</b> elegir el logo; luego cambio la fuente de la app a Poppins, reemplazo los tokens <code>vino/cacao/crema</code> de <code>tailwind.config.js</code> y <code>app.css</code> por esta paleta, y exporto el logo a SVG/PNG para favicon y redes.</li>
+    </ul>
+  </section>
+
+</main>
+</body>
+</html>

@@ -17,3 +17,9 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
+
+// Webhook de la API de WhatsApp (sin sesión ni CSRF; se valida con el header X-Webhook-Secret).
+// Sin el límite de 60/min del grupo api: con mensajes y confirmaciones de entrega llegan muchos eventos.
+Route::post('/webhooks/whatsapp', App\Http\Controllers\WhatsappWebhookController::class)
+    ->withoutMiddleware('throttle:api')
+    ->name('webhooks.whatsapp');

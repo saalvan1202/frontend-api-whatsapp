@@ -1,9 +1,10 @@
 <script setup>
+import Cabecera from '@/Components/Cabecera.vue';
 import { computed, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import {
-    Send, Inbox, Smartphone, Users, MessagesSquare, RefreshCw, AlertTriangle,
+    Send, Inbox, Smartphone, MessagesSquare, RefreshCw, AlertTriangle,
     CheckCircle2, XCircle, Loader2, HelpCircle, ArrowUpRight, Plus, Trophy,
 } from 'lucide-vue-next';
 
@@ -108,37 +109,30 @@ const donutCenter = computed(() => {
     <Head title="Dashboard" />
 
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex items-center gap-3 min-w-0">
-                <h2 class="font-display font-bold text-xl text-ink truncate">Dashboard</h2>
-                <span v-if="actualizado" class="hidden md:inline text-xs text-ink/50">Actualizado {{ actualizado }}</span>
-            </div>
+        <template #cabecera>
+            <Cabecera
+                antetitulo="Dashboard · API WhatsApp"
+                titulo="Resumen de"
+                acento="tus dispositivos"
+                :descripcion="actualizado ? `Actualizado a las ${actualizado}.` : ''"
+            >
+                <button
+                    @click="refresh"
+                    :disabled="refreshing"
+                    class="inline-flex items-center gap-2 rounded-full border border-vino px-5 py-2 text-sm font-medium text-vino transition-colors hover:bg-vino-subtle disabled:opacity-60"
+                >
+                    <RefreshCw :class="['size-4', refreshing && 'animate-spin']" /> Actualizar
+                </button>
+                <Link
+                    :href="route('dispositivos')"
+                    class="inline-flex items-center gap-2 rounded-full bg-vino px-5 py-2 text-sm font-medium text-white shadow-cta transition-colors hover:bg-vino-hover"
+                >
+                    <Plus class="size-4" /> Nuevo dispositivo
+                </Link>
+            </Cabecera>
         </template>
 
         <div class="space-y-6">
-            <!-- Título + acciones -->
-            <div class="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                    <p class="text-xs font-semibold uppercase tracking-[0.18em] text-vino">API WhatsApp</p>
-                    <h1 class="font-display text-2xl sm:text-3xl font-bold text-ink">Resumen de tus dispositivos</h1>
-                </div>
-                <div class="flex items-center gap-2">
-                    <button
-                        @click="refresh"
-                        :disabled="refreshing"
-                        class="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-sm font-semibold text-ink hover:bg-surface transition-colors disabled:opacity-60"
-                    >
-                        <RefreshCw :class="['size-4', refreshing && 'animate-spin']" /> Actualizar
-                    </button>
-                    <Link
-                        :href="route('dispositivos')"
-                        class="inline-flex items-center gap-2 rounded-lg bg-celeste px-3.5 py-2 text-sm font-semibold text-cacao hover:bg-celeste-hover transition-colors"
-                    >
-                        <Plus class="size-4" /> Nuevo dispositivo
-                    </Link>
-                </div>
-            </div>
-
             <!-- API caída -->
             <div v-if="!apiOnline" class="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
                 <AlertTriangle class="size-5 shrink-0 mt-0.5" />
@@ -205,14 +199,14 @@ const donutCenter = computed(() => {
                             <p class="font-display text-lg font-bold text-ink">{{ fmt(stats.mensajes) }}</p>
                         </div>
                         <div class="rounded-xl bg-surface px-3 py-2.5">
-                            <p class="text-[11px] font-semibold text-ink/55">Enviados (histórico)</p>
+                            <p class="text-[11px] font-semibold text-ink/55">Enviados</p>
                             <p class="font-display text-lg font-bold text-ink">{{ fmt(stats.enviados) }}</p>
                         </div>
                     </div>
                 </div>
 
                 <!-- Dispositivo destacado (tarjeta oscura) -->
-                <div class="col-span-12 xl:col-span-4 relative overflow-hidden rounded-2xl bg-cacao p-6 text-crema shadow-navy dark:ring-1 dark:ring-white/10 dark:bg-[#140E0F]">
+                <div class="col-span-12 xl:col-span-4 relative overflow-hidden rounded-2xl bg-cacao p-6 text-crema shadow-navy dark:ring-1 dark:ring-white/10 dark:bg-[#071F1D]">
                     <img src="/images/brand/prime-code-icon-dark.png" alt="" aria-hidden="true"
                          class="pointer-events-none absolute -right-14 -top-10 w-44 opacity-[0.08]" />
                     <p class="font-display text-lg font-semibold">
@@ -237,7 +231,7 @@ const donutCenter = computed(() => {
                         </div>
                         <div class="mt-2 flex items-center gap-4 text-xs text-crema/70">
                             <span class="inline-flex items-center gap-1"><MessagesSquare class="size-3.5" /> {{ fmt(destacado.chats) }} chats</span>
-                            <span class="inline-flex items-center gap-1"><Users class="size-3.5" /> {{ fmt(destacado.contactos) }} contactos</span>
+                            <span class="inline-flex items-center gap-1"><Inbox class="size-3.5" /> {{ fmt(destacado.recibidos) }} recibidos</span>
                         </div>
                     </template>
                     <div v-else class="mt-6 flex items-center gap-3 text-sm text-crema/70">
@@ -252,7 +246,7 @@ const donutCenter = computed(() => {
                 <!-- Mis dispositivos -->
                 <div class="col-span-12 xl:col-span-7 rounded-2xl bg-card shadow-soft border border-border/60 flex flex-col">
                     <div class="flex items-center justify-between px-5 pt-5 pb-3">
-                        <h3 class="font-display text-lg font-bold text-ink">Mis dispositivos</h3>
+                        <h3 class="font-display text-lg text-ink font-medium">Mis dispositivos</h3>
                         <Link :href="route('dispositivos')" class="inline-flex items-center gap-1 text-xs font-semibold text-vino hover:underline">
                             Administrar <ArrowUpRight class="size-3.5" />
                         </Link>
@@ -302,7 +296,7 @@ const donutCenter = computed(() => {
                             </div>
 
                             <Link v-if="d.estado === 'close'" :href="route('dispositivos.conectar', d.instancia)"
-                                  class="rounded-lg bg-celeste px-3 py-1.5 text-xs font-semibold text-cacao hover:bg-celeste-hover transition-colors">
+                                  class="rounded-full bg-celeste px-3 py-1.5 text-xs font-semibold text-cacao hover:bg-celeste-hover transition-colors">
                                 Conectar
                             </Link>
                         </li>
@@ -318,7 +312,7 @@ const donutCenter = computed(() => {
                 <div class="col-span-12 xl:col-span-5 flex flex-col gap-5">
                     <!-- Dona -->
                     <div class="rounded-2xl bg-card p-5 shadow-soft border border-border/60">
-                        <h3 class="font-display text-lg font-bold text-ink">Mensajes por tipo</h3>
+                        <h3 class="font-display text-lg text-ink font-medium">Mensajes por tipo</h3>
                         <p class="text-xs text-ink/50">Histórico de todos tus dispositivos</p>
 
                         <div class="mt-4 flex flex-col sm:flex-row items-center gap-6">
@@ -354,18 +348,12 @@ const donutCenter = computed(() => {
                         </div>
                     </div>
 
-                    <!-- Contactos / Chats -->
-                    <div class="grid grid-cols-2 gap-5">
-                        <div class="relative overflow-hidden rounded-2xl bg-vino p-5 text-white shadow-cta">
-                            <Users class="absolute -right-3 -bottom-3 size-20 text-white/10" />
-                            <p class="text-xs font-semibold text-white/75">Contactos</p>
-                            <p class="mt-2 font-display text-3xl font-bold">{{ fmt(stats.contactos) }}</p>
-                        </div>
-                        <div class="relative overflow-hidden rounded-2xl bg-celeste p-5 text-cacao">
-                            <MessagesSquare class="absolute -right-3 -bottom-3 size-20 text-cacao/10" />
-                            <p class="text-xs font-semibold text-cacao/70">Chats</p>
-                            <p class="mt-2 font-display text-3xl font-bold">{{ fmt(stats.chats) }}</p>
-                        </div>
+                    <!-- Chats con mensajes desde la vinculación (los contactos se ven en el CRM) -->
+                    <div class="relative overflow-hidden rounded-2xl bg-celeste p-5 text-cacao">
+                        <MessagesSquare class="absolute -right-3 -bottom-3 size-20 text-cacao/10" />
+                        <p class="text-xs font-semibold text-cacao/70">Chats</p>
+                        <p class="mt-2 font-display text-3xl font-bold">{{ fmt(stats.chats) }}</p>
+                        <p class="mt-1 text-xs text-cacao/65">Con mensajes desde que se vinculó cada número.</p>
                     </div>
                 </div>
             </div>

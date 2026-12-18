@@ -1,7 +1,7 @@
 <template>
     <AuthenticatedLayout>
         <!-- <template #header>
-            <h2 class="font-bold text-2xl text-slate-900 leading-tight tracking-tight">Vincular Dispositivo</h2>
+            <h2 class="text-2xl text-slate-900 leading-tight tracking-[-0.01em] font-normal">Vincular Dispositivo</h2>
         </template> -->
 
         <div class="py-8 px-4 sm:px-6 lg:px-8">
@@ -10,7 +10,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-2">
                         <!-- Instructions Column -->
                         <div class="p-8 border-b md:border-b-0 md:border-r border-slate-100 bg-slate-50/30">
-                            <h3 class="text-xl font-bold text-slate-900 mb-6 flex items-center gap-2">
+                            <h3 class="text-xl text-slate-900 mb-6 flex items-center gap-2 font-medium">
                                 <Smartphone class="size-5 text-accent" />
 
                                 Pasos para conectar
@@ -75,7 +75,16 @@
                                 leave-from-class="opacity-100 scale-100"
                                 leave-to-class="opacity-0 scale-95"
                             >
-                                <div v-if="showQR" class="flex flex-col items-center">
+                                <div v-if="conectado" class="flex flex-col items-center text-center p-6">
+                                    <div class="w-20 h-20 bg-emerald-50 rounded-full flex items-center justify-center mb-4 border border-emerald-100">
+                                        <CheckCircle2 class="size-10 text-emerald-500" />
+                                    </div>
+                                    <h4 class="text-lg font-bold text-slate-900">¡Dispositivo conectado!</h4>
+                                    <p v-if="numero" class="text-sm text-slate-500 tabular-nums">+{{ numero }}</p>
+                                    <p class="text-sm text-slate-500 mt-2">Volviendo a tus dispositivos...</p>
+                                </div>
+
+                                <div v-else-if="showQR" class="flex flex-col items-center">
                                     <div class="relative p-4 bg-white border-4 border-slate-50 rounded-2xl shadow-xl shadow-slate-200/50" :class="{ 'opacity-50 pointer-events-none': isLoading }">
                                         <img 
                                             :src="currentQr.startsWith('data:') ? currentQr : `data:image/png;base64,${currentQr}`" 
@@ -97,13 +106,13 @@
                                     <div class="mt-8 flex flex-col items-center">
                                         <div class="flex items-center gap-3 bg-slate-50 px-4 py-2 rounded-full border border-slate-100">
                                             <div class="flex gap-1">
-                                                <div class="w-1.5 h-1.5 bg-prime-red rounded-full animate-pulse"></div>
-                                                <div class="w-1.5 h-1.5 bg-prime-red/60 rounded-full animate-pulse delay-75"></div>
-                                                <div class="w-1.5 h-1.5 bg-prime-red/30 rounded-full animate-pulse delay-150"></div>
+                                                <div class="w-1.5 h-1.5 bg-vino rounded-full animate-pulse"></div>
+                                                <div class="w-1.5 h-1.5 bg-vino/60 rounded-full animate-pulse delay-75"></div>
+                                                <div class="w-1.5 h-1.5 bg-vino/30 rounded-full animate-pulse delay-150"></div>
                                             </div>
                                             <span class="text-sm font-bold text-slate-700 tabular-nums">El código expira en {{ timer }}s</span>
                                         </div>
-                                        <button @click="generateNewQR" class="mt-4 text-xs font-bold text-prime-red hover:underline flex items-center gap-1.5" :disabled="isLoading">
+                                        <button @click="generateNewQR" class="mt-4 text-xs font-bold text-vino hover:underline flex items-center gap-1.5" :disabled="isLoading">
                                             <RefreshCw class="size-3" :class="{ 'animate-spin': isLoading }" />
                                             Actualizar ahora
                                         </button>
@@ -145,23 +154,29 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import LoadingSpinner from '@/Components/LoadingSpinner.vue';
-import { Smartphone, Info, RefreshCw, QrCode } from 'lucide-vue-next';
+import { Smartphone, Info, RefreshCw, QrCode, CheckCircle2 } from 'lucide-vue-next';
+import { router } from '@inertiajs/vue3';
 import axios from 'axios';
 
 const props = defineProps({
     instanceName: String,
     qr: String,
+    conectado: Boolean,
     error: String
 });
 
 const currentQr = ref(props.qr);
-const timer = ref(60); // Aumentado a 60s para dar más tiempo
+const QR_SEGUNDOS = 45; // La API (Baileys, qrTimeout) renueva el QR cada 45 s.
+const timer = ref(QR_SEGUNDOS);
 const showQR = ref(!!props.qr);
 const isLoading = ref(false);
+const conectado = ref(props.conectado);
+const numero = ref(null);
 let intervalId = null;
+let pollId = null;
 
 const startTimer = () => {
-    timer.value = 60;
+    timer.value = QR_SEGUNDOS;
     showQR.value = true;
     
     if (intervalId) clearInterval(intervalId);
@@ -180,9 +195,12 @@ const generateNewQR = async () => {
     isLoading.value = true;
     try {
         const response = await axios.get(route('dispositivos.qr', props.instanceName));
-        if (response.data.success && response.data.base64) {
+        if (response.data.conectado) {
+            marcarConectado();
+        } else if (response.data.success && response.data.base64) {
             currentQr.value = response.data.base64;
             startTimer();
+            startPolling();
         } else {
             showQR.value = false;
         }
@@ -194,9 +212,51 @@ const generateNewQR = async () => {
     }
 };
 
+const marcarConectado = () => {
+    conectado.value = true;
+    stopPolling();
+    if (intervalId) clearInterval(intervalId);
+    setTimeout(() => router.visit(route('dispositivos')), 2000);
+};
+
+// El webhook de la API guarda el estado de conexión y el último QR; aquí se consultan cada 3 s.
+// `silent`: no muestra el indicador global de carga.
+const checkEstado = async () => {
+    try {
+        const { data } = await axios.get(route('dispositivos.estado', props.instanceName), { silent: true });
+        if (data.estado === 'open') {
+            numero.value = data.numero;
+            marcarConectado();
+        } else if (data.estado === 'refused') {
+            // La API llegó al límite de QR: hay que generar uno nuevo a mano.
+            showQR.value = false;
+            stopPolling();
+        } else if (data.qr && data.qr !== currentQr.value) {
+            // La API manda un QR nuevo cada 45 s: se reemplaza sin avisar.
+            currentQr.value = data.qr;
+            startTimer();
+        }
+    } catch (err) {
+        console.error('Error consultando el estado:', err);
+    }
+};
+
+const startPolling = () => {
+    stopPolling();
+    pollId = setInterval(checkEstado, 3000);
+};
+
+const stopPolling = () => {
+    if (pollId) clearInterval(pollId);
+    pollId = null;
+};
+
 onMounted(() => {
-    if (props.qr) {
+    if (conectado.value) {
+        marcarConectado();
+    } else if (props.qr) {
         startTimer();
+        startPolling();
     } else {
         showQR.value = false;
     }
@@ -204,6 +264,7 @@ onMounted(() => {
 
 onUnmounted(() => {
     if (intervalId) clearInterval(intervalId);
+    stopPolling();
 });
 </script>
 

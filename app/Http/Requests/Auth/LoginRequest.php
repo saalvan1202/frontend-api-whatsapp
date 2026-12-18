@@ -27,7 +27,7 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            'email' => ['required', 'string', 'max:255'], // correo o nombre de usuario (p. ej. "admin")
             'password' => ['required', 'string'],
         ];
     }
@@ -41,7 +41,11 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        // Con "@" se busca por correo; si no, por nombre de usuario.
+        $login = trim((string) $this->input('email'));
+        $campo = str_contains($login, '@') ? 'email' : 'usuario';
+
+        if (! Auth::attempt([$campo => $login, 'password' => $this->input('password')], $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([

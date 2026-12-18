@@ -1,4 +1,5 @@
 <script setup>
+import Cabecera from '@/Components/Cabecera.vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
@@ -42,9 +43,10 @@ const FUENTES = [
     { id: 5, label: 'Oswald', css: "'Oswald', sans-serif" },
 ];
 const COLORES = [
-    { hex: '#7B1E2E', label: 'Rojo Vino' },
-    { hex: '#241A1C', label: 'Cacao Noche' },
-    { hex: '#D0485E', label: 'Vino Claro' },
+    { hex: '#0E4F47', label: 'Verde pino' },
+    { hex: '#0B2E2B', label: 'Abismo' },
+    { hex: '#4FA640', label: 'Hoja viva' },
+    { hex: '#7B1E2E', label: 'Vino' },
     { hex: '#1D4ED8', label: 'Azul' },
     { hex: '#0F766E', label: 'Verde azulado' },
     { hex: '#6D28D9', label: 'Morado' },
@@ -64,7 +66,7 @@ const form = useForm({
     instancia: inicial?.instancia ?? '',
     tipo: 'text',
     texto: '',
-    color_fondo: '#7B1E2E',
+    color_fondo: '#0E4F47',
     fuente: 0,
     origen: 'archivo',
     archivo: null,
@@ -220,7 +222,7 @@ function reutilizar(e) {
     setTimeout(() => {
         form.texto = e.texto ?? '';
         if (e.tipo === 'text') {
-            form.color_fondo = e.color_fondo ?? '#7B1E2E';
+            form.color_fondo = e.color_fondo ?? '#0E4F47';
             form.fuente = e.fuente ?? 0;
         } else if (e.archivo_propio) {
             form.origen = 'previo';
@@ -244,8 +246,8 @@ function reutilizar(e) {
     </Head>
 
     <AuthenticatedLayout>
-        <template #header>
-            <h2 class="font-display font-bold text-xl text-ink">Estados de WhatsApp</h2>
+        <template #cabecera>
+            <Cabecera antetitulo="API WhatsApp" titulo="Publica" acento="estados" descripcion="Texto, imagen, video o audio que verán tus contactos durante 24 horas." />
         </template>
 
         <div class="space-y-6">
@@ -296,9 +298,9 @@ function reutilizar(e) {
                 <div class="mx-auto flex size-14 items-center justify-center rounded-full bg-surface-2">
                     <Smartphone class="size-7 text-ink/50" />
                 </div>
-                <h3 class="mt-4 font-display text-lg font-bold text-ink">Necesitas un dispositivo conectado</h3>
+                <h3 class="mt-4 font-display text-lg text-ink font-medium">Necesitas un dispositivo conectado</h3>
                 <p class="mt-1 text-sm text-ink/60">Los estados se publican desde un WhatsApp vinculado. Conecta uno escaneando el código QR.</p>
-                <Link :href="route('dispositivos')" class="mt-5 inline-flex items-center gap-2 rounded-lg bg-celeste px-4 py-2 text-sm font-semibold text-cacao hover:bg-celeste-hover transition-colors">
+                <Link :href="route('dispositivos')" class="mt-5 inline-flex items-center gap-2 rounded-full bg-celeste px-4 py-2 text-sm font-semibold text-cacao hover:bg-celeste-hover transition-colors">
                     Ir a Dispositivos
                 </Link>
             </div>
@@ -308,7 +310,7 @@ function reutilizar(e) {
                 <form @submit.prevent="publicar" class="space-y-5">
                     <!-- 1. Dispositivo -->
                     <section class="rounded-2xl bg-card border border-border/60 shadow-soft p-5">
-                        <h3 class="flex items-center gap-2 font-display font-bold text-ink"><span class="paso">1</span> Dispositivo</h3>
+                        <h3 class="flex items-center gap-2 font-display text-ink font-medium"><span class="paso">1</span> Dispositivo</h3>
                         <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <label v-for="d in conectados" :key="d.instancia"
                                    :class="['flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition',
@@ -334,7 +336,7 @@ function reutilizar(e) {
 
                     <!-- 2. Contenido -->
                     <section class="rounded-2xl bg-card border border-border/60 shadow-soft p-5">
-                        <h3 class="flex items-center gap-2 font-display font-bold text-ink"><span class="paso">2</span> Contenido</h3>
+                        <h3 class="flex items-center gap-2 font-display text-ink font-medium"><span class="paso">2</span> Contenido</h3>
 
                         <div class="mt-4 grid grid-cols-4 gap-2 rounded-xl bg-surface p-1" role="tablist" aria-label="Tipo de estado">
                             <button v-for="t in TIPOS" :key="t.id" type="button" role="tab" :aria-selected="form.tipo === t.id"
@@ -457,7 +459,7 @@ function reutilizar(e) {
 
                     <!-- 3. Audiencia -->
                     <section class="rounded-2xl bg-card border border-border/60 shadow-soft p-5">
-                        <h3 class="flex items-center gap-2 font-display font-bold text-ink"><span class="paso">3</span> ¿Quién lo verá?</h3>
+                        <h3 class="flex items-center gap-2 font-display text-ink font-medium"><span class="paso">3</span> ¿Quién lo verá?</h3>
                         <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <label :class="['flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition', form.todos_contactos ? 'border-vino bg-vino-subtle ring-1 ring-vino' : 'border-border hover:bg-surface']">
                                 <input type="radio" class="sr-only" :value="true" v-model="form.todos_contactos" />
@@ -497,7 +499,7 @@ function reutilizar(e) {
                     <div class="flex flex-wrap items-center justify-end gap-3">
                         <p v-if="faltante" class="text-sm text-ink/55">{{ faltante }}</p>
                         <button type="submit" :disabled="!!faltante || form.processing"
-                                class="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-cta hover:bg-primary/90 transition disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">
+                                class="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-cta hover:bg-primary/90 transition disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">
                             <Loader2 v-if="form.processing" class="size-4 animate-spin" />
                             <Send v-else class="size-4" />
                             {{ form.processing ? 'Publicando…' : 'Publicar estado' }}
@@ -513,7 +515,7 @@ function reutilizar(e) {
 
                 <!-- Vista previa tipo celular -->
                 <aside class="xl:sticky xl:top-0 self-start">
-                    <p class="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-ink/50">Vista previa</p>
+                    <p class="antetitulo mb-3 !text-ink/50">Vista previa</p>
                     <div class="mx-auto w-full max-w-[320px] rounded-[2.2rem] border-[10px] border-cacao bg-cacao shadow-navy dark:border-black dark:bg-black">
                         <div class="relative aspect-[9/16] overflow-hidden rounded-[1.6rem]"
                              :style="{ background: form.tipo === 'text' ? form.color_fondo : '#000' }">
@@ -570,14 +572,14 @@ function reutilizar(e) {
             <section class="rounded-2xl bg-card border border-border/60 shadow-soft">
                 <div class="flex items-center gap-2 px-5 pt-5">
                     <History class="size-5 text-vino" />
-                    <h3 class="font-display text-lg font-bold text-ink">Publicados recientemente</h3>
+                    <h3 class="font-display text-lg text-ink font-medium">Publicados recientemente</h3>
                 </div>
                 <p v-if="!historial.length" class="px-5 pb-6 pt-2 text-sm text-ink/55">Todavía no has publicado estados.</p>
                 <ul v-else class="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
                     <li v-for="e in historial" :key="e.id" class="flex gap-3 rounded-xl border border-border/60 p-3">
                         <!-- miniatura -->
                         <div class="relative h-24 w-16 shrink-0 overflow-hidden rounded-lg"
-                             :style="{ background: e.tipo === 'text' ? e.color_fondo : '#241A1C' }">
+                             :style="{ background: e.tipo === 'text' ? e.color_fondo : '#0B2E2B' }">
                             <p v-if="e.tipo === 'text'" class="line-clamp-5 p-1.5 text-center text-[8px] leading-tight text-white">{{ e.texto }}</p>
                             <img v-else-if="e.tipo === 'image' && e.media" :src="e.media" alt="" class="h-full w-full object-cover" />
                             <div v-else class="flex h-full items-center justify-center text-white/70">

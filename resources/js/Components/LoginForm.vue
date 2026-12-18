@@ -30,11 +30,11 @@ const submit = () => {
   <form :class="cn('flex flex-col gap-6')" @submit.prevent="submit">
     <FieldGroup>
       <div class="flex flex-col items-center gap-1 text-center">
-        <h1 class="text-2xl font-bold text-prime-navy dark:text-white">
-          Inicia con tu cuenta
+        <h1 class="text-2xl text-ink font-normal">
+          Inicia con <span class="acento">tu cuenta</span>
         </h1>
-        <p class="text-prime-gray-text text-[13px] text-balance">
-          Accede a tu panel empresarial de Prime Code
+        <p class="text-ink/60 text-[13px] text-balance">
+          Accede a tu panel de Hilead
         </p>
       </div>
 
@@ -42,7 +42,7 @@ const submit = () => {
         <FieldLabel for="email">
           Usuario / Correo
         </FieldLabel>
-        <Input id="email" type="email" placeholder="usuario@primecode.io" required v-model="form.email" />
+        <Input id="email" type="text" autocomplete="username" placeholder="usuario@primecode.io o tu usuario" required v-model="form.email" />
       </Field>
 
       <Field>
@@ -52,7 +52,7 @@ const submit = () => {
           </FieldLabel>
           <a
             href="/forgot-password"
-            class="ml-auto text-xs text-prime-gray-text hover:text-prime-red transition-colors"
+            class="ml-auto text-xs text-ink/60 hover:text-vino transition-colors"
           >
             ¿Olvidaste tu contraseña?
           </a>
@@ -61,7 +61,7 @@ const submit = () => {
       </Field>
 
       <Field class="mt-2">
-        <Button type="submit" :disabled="form.processing" class="w-full bg-prime-navy hover:bg-prime-navy-soft text-white font-bold flex items-center justify-center gap-2">
+        <Button type="submit" :disabled="form.processing" class="w-full rounded-full bg-vino hover:bg-vino-hover text-vino-fg font-semibold flex items-center justify-center gap-2">
           <LoadingSpinner v-if="form.processing" size="sm" variant="white" inline />
           <span v-if="form.processing">Iniciando...</span>
           <span v-else>Iniciar Sesión</span>
@@ -69,7 +69,7 @@ const submit = () => {
       </Field>
     </FieldGroup>
   </form>
-  <Button  variant="destructive" @click="router.visit('/register')" class="mt-2 w-full bg-prime-red hover:bg-prime-red-soft text-white font-bold flex items-center justify-center gap-2">
+  <Button  variant="outline" @click="router.visit('/register')" class="mt-2 w-full rounded-full border-vino bg-transparent text-vino hover:bg-vino-subtle hover:text-vino font-semibold flex items-center justify-center gap-2">
     Registrarse
   </Button>
 </template>

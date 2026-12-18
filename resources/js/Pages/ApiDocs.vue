@@ -1,4 +1,5 @@
 <script setup>
+import Cabecera from '@/Components/Cabecera.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head } from '@inertiajs/vue3';
 import { ref, computed, reactive } from 'vue';
@@ -185,47 +186,41 @@ const quotedExample = `{
 <template>
     <Head title="Documentación API — WhatsApp" />
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex items-center gap-3">
-                <div class="w-8 h-8 rounded-lg bg-[#241A1C] flex items-center justify-center">
-                    <BookOpen class="w-4 h-4 text-[#86C1FF]" />
-                </div>
-                <h2 class="font-bold text-xl text-slate-900 tracking-tight">Documentación API</h2>
-                <span class="px-2 py-0.5 text-xs font-bold bg-vino/10 text-vino rounded-full border border-vino/20">v1.0</span>
-            </div>
+        <template #cabecera>
+            <Cabecera antetitulo="Recursos · v1.0" titulo="Documentación" acento="API" descripcion="Envía mensajes de WhatsApp desde tus sistemas con tus instancias conectadas." />
         </template>
 
-        <div class="flex gap-6 min-h-[calc(100vh-9rem)] relative pb-10">
+        <div class="flex gap-6 min-h-[calc(100vh-5rem)] relative pb-10">
 
             <!-- ══════════════ SIDEBAR ══════════════ -->
-            <aside class="w-60 shrink-0 sticky top-[4.5rem] self-start h-fit hidden lg:block">
+            <aside class="w-60 shrink-0 sticky top-6 self-start h-fit hidden lg:block">
                 <nav class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-                    <div class="px-4 py-3 border-b border-gray-100 bg-[#241A1C]">
-                        <span class="text-xs font-bold text-[#86C1FF] tracking-widest uppercase">Endpoints</span>
+                    <div class="px-4 py-3 border-b border-gray-100 bg-[#0B2E2B]">
+                        <span class="text-[11px] font-medium text-[#8DBE6E] uppercase tracking-[0.32em]">Endpoints</span>
                     </div>
                     <div class="p-2">
                         <button
                             v-for="s in sections" :key="s.id"
                             @click="activeSection = s.id"
                             :class="['w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 text-left',
-                                activeSection === s.id ? 'bg-[#241A1C] text-white shadow-sm' : 'text-slate-600 hover:bg-gray-50 hover:text-slate-900']"
+                                activeSection === s.id ? 'bg-[#0B2E2B] text-white shadow-sm' : 'text-slate-600 hover:bg-gray-50 hover:text-slate-900']"
                         >
-                            <component :is="s.icon" :class="['w-4 h-4 shrink-0', activeSection === s.id ? 'text-[#86C1FF]' : 'text-slate-400']" />
+                            <component :is="s.icon" :class="['w-4 h-4 shrink-0', activeSection === s.id ? 'text-[#8DBE6E]' : 'text-slate-400']" />
                             <span>{{ s.label }}</span>
-                            <ChevronRight v-if="activeSection === s.id" class="w-3 h-3 ml-auto text-[#86C1FF]" />
+                            <ChevronRight v-if="activeSection === s.id" class="w-3 h-3 ml-auto text-[#8DBE6E]" />
                         </button>
                     </div>
                     <div class="px-3 pb-3">
                         <button @click="testerOpen = !testerOpen"
-                            class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-bold text-cacao bg-celeste hover:bg-celeste-hover transition-all shadow-md shadow-celeste/20">
+                            class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-full text-sm font-bold text-cacao bg-celeste hover:bg-celeste-hover transition-all shadow-md shadow-celeste/20">
                             <Play class="w-4 h-4" /> Probar Ahora
                         </button>
                     </div>
                 </nav>
                 <div class="mt-4 bg-white rounded-2xl border border-gray-200 shadow-sm p-4">
                     <p class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Base URL</p>
-                    <div class="flex items-center gap-2 bg-[#241A1C] rounded-lg px-3 py-2">
-                        <Globe class="w-3.5 h-3.5 text-[#86C1FF] shrink-0" />
+                    <div class="flex items-center gap-2 bg-[#0B2E2B] rounded-lg px-3 py-2">
+                        <Globe class="w-3.5 h-3.5 text-[#8DBE6E] shrink-0" />
                         <code class="text-[10px] text-green-400 font-mono break-all">https://api-whatsapp.prime-code.net</code>
                     </div>
                 </div>
@@ -235,13 +230,13 @@ const quotedExample = `{
             <main class="flex-1 min-w-0 space-y-6">
 
                 <!-- Live Tester Panel -->
-                <div v-if="testerOpen" class="bg-[#241A1C] rounded-2xl border border-white/10 shadow-2xl overflow-hidden">
+                <div v-if="testerOpen" class="bg-[#0B2E2B] rounded-2xl border border-white/10 shadow-2xl overflow-hidden">
                     <div class="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-white/5">
                         <div class="flex items-center gap-3">
-                            <div class="w-8 h-8 rounded-lg bg-[#86C1FF]/20 flex items-center justify-center">
-                                <Terminal class="w-4 h-4 text-[#86C1FF]" />
+                            <div class="w-8 h-8 rounded-lg bg-[#8DBE6E]/20 flex items-center justify-center">
+                                <Terminal class="w-4 h-4 text-[#8DBE6E]" />
                             </div>
-                            <h3 class="font-bold text-white">Probador de API en Vivo</h3>
+                            <h3 class="text-white font-medium">Probador de API en Vivo</h3>
                         </div>
                         <button @click="testerOpen = false" class="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition-colors">
                             <X class="w-4 h-4" />
@@ -250,32 +245,32 @@ const quotedExample = `{
                     <div class="p-6 grid lg:grid-cols-2 gap-6">
                         <!-- Form -->
                         <div class="space-y-4">
-                            <p class="text-xs font-bold text-[#86C1FF] uppercase tracking-widest">Configurar Petición</p>
+                            <p class="text-[11px] font-medium text-[#8DBE6E] uppercase tracking-[0.32em]">Configurar Petición</p>
                             <div>
                                 <label class="block text-xs font-semibold text-gray-400 mb-1.5">Endpoint</label>
-                                <select v-model="tester.endpoint" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono focus:border-[#86C1FF]/60 focus:outline-none transition-colors">
+                                <select v-model="tester.endpoint" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono focus:border-[#8DBE6E]/60 focus:outline-none transition-colors">
                                     <option v-for="opt in endpointOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
                                 </select>
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-gray-400 mb-1.5">instanceName <span class="text-red-400">*</span></label>
-                                <input v-model="tester.instanceName" list="mis-instancias" placeholder="Elige uno de tus dispositivos" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono placeholder-gray-600 focus:border-[#86C1FF]/60 focus:outline-none transition-colors" />
+                                <input v-model="tester.instanceName" list="mis-instancias" placeholder="Elige uno de tus dispositivos" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono placeholder-gray-600 focus:border-[#8DBE6E]/60 focus:outline-none transition-colors" />
                                 <datalist id="mis-instancias">
                                     <option v-for="i in instances" :key="i.instancia" :value="i.instancia">{{ i.nombre }}</option>
                                 </datalist>
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-gray-400 mb-1.5">number <span class="text-red-400">*</span></label>
-                                <input v-model="tester.number" placeholder="5219991234567" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono placeholder-gray-600 focus:border-[#86C1FF]/60 focus:outline-none transition-colors" />
+                                <input v-model="tester.number" placeholder="5219991234567" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono placeholder-gray-600 focus:border-[#8DBE6E]/60 focus:outline-none transition-colors" />
                             </div>
 
                             <template v-if="tester.endpoint === 'sendText'">
                                 <div>
                                     <label class="block text-xs font-semibold text-gray-400 mb-1.5">text <span class="text-red-400">*</span></label>
-                                    <textarea v-model="tester.text" rows="3" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono placeholder-gray-600 focus:border-[#86C1FF]/60 focus:outline-none transition-colors resize-none" />
+                                    <textarea v-model="tester.text" rows="3" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono placeholder-gray-600 focus:border-[#8DBE6E]/60 focus:outline-none transition-colors resize-none" />
                                 </div>
                                 <label class="flex items-center gap-2 cursor-pointer">
-                                    <input type="checkbox" v-model="tester.linkPreview" class="accent-[#86C1FF] w-4 h-4" />
+                                    <input type="checkbox" v-model="tester.linkPreview" class="accent-[#8DBE6E] w-4 h-4" />
                                     <span class="text-sm text-gray-300">linkPreview</span>
                                 </label>
                             </template>
@@ -283,41 +278,41 @@ const quotedExample = `{
                             <template v-if="tester.endpoint === 'sendMedia'">
                                 <div>
                                     <label class="block text-xs font-semibold text-gray-400 mb-1.5">mediatype <span class="text-red-400">*</span></label>
-                                    <select v-model="tester.mediatype" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono focus:border-[#86C1FF]/60 focus:outline-none transition-colors">
+                                    <select v-model="tester.mediatype" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono focus:border-[#8DBE6E]/60 focus:outline-none transition-colors">
                                         <option v-for="mt in mediatypeOptions" :key="mt" :value="mt">{{ mt }}</option>
                                     </select>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-gray-400 mb-1.5">media (URL o base64) <span class="text-red-400">*</span></label>
-                                    <input v-model="tester.media" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono placeholder-gray-600 focus:border-[#86C1FF]/60 focus:outline-none transition-colors" />
+                                    <input v-model="tester.media" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono placeholder-gray-600 focus:border-[#8DBE6E]/60 focus:outline-none transition-colors" />
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-gray-400 mb-1.5">caption</label>
-                                    <input v-model="tester.caption" placeholder="Descripción opcional" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono placeholder-gray-600 focus:border-[#86C1FF]/60 focus:outline-none transition-colors" />
+                                    <input v-model="tester.caption" placeholder="Descripción opcional" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono placeholder-gray-600 focus:border-[#8DBE6E]/60 focus:outline-none transition-colors" />
                                 </div>
                                 <div v-if="tester.mediatype === 'document'">
                                     <label class="block text-xs font-semibold text-gray-400 mb-1.5">fileName</label>
-                                    <input v-model="tester.fileName" placeholder="archivo.pdf" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono placeholder-gray-600 focus:border-[#86C1FF]/60 focus:outline-none transition-colors" />
+                                    <input v-model="tester.fileName" placeholder="archivo.pdf" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono placeholder-gray-600 focus:border-[#8DBE6E]/60 focus:outline-none transition-colors" />
                                 </div>
                             </template>
 
                             <template v-if="tester.endpoint === 'sendWhatsAppAudio'">
                                 <div>
                                     <label class="block text-xs font-semibold text-gray-400 mb-1.5">audio (URL o base64) <span class="text-red-400">*</span></label>
-                                    <input v-model="tester.audio" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono placeholder-gray-600 focus:border-[#86C1FF]/60 focus:outline-none transition-colors" />
+                                    <input v-model="tester.audio" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono placeholder-gray-600 focus:border-[#8DBE6E]/60 focus:outline-none transition-colors" />
                                 </div>
                             </template>
 
                             <template v-if="tester.endpoint === 'sendSticker'">
                                 <div>
                                     <label class="block text-xs font-semibold text-gray-400 mb-1.5">sticker (URL o base64) <span class="text-red-400">*</span></label>
-                                    <input v-model="tester.sticker" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono placeholder-gray-600 focus:border-[#86C1FF]/60 focus:outline-none transition-colors" />
+                                    <input v-model="tester.sticker" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono placeholder-gray-600 focus:border-[#8DBE6E]/60 focus:outline-none transition-colors" />
                                 </div>
                             </template>
 
                             <div>
                                 <label class="block text-xs font-semibold text-gray-400 mb-1.5">delay (ms)</label>
-                                <input type="number" v-model="tester.delay" min="0" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono focus:border-[#86C1FF]/60 focus:outline-none transition-colors" />
+                                <input type="number" v-model="tester.delay" min="0" class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white font-mono focus:border-[#8DBE6E]/60 focus:outline-none transition-colors" />
                             </div>
 
                             <button @click="runTest" :disabled="testerLoading"
@@ -330,7 +325,7 @@ const quotedExample = `{
 
                         <!-- cURL + Response -->
                         <div class="space-y-4">
-                            <p class="text-xs font-bold text-[#86C1FF] uppercase tracking-widest">Vista Previa / Respuesta</p>
+                            <p class="text-[11px] font-medium text-[#8DBE6E] uppercase tracking-[0.32em]">Vista Previa / Respuesta</p>
                             <div class="relative">
                                 <div class="flex items-center justify-between bg-white/5 px-4 py-2 rounded-t-xl border border-white/10 border-b-0">
                                     <span class="text-xs font-semibold text-gray-400 font-mono">cURL</span>
@@ -360,13 +355,13 @@ const quotedExample = `{
 
                 <!-- ══════ OVERVIEW ══════ -->
                 <section v-if="activeSection === 'overview'" class="space-y-6">
-                    <div class="relative bg-gradient-to-br from-[#241A1C] via-[#3A2B2E] to-[#160F11] rounded-2xl p-8 overflow-hidden shadow-xl border border-white/10">
-                        <div class="absolute -top-16 -right-16 w-64 h-64 bg-[#86C1FF]/10 rounded-full blur-3xl pointer-events-none"></div>
+                    <div class="relative bg-gradient-to-br from-[#0B2E2B] via-[#123A36] to-[#071F1D] rounded-2xl p-8 overflow-hidden shadow-xl border border-white/10">
+                        <div class="absolute -top-16 -right-16 w-64 h-64 bg-[#8DBE6E]/10 rounded-full blur-3xl pointer-events-none"></div>
                         <div class="relative z-10">
-                            <span class="inline-flex items-center gap-2 px-3 py-1 bg-[#86C1FF]/20 text-[#86C1FF] text-xs font-bold rounded-full border border-[#86C1FF]/30 mb-5">
+                            <span class="inline-flex items-center gap-2 px-3 py-1 bg-[#8DBE6E]/20 text-[#8DBE6E] text-xs font-bold rounded-full border border-[#8DBE6E]/30 mb-5">
                                 <Zap class="w-3 h-3" /> API Reference v1.0
                             </span>
-                            <h1 class="text-3xl font-extrabold text-white mb-3 tracking-tight">WhatsApp Messaging API</h1>
+                            <h1 class="text-3xl text-white mb-3 tracking-[-0.01em] font-normal">WhatsApp Messaging API</h1>
                             <p class="text-gray-300 text-base leading-relaxed max-w-2xl">
                                 API REST para enviar mensajes de WhatsApp desde tus instancias conectadas. Soporta texto enriquecido, medios (imagen, video, documento), audio como nota de voz y stickers.
                             </p>
@@ -376,11 +371,11 @@ const quotedExample = `{
                     <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div v-for="s in sections.slice(1,5)" :key="s.id"
                             @click="activeSection = s.id"
-                            class="group bg-white rounded-2xl border border-gray-200 shadow-sm p-5 cursor-pointer hover:border-[#241A1C]/30 hover:shadow-md transition-all duration-200">
-                            <div class="w-10 h-10 rounded-xl bg-[#241A1C]/5 flex items-center justify-center mb-4 group-hover:bg-[#241A1C] transition-colors">
-                                <component :is="s.icon" class="w-5 h-5 text-[#241A1C] group-hover:text-[#86C1FF] transition-colors" />
+                            class="group bg-white rounded-2xl border border-gray-200 shadow-sm p-5 cursor-pointer hover:border-[#0B2E2B]/30 hover:shadow-md transition-all duration-200">
+                            <div class="w-10 h-10 rounded-xl bg-vino-subtle flex items-center justify-center mb-4 group-hover:bg-[#0B2E2B] transition-colors">
+                                <component :is="s.icon" class="w-5 h-5 text-vino group-hover:text-[#8DBE6E] transition-colors" />
                             </div>
-                            <h3 class="font-bold text-slate-900 text-sm mb-1">{{ s.label }}</h3>
+                            <h3 class="text-slate-900 text-sm mb-1 font-medium">{{ s.label }}</h3>
                             <div class="flex items-center gap-1 text-xs text-vino font-semibold mt-2">
                                 <span>Ver docs</span><ChevronRight class="w-3 h-3" />
                             </div>
@@ -391,10 +386,10 @@ const quotedExample = `{
                         <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
                             <div class="flex items-center gap-3 mb-4">
                                 <div class="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center"><Hash class="w-5 h-5 text-blue-600" /></div>
-                                <h3 class="font-bold text-slate-900">Formato de número</h3>
+                                <h3 class="text-slate-900 font-medium">Formato de número</h3>
                             </div>
                             <p class="text-sm text-slate-500 leading-relaxed mb-4">El campo <code class="bg-slate-100 px-1.5 py-0.5 rounded text-xs font-mono text-slate-700">number</code> debe incluir el código de país completo, sin <code>+</code> ni espacios.</p>
-                            <div class="bg-[#241A1C] rounded-xl p-4">
+                            <div class="bg-[#0B2E2B] rounded-xl p-4">
                                 <p class="text-xs text-gray-400 mb-2 font-mono">// ✅ Correcto</p>
                                 <code class="text-green-400 text-sm font-mono">"number": "5219991234567"</code>
                                 <p class="text-xs text-gray-400 mt-3 mb-2 font-mono">// ❌ Incorrecto</p>
@@ -404,16 +399,16 @@ const quotedExample = `{
                         <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
                             <div class="flex items-center gap-3 mb-4">
                                 <div class="w-9 h-9 rounded-xl bg-vino-subtle flex items-center justify-center"><FileText class="w-5 h-5 text-vino" /></div>
-                                <h3 class="font-bold text-slate-900">Headers requeridos</h3>
+                                <h3 class="text-slate-900 font-medium">Headers requeridos</h3>
                             </div>
                             <p class="text-sm text-slate-500 leading-relaxed mb-4">Todas las peticiones deben incluir el header <code class="bg-slate-100 px-1.5 py-0.5 rounded text-xs font-mono">Content-Type</code>.</p>
-                            <div class="bg-[#241A1C] rounded-xl p-4 space-y-2">
+                            <div class="bg-[#0B2E2B] rounded-xl p-4 space-y-2">
                                 <div class="flex items-center gap-3">
-                                    <code class="text-[#86C1FF] text-xs font-mono">Content-Type:</code>
+                                    <code class="text-[#8DBE6E] text-xs font-mono">Content-Type:</code>
                                     <code class="text-green-400 text-xs font-mono">application/json</code>
                                 </div>
                                 <div class="flex items-center gap-3">
-                                    <code class="text-[#86C1FF] text-xs font-mono">Accept:</code>
+                                    <code class="text-[#8DBE6E] text-xs font-mono">Accept:</code>
                                     <code class="text-green-400 text-xs font-mono">application/json</code>
                                 </div>
                             </div>
@@ -423,7 +418,7 @@ const quotedExample = `{
                     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
                         <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-3">
                             <Terminal class="w-4 h-4 text-vino" />
-                            <h3 class="font-bold text-slate-900">Referencia Rápida de Endpoints</h3>
+                            <h3 class="text-slate-900 font-medium">Referencia Rápida de Endpoints</h3>
                         </div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-sm">
@@ -465,7 +460,7 @@ const quotedExample = `{
                     <div class="flex items-start gap-4">
                         <div class="w-12 h-12 rounded-2xl bg-blue-100 flex items-center justify-center shrink-0"><MessageSquare class="w-6 h-6 text-blue-600" /></div>
                         <div>
-                            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Enviar Texto</h2>
+                            <h2 class="text-2xl text-slate-900 tracking-[-0.01em] font-normal">Enviar Texto</h2>
                             <p class="text-slate-500 text-sm mt-1">Envía un mensaje de texto plano o enriquecido con menciones y previsualización de links.</p>
                         </div>
                     </div>
@@ -478,7 +473,7 @@ const quotedExample = `{
                     </div>
 
                     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50"><h3 class="font-bold text-slate-800 text-sm">Parámetros del Body</h3></div>
+                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50"><h3 class="text-slate-800 text-sm font-medium">Parámetros del Body</h3></div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-sm">
                                 <thead class="bg-gray-50 border-b border-gray-100">
@@ -506,7 +501,7 @@ const quotedExample = `{
 
                     <div class="grid md:grid-cols-2 gap-5">
                         <div v-for="[key, label] in [['minimal','Mínimo requerido'],['full','Ejemplo completo']]" :key="key"
-                            class="bg-[#241A1C] rounded-2xl overflow-hidden border border-white/10 shadow-lg">
+                            class="bg-[#0B2E2B] rounded-2xl overflow-hidden border border-white/10 shadow-lg">
                             <div class="flex items-center justify-between px-5 py-3 border-b border-white/10 bg-white/5">
                                 <span class="text-xs font-bold text-gray-400">{{ label }}</span>
                                 <button @click="copyCode('text-'+key, examples.sendText[key])" class="flex items-center gap-1 text-xs text-gray-500 hover:text-white transition-colors">
@@ -532,7 +527,7 @@ const quotedExample = `{
                     <div class="flex items-start gap-4">
                         <div class="w-12 h-12 rounded-2xl bg-purple-100 flex items-center justify-center shrink-0"><Video class="w-6 h-6 text-purple-600" /></div>
                         <div>
-                            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Enviar Media</h2>
+                            <h2 class="text-2xl text-slate-900 tracking-[-0.01em] font-normal">Enviar Media</h2>
                             <p class="text-slate-500 text-sm mt-1">Envía imágenes, videos, documentos o audio con caption. Acepta URLs públicas o base64.</p>
                         </div>
                     </div>
@@ -547,13 +542,13 @@ const quotedExample = `{
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                         <div v-for="[mt, exts] in [['image','jpg, png, webp'],['video','mp4, mov'],['document','pdf, docx, xlsx'],['audio','mp3, ogg, wav']]" :key="mt"
                             class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 text-center">
-                            <span class="text-xs font-mono font-bold text-[#241A1C] bg-[#241A1C]/5 px-2 py-1 rounded-lg block mb-2">{{ mt }}</span>
+                            <span class="text-xs font-mono font-bold text-vino bg-vino-subtle px-2 py-1 rounded-lg block mb-2">{{ mt }}</span>
                             <p class="text-[11px] text-gray-400">{{ exts }}</p>
                         </div>
                     </div>
 
                     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50"><h3 class="font-bold text-slate-800 text-sm">Parámetros del Body</h3></div>
+                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50"><h3 class="text-slate-800 text-sm font-medium">Parámetros del Body</h3></div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-sm">
                                 <thead class="bg-gray-50 border-b border-gray-100">
@@ -581,7 +576,7 @@ const quotedExample = `{
 
                     <div class="grid md:grid-cols-2 gap-5">
                         <div v-for="[key, label] in [['image','Imagen'],['video','Video'],['document','Documento'],['base64','Base64 (documento)']]" :key="key"
-                            class="bg-[#241A1C] rounded-2xl overflow-hidden border border-white/10 shadow-lg">
+                            class="bg-[#0B2E2B] rounded-2xl overflow-hidden border border-white/10 shadow-lg">
                             <div class="flex items-center justify-between px-5 py-3 border-b border-white/10 bg-white/5">
                                 <span class="text-xs font-bold text-gray-400">{{ label }}</span>
                                 <button @click="copyCode('media-'+key, examples.sendMedia[key])" class="flex items-center gap-1 text-xs text-gray-500 hover:text-white transition-colors">
@@ -615,7 +610,7 @@ const quotedExample = `{
                     <div class="flex items-start gap-4">
                         <div class="w-12 h-12 rounded-2xl bg-red-100 flex items-center justify-center shrink-0"><Mic class="w-6 h-6 text-red-500" /></div>
                         <div>
-                            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Enviar Audio (Nota de Voz)</h2>
+                            <h2 class="text-2xl text-slate-900 tracking-[-0.01em] font-normal">Enviar Audio (Nota de Voz)</h2>
                             <p class="text-slate-500 text-sm mt-1">Envía audio que aparece como nota de voz en WhatsApp. Soporta URL, base64 o multipart.</p>
                         </div>
                     </div>
@@ -628,7 +623,7 @@ const quotedExample = `{
                     </div>
 
                     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50"><h3 class="font-bold text-slate-800 text-sm">Parámetros del Body</h3></div>
+                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50"><h3 class="text-slate-800 text-sm font-medium">Parámetros del Body</h3></div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-sm">
                                 <thead class="bg-gray-50 border-b border-gray-100">
@@ -656,7 +651,7 @@ const quotedExample = `{
 
                     <div class="grid md:grid-cols-2 gap-5">
                         <div v-for="[key, label] in [['url','Por URL'],['base64','Por base64']]" :key="key"
-                            class="bg-[#241A1C] rounded-2xl overflow-hidden border border-white/10 shadow-lg">
+                            class="bg-[#0B2E2B] rounded-2xl overflow-hidden border border-white/10 shadow-lg">
                             <div class="flex items-center justify-between px-5 py-3 border-b border-white/10 bg-white/5">
                                 <span class="text-xs font-bold text-gray-400">{{ label }}</span>
                                 <button @click="copyCode('audio-'+key, examples.sendAudio[key])" class="flex items-center gap-1 text-xs text-gray-500 hover:text-white transition-colors">
@@ -681,7 +676,7 @@ const quotedExample = `{
                     <div class="flex items-start gap-4">
                         <div class="w-12 h-12 rounded-2xl bg-yellow-100 flex items-center justify-center shrink-0"><Smile class="w-6 h-6 text-yellow-500" /></div>
                         <div>
-                            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Enviar Sticker</h2>
+                            <h2 class="text-2xl text-slate-900 tracking-[-0.01em] font-normal">Enviar Sticker</h2>
                             <p class="text-slate-500 text-sm mt-1">Envía un sticker animado o estático. El archivo debe estar en formato <strong>WebP</strong>.</p>
                         </div>
                     </div>
@@ -694,7 +689,7 @@ const quotedExample = `{
                     </div>
 
                     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50"><h3 class="font-bold text-slate-800 text-sm">Parámetros del Body</h3></div>
+                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50"><h3 class="text-slate-800 text-sm font-medium">Parámetros del Body</h3></div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-sm">
                                 <thead class="bg-gray-50 border-b border-gray-100">
@@ -722,7 +717,7 @@ const quotedExample = `{
 
                     <div class="grid md:grid-cols-2 gap-5">
                         <div v-for="[key, label] in [['minimal','Básico'],['quoted','Con cita']]" :key="key"
-                            class="bg-[#241A1C] rounded-2xl overflow-hidden border border-white/10 shadow-lg">
+                            class="bg-[#0B2E2B] rounded-2xl overflow-hidden border border-white/10 shadow-lg">
                             <div class="flex items-center justify-between px-5 py-3 border-b border-white/10 bg-white/5">
                                 <span class="text-xs font-bold text-gray-400">{{ label }}</span>
                                 <button @click="copyCode('sticker-'+key, examples.sendSticker[key])" class="flex items-center gap-1 text-xs text-gray-500 hover:text-white transition-colors">
@@ -745,9 +740,9 @@ const quotedExample = `{
                 <!-- ══════ Attributes ══════ -->
                 <section v-if="activeSection === 'attributes'" class="space-y-6">
                     <div class="flex items-start gap-4">
-                        <div class="w-12 h-12 rounded-2xl bg-[#241A1C]/10 flex items-center justify-center shrink-0"><Settings class="w-6 h-6 text-[#241A1C]" /></div>
+                        <div class="w-12 h-12 rounded-2xl bg-vino-subtle flex items-center justify-center shrink-0"><Settings class="w-6 h-6 text-vino" /></div>
                         <div>
-                            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Atributos Comunes</h2>
+                            <h2 class="text-2xl text-slate-900 tracking-[-0.01em] font-normal">Atributos Comunes</h2>
                             <p class="text-slate-500 text-sm mt-1">Campos opcionales disponibles en todos los endpoints de envío.</p>
                         </div>
                     </div>
@@ -756,7 +751,7 @@ const quotedExample = `{
                     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
                         <div class="px-6 py-4 border-b border-gray-100 bg-gray-50 flex items-center gap-2">
                             <Hash class="w-4 h-4 text-vino" />
-                            <h3 class="font-bold text-slate-800 text-sm">Estructura del objeto <code class="font-mono text-vino">quoted</code></h3>
+                            <h3 class="text-slate-800 text-sm font-medium">Estructura del objeto <code class="font-mono text-vino">quoted</code></h3>
                         </div>
                         <div class="p-6 grid md:grid-cols-2 gap-6">
                             <div>
@@ -772,7 +767,7 @@ const quotedExample = `{
                                     </div>
                                 </div>
                             </div>
-                            <div class="bg-[#241A1C] rounded-xl overflow-hidden border border-white/10">
+                            <div class="bg-[#0B2E2B] rounded-xl overflow-hidden border border-white/10">
                                 <div class="flex items-center justify-between px-4 py-2.5 border-b border-white/10 bg-white/5">
                                     <span class="text-xs font-bold text-gray-400">Ejemplo</span>
                                     <button @click="copyCode('quoted-ex', quotedExample)" class="flex items-center gap-1 text-xs text-gray-500 hover:text-white transition-colors">
@@ -796,7 +791,7 @@ const quotedExample = `{
                     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
                         <div class="flex items-center gap-3 mb-4">
                             <div class="w-9 h-9 rounded-xl bg-purple-50 flex items-center justify-center"><Zap class="w-5 h-5 text-purple-500" /></div>
-                            <h3 class="font-bold text-slate-900">Campo <code class="font-mono text-purple-600">delay</code></h3>
+                            <h3 class="text-slate-900 font-medium">Campo <code class="font-mono text-purple-600">delay</code></h3>
                         </div>
                         <p class="text-sm text-slate-500 leading-relaxed mb-4">Milisegundos de espera antes de enviar el mensaje. Útil para simular escritura humana y evitar bloqueos anti-spam.</p>
                         <div class="grid sm:grid-cols-3 gap-3">
@@ -812,10 +807,10 @@ const quotedExample = `{
                     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
                         <div class="flex items-center gap-3 mb-4">
                             <div class="w-9 h-9 rounded-xl bg-green-50 flex items-center justify-center"><Hash class="w-5 h-5 text-green-600" /></div>
-                            <h3 class="font-bold text-slate-900">Campo <code class="font-mono text-green-600">mentioned</code></h3>
+                            <h3 class="text-slate-900 font-medium">Campo <code class="font-mono text-green-600">mentioned</code></h3>
                         </div>
                         <p class="text-sm text-slate-500 leading-relaxed mb-4">Array de números que serán etiquetados como menciones. El número en el texto debe coincidir con el del array para que WhatsApp lo enlace correctamente.</p>
-                        <div class="bg-[#241A1C] rounded-xl p-4">
+                        <div class="bg-[#0B2E2B] rounded-xl p-4">
                             <pre class="text-xs text-green-300 font-mono leading-relaxed">{
   "text": "Hola @5219991234567 y @5219998887766",
   "mentioned": [

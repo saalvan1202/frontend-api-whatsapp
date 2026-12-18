@@ -17,6 +17,7 @@ const form = useForm({
     email: '',
     apellido_paterno:'',
     apellido_materno:'',
+    telefono: '51',
     password: '',
     password_confirmation: '',
 });
@@ -36,11 +37,11 @@ const props = defineProps<{
   <form :class="cn('flex flex-col gap-6', props.class)" @submit.prevent="submit">
     <FieldGroup>
       <div class="flex flex-col items-center gap-1 text-center">
-        <h1 class="text-2xl font-bold text-prime-navy dark:text-white">
-          Crea tu Cuenta
+        <h1 class="text-2xl text-ink font-normal">
+          Crea <span class="acento">tu cuenta</span>
         </h1>
-        <p class="text-prime-gray-text text-sm text-balance">
-          Únete a la plataforma empresarial de Prime Code
+        <p class="text-ink/60 text-sm text-balance">
+          Crea tu cuenta de Hilead
         </p>
       </div>
 
@@ -57,6 +58,7 @@ const props = defineProps<{
             Correo Corporativo
           </FieldLabel>
           <Input id="email" type="email" placeholder="usuario@primecode.io" required v-model="form.email"/>
+          <p v-if="form.errors.email" class="text-xs text-red-600">{{ form.errors.email }}</p>
         </Field>
 
         <Field>
@@ -73,6 +75,17 @@ const props = defineProps<{
           <Input id="apellido_materno" type="text" placeholder="Smith" required v-model="form.apellido_materno"/>
         </Field>
 
+        <Field class="sm:col-span-2">
+          <FieldLabel for="telefono">
+            Celular (WhatsApp)
+          </FieldLabel>
+          <Input id="telefono" type="tel" inputmode="tel" autocomplete="tel" placeholder="51 999 999 999" required v-model="form.telefono"/>
+          <FieldDescription class="text-xs">
+            Con código de país. Te enviaremos la confirmación de tu cuenta por WhatsApp.
+          </FieldDescription>
+          <p v-if="form.errors.telefono" class="text-xs text-red-600">{{ form.errors.telefono }}</p>
+        </Field>
+
         <Field>
           <FieldLabel for="password">
             Contraseña
@@ -81,6 +94,7 @@ const props = defineProps<{
           <FieldDescription class="text-xs">
             Mínimo 8 caracteres.
           </FieldDescription>
+          <p v-if="form.errors.password" class="text-xs text-red-600">{{ form.errors.password }}</p>
         </Field>
 
         <Field>
@@ -95,7 +109,7 @@ const props = defineProps<{
       </div>
 
       <Field class="mt-2">
-        <Button type="submit" :disabled="form.processing" class="w-full bg-prime-navy hover:bg-prime-navy-soft text-white font-bold flex items-center justify-center gap-2">
+        <Button type="submit" :disabled="form.processing" class="w-full rounded-full bg-vino hover:bg-vino-hover text-vino-fg font-semibold flex items-center justify-center gap-2">
           <LoadingSpinner v-if="form.processing" size="sm" variant="white" inline />
           <span v-if="form.processing">Creando Cuenta...</span>
           <span v-else>Crear Cuenta</span>
@@ -104,7 +118,7 @@ const props = defineProps<{
 
       <FieldDescription class="text-center mt-2 text-xs">
         ¿Ya tienes cuenta?
-        <a href="/login" class="font-bold text-prime-navy hover:text-prime-red underline transition-colors ml-1">
+        <a href="/login" class="font-semibold text-vino underline underline-offset-4 transition-colors ml-1">
           Inicia Sesión aquí
         </a>
       </FieldDescription>
