@@ -44,6 +44,8 @@ class HandleInertiaRequests extends Middleware
             ],
             // Submenú "Pipeline" del menú lateral: hasta dos embudos, la cola y la configuración (según permisos).
             'menuCrm' => fn () => $this->menuCrm($request),
+            // Notificaciones push: clave pública VAPID (null si el servidor no las tiene configuradas).
+            'push' => fn () => $request->user() ? ['clave' => app(\App\Services\PushNotificaciones::class)->clavePublica()] : null,
             'flash' => [
                 'message' => fn () => $request->session()->get('message'),
                 // Resumen del último envío de estado (EstadoController@store).

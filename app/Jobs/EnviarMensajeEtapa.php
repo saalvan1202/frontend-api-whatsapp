@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\Caso;
 use App\Models\Dispositivos;
+use App\Services\AvanceAutomatico;
 use App\Services\AvanceIa;
 use App\Services\Crm;
 use App\Services\EvolutionApi;
@@ -28,7 +29,7 @@ class EnviarMensajeEtapa implements ShouldQueue
 
     public function __construct(public int $casoId, public int $etapaId, public int $indice, public ?string $desde) {}
 
-    public function handle(EvolutionApi $api, Crm $crm): void
+    public function handle(EvolutionApi $api, Crm $crm, AvanceAutomatico $avance): void
     {
         $caso = Caso::with(['contacto', 'etapa', 'embudo', 'asignado'])->find($this->casoId);
         if (! $caso || $caso->id_etapa !== $this->etapaId || ! $caso->etapa || ! $caso->contacto?->jid || ! $caso->instancia) {
@@ -54,7 +55,11 @@ class EnviarMensajeEtapa implements ShouldQueue
             $crm->evento($caso, null, 'automatizacion', "Mensaje automático («{$caso->etapa->nombre}»): {$texto}", ['etapa' => $caso->etapa->id]);
         } catch (\Throwable $e) {
             $crm->evento($caso, null, 'automatizacion', 'No se pudo enviar el mensaje automático: '.mb_substr($e->getMessage(), 0, 200), ['etapa' => $caso->etapa->id, 'error' => true]);
+
+            return;
         }
+        // "Pasar a otra etapa después de los mensajes": lo programa el último en salir.
+        $avance->trasMensaje($caso, $caso->etapa, $this->indice, $this->desde);
     }
 
     /** Reemplaza las variables: {nombre}, {caso}, {etapa}, {embudo}, {responsable}. */

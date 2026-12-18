@@ -90,12 +90,15 @@ export function setupAxiosLoading(axiosInstance) {
 export function setupInertiaLoading() {
     if (typeof window === 'undefined' || !router) return;
 
-    router.on('start', () => {
-        state.activeRequests++;
+    // Las recargas en segundo plano (header X-Silencioso, p. ej. el refresco de Dispositivos) no muestran el indicador.
+    const silenciosa = (event) => !!event.detail?.visit?.headers?.['X-Silencioso'];
+
+    router.on('start', (event) => {
+        if (!silenciosa(event)) state.activeRequests++;
     });
 
-    router.on('finish', () => {
-        if (state.activeRequests > 0) {
+    router.on('finish', (event) => {
+        if (!silenciosa(event) && state.activeRequests > 0) {
             state.activeRequests--;
         }
     });

@@ -9,9 +9,9 @@ class Embudo extends Model
 {
     protected $table = 'embudos';
 
-    protected $fillable = ['id_cuenta', 'nombre', 'prefijo', 'descripcion', 'tipo', 'color', 'orden', 'activo', 'campos', 'entrada', 'avance'];
+    protected $fillable = ['id_cuenta', 'nombre', 'prefijo', 'descripcion', 'tipo', 'color', 'orden', 'activo', 'campos', 'entrada', 'avance', 'id_responsable'];
 
-    protected $casts = ['activo' => 'boolean', 'campos' => 'array', 'entrada' => 'array', 'avance' => 'array'];
+    protected $casts = ['activo' => 'boolean', 'campos' => 'array', 'entrada' => 'array', 'avance' => 'array', 'id_responsable' => 'integer'];
 
     public function etapas(): HasMany
     {
@@ -21,6 +21,14 @@ class Embudo extends Model
     public function casos(): HasMany
     {
         return $this->hasMany(Caso::class, 'id_embudo');
+    }
+
+    /** Responsable por defecto (a quien se derivan sus casos), solo si sigue activo en la cuenta. */
+    public function responsable(): ?User
+    {
+        $u = $this->id_responsable ? User::find($this->id_responsable) : null;
+
+        return $u && $u->activo() && ! $u->invitacionPendiente() && $u->cuentaId() === $this->id_cuenta ? $u : null;
     }
 
     /** Prefijo del código de sus casos: "Ventas" → VEN, "Soporte técnico" → SOP. */

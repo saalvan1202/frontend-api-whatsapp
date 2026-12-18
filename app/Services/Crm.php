@@ -52,6 +52,9 @@ class Crm
         }));
 
         $this->sincronizarChat($caso, $autor);
+        if ($caso->id_asignado && ($destino = User::find($caso->id_asignado))) {
+            AvisoAsignacion::caso($caso, $destino, $autor);
+        }
         event(new CasoEntroAEtapa($caso, null));
 
         return $caso;
@@ -160,6 +163,21 @@ class Crm
         event(new CasoEntroAEtapa($caso, $anterior));
     }
 
+    /** Automatización de la etapa ("pasar a otra etapa"). Queda en el historial como automatización. */
+    public function moverAutomatico(Caso $caso, Etapa $etapa, string $porque): void
+    {
+        if ($etapa->id_embudo !== $caso->id_embudo || $etapa->id === $caso->id_etapa) {
+            return;
+        }
+        $anterior = $caso->etapa;
+        $avance = $caso->avance ?? [];
+        unset($avance['sugerencia']);
+        $this->cambiarEtapa($caso, $etapa, $avance);
+        $this->evento($caso, null, 'automatizacion', "Avance automático: «{$anterior?->nombre}» → «{$etapa->nombre}» ({$porque}).", ['de' => $anterior?->id, 'a' => $etapa->id, 'mover' => true]);
+
+        event(new CasoEntroAEtapa($caso, $anterior));
+    }
+
     /** La IA propone una etapa (modo sugerir, o un cierre que no puede hacer sola). Una persona la acepta o la descarta. */
     public function sugerir(Caso $caso, Etapa $etapa, string $motivo, float $confianza): void
     {
@@ -233,9 +251,17 @@ class Crm
             return false;
         }
 
-        $caso->update(['id_asignado' => $destino?->id]);
+        // La sugerencia de a quién derivar ya no aplica.
+        $clasificacion = $caso->clasificacion;
+        if (isset($clasificacion['derivar'])) {
+            unset($clasificacion['derivar']);
+        }
+        $caso->update(['id_asignado' => $destino?->id, 'clasificacion' => $clasificacion]);
         $this->evento($caso, $autor, 'asignado', $destino ? "Responsable: {$destino->nombreCompleto()}" : 'Sin responsable', ['a' => $destino?->id]);
         $this->sincronizarChat($caso, $autor);
+        if ($destino) {
+            AvisoAsignacion::caso($caso, $destino, $autor);
+        }
 
         return true;
     }
@@ -334,11 +360,12 @@ class Crm
 
     /**
      * El responsable del caso abierto atiende también el chat: se deriva el chat a esa persona
-     * (usa la misma derivación del chat, con su nota y aviso en tiempo real).
+     * (usa la misma derivación del chat, con su nota y aviso en tiempo real). También en la cola: el coordinador de entrada
+     * recibe el chat de cada caso nuevo. $autor null = el sistema.
      */
-    private function sincronizarChat(Caso $caso, ?User $autor): void
+    public function sincronizarChat(Caso $caso, ?User $autor): void
     {
-        if (! $autor || ! $caso->instancia || ! $caso->id_contacto || $caso->estado !== 'abierto' || ! $caso->id_asignado) {
+        if (! $caso->instancia || ! $caso->id_contacto || ! in_array($caso->estado, ['abierto', 'cola'], true) || ! $caso->id_asignado) {
             return;
         }
 
@@ -349,7 +376,8 @@ class Crm
             return;
         }
 
-        ChatEquipo::derivar($caso->id_cuenta, $caso->instancia, $jid, $destino, $autor, "Responsable del caso «{$caso->titulo}».");
+        // Sin aviso propio: a la persona ya le llega el del caso.
+        ChatEquipo::derivar($caso->id_cuenta, $caso->instancia, $jid, $destino, $autor, "Responsable del caso «{$caso->titulo}».", avisar: false);
     }
 
     private function fecha(mixed $v): ?string

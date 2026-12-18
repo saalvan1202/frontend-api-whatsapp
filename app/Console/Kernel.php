@@ -12,7 +12,8 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        // $schedule->command('inspire')->hourly();
+        // Casos sin responder o sin derivar: campanita + push al responsable (crm_ajustes.minutos_pendiente).
+        $schedule->command('crm:avisar-pendientes')->everyFiveMinutes()->withoutOverlapping();
     }
 
     /**

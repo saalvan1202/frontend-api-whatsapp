@@ -121,7 +121,11 @@ class User extends Authenticatable
 
     public function tienePermiso(string $permiso): bool
     {
-        if ($this->esAdmin()) {
+        if ($this->esAdmin() || in_array($permiso, Permisos::BASE, true)) {
+            return true;
+        }
+        // El coordinador de entrada ve la cola y deriva casos aunque su área no lo tenga.
+        if (in_array($permiso, Permisos::COORDINADOR, true) && $this->esCoordinador()) {
             return true;
         }
 
@@ -131,7 +135,23 @@ class User extends Authenticatable
     /** @return string[] */
     public function permisos(): array
     {
-        return $this->esAdmin() ? Permisos::claves() : array_values(array_intersect(Permisos::claves(), $this->rol?->permisos ?? []));
+        if ($this->esAdmin()) {
+            return [...Permisos::BASE, ...Permisos::claves()];
+        }
+        $propios = $this->rol?->permisos ?? [];
+        if ($this->esCoordinador()) {
+            $propios = [...$propios, ...Permisos::COORDINADOR];
+        }
+
+        return [...Permisos::BASE, ...array_values(array_intersect(Permisos::claves(), $propios))];
+    }
+
+    private ?bool $coordinador = null;
+
+    /** Coordinador de entrada de su cuenta (crm_ajustes.id_coordinador): recibe los casos nuevos y los deriva. */
+    public function esCoordinador(): bool
+    {
+        return $this->coordinador ??= \App\Models\CrmAjuste::where('id_cuenta', $this->cuentaId())->where('id_coordinador', $this->id)->exists();
     }
 
     /**

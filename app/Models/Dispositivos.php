@@ -19,11 +19,13 @@ class Dispositivos extends Model
         "nombre_perfil",
         "foto",
         "conectado_en",
+        "vinculado_en",
         "updated_at",
         "created_at",
     ];
 
     protected $casts = [
         "conectado_en" => "datetime",
+        "vinculado_en" => "datetime",
     ];
 }

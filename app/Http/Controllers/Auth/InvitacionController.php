@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\VerificacionSesion;
+use App\Services\WhatsappSistema;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
@@ -39,10 +40,17 @@ class InvitacionController extends Controller
 
         $request->validate([
             'password' => ['required', 'confirmed', Password::defaults()],
+            // Opcional: para avisarle por WhatsApp cuando le deriven un chat o le asignen un caso.
+            'telefono' => ['nullable', 'string', 'max:25', function ($attr, $valor, $fail) {
+                if (! WhatsappSistema::normalizar($valor)) {
+                    $fail('Escribe un celular válido con código de país (ej: 51 999 999 999).');
+                }
+            }],
         ]);
 
         $user->forceFill([
             'password' => $request->input('password'),
+            'telefono' => WhatsappSistema::normalizar($request->input('telefono')) ?? $user->telefono,
             'token_invitacion' => null,
             'invitacion_expira' => null,
             'email_verified_at' => $user->email_verified_at ?? now(),

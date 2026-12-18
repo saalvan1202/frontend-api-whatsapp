@@ -3,11 +3,15 @@
 use App\Http\Controllers\Auth\InvitacionController;
 use App\Http\Controllers\Auth\VerificacionSesionController;
 use App\Http\Controllers\ChatController;
+use App\Http\Controllers\ContactoController;
 use App\Http\Controllers\CrmController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DispositivoController;
 use App\Http\Controllers\EmbudoController;
 use App\Http\Controllers\EstadoController;
+use App\Http\Controllers\IntegracionController;
+use App\Http\Controllers\NotificacionController;
+use App\Http\Controllers\ReunionController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RolController;
 use App\Http\Controllers\SuperAdmin\CanalController;
@@ -81,6 +85,12 @@ Route::middleware(['auth', 'verified', 'admin'])->group(function () {
     Route::post('/usuarios/{usuario}/reenviar', [UsuarioController::class, 'reenviar'])->middleware('throttle:10,1')->name('usuarios.reenviar');
     Route::delete('/usuarios/{usuario}', [UsuarioController::class, 'destroy'])->name('usuarios.destroy');
 
+    // Integraciones de la cuenta: Google (Calendar + Meet) para crear reuniones desde el chat.
+    Route::get('/integraciones', [IntegracionController::class, 'index'])->name('integraciones');
+    Route::get('/integraciones/google/conectar', [IntegracionController::class, 'conectarGoogle'])->middleware('throttle:10,1')->name('integraciones.google.conectar');
+    Route::get('/integraciones/google/callback', [IntegracionController::class, 'callbackGoogle'])->middleware('throttle:10,1')->name('integraciones.google.callback');
+    Route::delete('/integraciones/google', [IntegracionController::class, 'desconectarGoogle'])->name('integraciones.google.desconectar');
+
     Route::get('/api-docs', function () {
         return Inertia::render('ApiDocs', [
             'apiBaseUrl' => config('services.whatsapp.url'),
@@ -137,6 +147,10 @@ Route::middleware(['auth', 'verified'])->prefix('crm')->name('crm')->group(funct
     Route::post('/casos/{caso}/descartar', [CrmController::class, 'descartar'])->name('.casos.descartar');
     Route::post('/casos/{caso}/restaurar', [CrmController::class, 'restaurar'])->name('.casos.restaurar');
     Route::delete('/casos/{caso}/sugerencia', [CrmController::class, 'descartarSugerencia'])->name('.casos.sugerencia');
+    Route::delete('/casos/{caso}/derivacion', [CrmController::class, 'descartarDerivacion'])->name('.casos.derivacion');
+    Route::post('/casos/{caso}/reunion', [CrmController::class, 'reunion'])->middleware('throttle:20,1')->name('.casos.reunion');
+    Route::patch('/casos/{caso}/contacto', [CrmController::class, 'renombrarContacto'])->name('.casos.contacto');
+    Route::post('/casos/{caso}/reunion/omitir', [CrmController::class, 'omitirReunion'])->name('.casos.reunion.omitir');
     Route::post('/casos/{caso}/notas', [CrmController::class, 'nota'])->middleware('throttle:60,1')->name('.casos.nota');
     Route::delete('/casos/{caso}', [CrmController::class, 'destroy'])->name('.casos.destroy');
     Route::get('/chat/{instancia}', [CrmController::class, 'chat'])->name('.chat');
@@ -147,6 +161,7 @@ Route::middleware(['auth', 'verified'])->prefix('crm')->name('crm')->group(funct
     Route::post('/embudos', [EmbudoController::class, 'store'])->name('.embudos.store');
     Route::put('/embudos/{embudo}', [EmbudoController::class, 'update'])->name('.embudos.update');
     Route::delete('/embudos/{embudo}', [EmbudoController::class, 'destroy'])->name('.embudos.destroy');
+    Route::post('/embudos/{embudo}/mensaje-ia', [EmbudoController::class, 'mensajeIa'])->middleware('throttle:20,1')->name('.embudos.mensaje-ia');
     Route::patch('/ajustes', [EmbudoController::class, 'ajustes'])->name('.ajustes');
 });
 
@@ -161,6 +176,7 @@ Route::middleware(['auth', 'verified'])->prefix('chat')->name('chat')->group(fun
         Route::get('/chats', [ChatController::class, 'chats'])->name('.chats');
         Route::get('/contactos', [ChatController::class, 'contactos'])->name('.contactos');
         Route::get('/mensajes', [ChatController::class, 'mensajes'])->name('.mensajes');
+        Route::get('/vista-previa', [ChatController::class, 'vistaPrevia'])->middleware('throttle:120,1')->name('.vista-previa');
         Route::get('/novedades', [ChatController::class, 'novedades'])->name('.novedades');
         Route::post('/leer', [ChatController::class, 'leer'])->name('.leer');
         Route::post('/enviar', [ChatController::class, 'enviar'])->middleware('throttle:60,1')->name('.enviar');
@@ -173,7 +189,33 @@ Route::middleware(['auth', 'verified'])->prefix('chat')->name('chat')->group(fun
         Route::post('/derivar', [ChatController::class, 'derivar'])->name('.derivar');
         Route::post('/resolver', [ChatController::class, 'resolver'])->name('.resolver');
         Route::post('/notas', [ChatController::class, 'nota'])->middleware('throttle:60,1')->name('.notas');
+        Route::patch('/contacto', [ChatController::class, 'renombrarContacto'])->name('.contacto');
+        Route::post('/reuniones', [ChatController::class, 'reunion'])->middleware('throttle:20,1')->name('.reuniones');
+        Route::get('/reuniones', [ReunionController::class, 'delChat'])->name('.reuniones.lista');
+        Route::post('/reuniones/{reunion}/enviar', [ChatController::class, 'enviarReunion'])->middleware('throttle:30,1')->name('.reuniones.enviar');
     });
+});
+
+// Contactos de la cuenta (permiso contactos.ver; sin ver todos los casos, solo los suyos).
+Route::middleware(['auth', 'verified'])->prefix('contactos')->name('contactos')->group(function () {
+    Route::get('/', [ContactoController::class, 'index']);
+    Route::get('/{contacto}', [ContactoController::class, 'show'])->name('.show');
+    Route::patch('/{contacto}', [ContactoController::class, 'update'])->middleware('throttle:60,1')->name('.update');
+});
+
+// Reuniones de Google Meet ya creadas: cambiar la fecha (chat, CRM o Integraciones; revisa quién puede).
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::patch('/reuniones/{reunion}', [ReunionController::class, 'update'])->middleware('throttle:20,1')->name('reuniones.update');
+});
+
+// Notificaciones de cada persona: campanita del panel y push al celular / computadora.
+Route::middleware(['auth', 'verified'])->prefix('notificaciones')->name('notificaciones')->group(function () {
+    Route::get('/', [NotificacionController::class, 'index']);
+    Route::post('/leer', [NotificacionController::class, 'leerTodas'])->name('.leer-todas');
+    Route::post('/{id}/leer', [NotificacionController::class, 'leer'])->name('.leer');
+    Route::post('/push', [NotificacionController::class, 'suscribir'])->middleware('throttle:20,1')->name('.push');
+    Route::delete('/push', [NotificacionController::class, 'desuscribir'])->name('.push.borrar');
+    Route::post('/push/prueba', [NotificacionController::class, 'probar'])->middleware('throttle:5,1')->name('.push.prueba');
 });
 
 Route::middleware('auth')->group(function () {

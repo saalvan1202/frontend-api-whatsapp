@@ -19,6 +19,7 @@ const form = useForm({
     apellido_paterno: user.apellido_paterno ?? '',
     apellido_materno: user.apellido_materno ?? '',
     email: user.email,
+    telefono: user.telefono ?? '',
 });
 
 const guardar = () => form.patch(route('profile.update'), { preserveScroll: true });
@@ -55,6 +56,13 @@ const guardar = () => form.patch(route('profile.update'), { preserveScroll: true
                 <TextInput id="email" type="email" class="mt-1.5 block w-full" v-model="form.email" required autocomplete="username" />
                 <InputError class="mt-2" :message="form.errors.email" />
                 <p class="mt-1.5 text-xs text-ink/50">Si cambias el correo tendrás que verificarlo de nuevo.</p>
+            </div>
+
+            <div>
+                <InputLabel for="telefono" value="WhatsApp" />
+                <TextInput id="telefono" type="tel" inputmode="tel" maxlength="25" class="mt-1.5 block w-full" v-model="form.telefono" placeholder="51 999 999 999" autocomplete="tel" />
+                <InputError class="mt-2" :message="form.errors.telefono" />
+                <p class="mt-1.5 text-xs text-ink/50">Te avisamos por aquí (y por correo) cuando te deriven un chat o te asignen un caso.</p>
             </div>
 
             <div v-if="mustVerifyEmail && user.email_verified_at === null"

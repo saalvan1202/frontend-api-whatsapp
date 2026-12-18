@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Nota interna o evento de un chat (nota | derivado | resuelto | reabierto). El cliente no la ve.
+ * Nota interna o evento de un chat (nota | derivado | resuelto | reabierto | reunion). El cliente no la ve.
  */
 class ChatNota extends Model
 {

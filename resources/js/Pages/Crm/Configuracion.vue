@@ -1,7 +1,8 @@
 <script setup>
 // Configuración del pipeline: la cola de entrada. Cada embudo se configura en su propio tablero.
+import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { Archive, ArrowRight, Inbox, KeyRound, MessageCircle, Sparkles, Users } from 'lucide-vue-next';
+import { Archive, ArrowRight, Bell, Inbox, KeyRound, MessageCircle, Sparkles, UserCheck, Users } from 'lucide-vue-next';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AvisoFlash from '@/Components/AvisoFlash.vue';
 import Cabecera from '@/Components/Cabecera.vue';
@@ -9,7 +10,9 @@ import { Switch } from '@/Components/ui/switch';
 import { MODOS_AVANCE, color } from './util';
 
 const props = defineProps({
-    ajustes: { type: Object, default: () => ({ cola_activa: false, ia_activa: false, descartar_personales: true, reevaluar_descartadas: false }) },
+    ajustes: { type: Object, default: () => ({ cola_activa: false, ia_activa: false, descartar_personales: true, reevaluar_descartadas: false, id_coordinador: null, derivacion: 'sugerir', minutos_pendiente: 30 }) },
+    equipo: { type: Array, default: () => [] },
+    pushDisponible: { type: Boolean, default: false },
     iaDisponible: { type: Boolean, default: false },
     colaTotal: { type: Number, default: 0 },
     descartadasTotal: { type: Number, default: 0 },
@@ -23,6 +26,15 @@ const guardar = (campo, valor) => {
     if (campo === 'descartar_personales' && !valor) ajustes.reevaluar_descartadas = false;
     ajustes.patch(route('crm.ajustes'), { preserveScroll: true });
 };
+
+// Coordinador de entrada: qué hace la IA cuando identifica el embudo de un caso.
+const DERIVACIONES = {
+    manual: { nombre: 'Lo decide el coordinador', ayuda: 'Todos los casos quedan con él; los deriva o los resuelve.' },
+    sugerir: { nombre: 'La IA sugiere', ayuda: 'Propone derivarlo al responsable del embudo; el coordinador acepta o lo atiende él.' },
+    automatico: { nombre: 'La IA deriva sola', ayuda: 'Pasa directo al responsable del embudo y le llega el aviso.' },
+};
+const MINUTOS = [[0, 'No avisar'], [15, '15 minutos'], [30, '30 minutos'], [60, '1 hora'], [120, '2 horas']];
+const sinResponsable = computed(() => props.embudos.filter((e) => !e.responsable));
 
 const PASOS = [
     { icono: MessageCircle, titulo: 'Llega una conversación', texto: 'Un cliente nuevo escribe a tu WhatsApp y entra como caso sin identificar.' },
@@ -135,6 +147,68 @@ const PASOS = [
                 </div>
             </section>
 
+            <!-- Coordinador de entrada y avisos -->
+            <section>
+                <p class="antetitulo mb-2">Coordinador de entrada</p>
+                <div class="divide-y divide-border border-y border-border">
+                    <div class="flex flex-col gap-4 py-6 sm:flex-row sm:items-center sm:gap-6">
+                        <div class="min-w-0 flex-1">
+                            <p class="flex items-center gap-2 text-base font-medium text-ink"><UserCheck class="size-4 text-vino" /> Quién recibe los casos nuevos</p>
+                            <p class="mt-1 max-w-2xl text-sm text-ink/60">Cada caso que entra a la cola queda a su cargo (y su chat también): lo deriva a otra persona o lo resuelve él. Puede ver la cola y cambiar responsables aunque su área no lo tenga. Necesita acceso al número de WhatsApp para responder.</p>
+                        </div>
+                        <select
+                            :value="ajustes.id_coordinador ?? ''"
+                            :disabled="ajustes.processing"
+                            class="w-full rounded-full border-border bg-card py-2 pl-4 pr-9 text-sm text-ink focus:border-vino focus:ring-vino/30 sm:w-64"
+                            aria-label="Coordinador de entrada"
+                            @change="guardar('id_coordinador', $event.target.value ? Number($event.target.value) : null)"
+                        >
+                            <option value="">Nadie (quedan sin responsable)</option>
+                            <option v-for="p in equipo" :key="p.id" :value="p.id">{{ p.nombre }}{{ p.esAdmin ? ' (admin)' : p.area ? ` · ${p.area}` : '' }}</option>
+                        </select>
+                    </div>
+
+                    <div class="py-6">
+                        <p class="flex items-center gap-2 text-base font-medium text-ink"><Sparkles class="size-4 text-vino" /> Cuando se identifica el embudo del caso</p>
+                        <p class="mt-1 max-w-2xl text-sm text-ink/60">Se deriva al <span class="font-medium text-ink">responsable del embudo</span> (se elige en «Configurar embudo»). Si el embudo no tiene responsable, o es el mismo coordinador, se le avisa que el caso es para él.</p>
+                        <div class="mt-4 grid gap-2 sm:grid-cols-3">
+                            <button
+                                v-for="(m, k) in DERIVACIONES"
+                                :key="k"
+                                type="button"
+                                class="rounded-xl border p-3 text-left transition"
+                                :class="ajustes.derivacion === k ? 'border-vino bg-vino-subtle/60 ring-1 ring-vino/30' : 'border-border bg-card hover:border-vino/40'"
+                                :disabled="ajustes.processing"
+                                @click="guardar('derivacion', k)"
+                            >
+                                <p class="text-sm font-medium" :class="ajustes.derivacion === k ? 'text-vino' : 'text-ink'">{{ m.nombre }}</p>
+                                <p class="mt-0.5 text-xs leading-snug text-ink/55">{{ m.ayuda }}</p>
+                            </button>
+                        </div>
+                        <p v-if="ajustes.derivacion !== 'manual' && sinResponsable.length" class="mt-3 text-sm text-amber-700 dark:text-amber-300">
+                            Sin responsable: {{ sinResponsable.map((e) => e.nombre).join(', ') }}. Sus casos se quedan con el coordinador.
+                        </p>
+                    </div>
+
+                    <div class="flex flex-col gap-4 py-6 sm:flex-row sm:items-center sm:gap-6">
+                        <div class="min-w-0 flex-1">
+                            <p class="flex items-center gap-2 text-base font-medium text-ink"><Bell class="size-4 text-vino" /> Avisar casos sin atender</p>
+                            <p class="mt-1 max-w-2xl text-sm text-ink/60">Si el cliente escribió y nadie le respondió, o el caso sigue en la cola sin derivar, se avisa a su responsable (o al coordinador). Se repite cada tanto, hasta 3 veces. Los casos nuevos siempre se avisan al momento.</p>
+                            <p v-if="!pushDisponible" class="mt-2 text-sm text-amber-700 dark:text-amber-300">Las notificaciones push no están configuradas en el servidor (VAPID): por ahora solo se verán en la campanita.</p>
+                        </div>
+                        <select
+                            :value="ajustes.minutos_pendiente"
+                            :disabled="ajustes.processing"
+                            class="w-full rounded-full border-border bg-card py-2 pl-4 pr-9 text-sm text-ink focus:border-vino focus:ring-vino/30 sm:w-64"
+                            aria-label="Avisar casos sin atender después de"
+                            @change="guardar('minutos_pendiente', Number($event.target.value))"
+                        >
+                            <option v-for="[v, t] in MINUTOS" :key="v" :value="v">{{ v ? `Después de ${t}` : t }}</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
             <!-- Cómo reconoce cada embudo -->
             <section>
                 <p class="antetitulo mb-2">Cómo reconoce cada embudo</p>
@@ -149,6 +223,9 @@ const PASOS = [
                                     {{ e.nombre }}
                                     <span v-if="e.avance && e.avance !== 'apagado'" class="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[11px] font-normal text-ink/60" title="Avance de etapas con IA">
                                         <Sparkles class="size-3 text-vino" /> {{ MODOS_AVANCE[e.avance].nombre }}
+                                    </span>
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[11px] font-normal" :class="e.responsable ? 'text-ink/60' : 'text-ink/35'" title="Responsable del embudo">
+                                        <UserCheck class="size-3" /> {{ e.responsable || 'Sin responsable' }}
                                     </span>
                                 </p>
                                 <p class="mt-1 flex flex-wrap gap-1.5">

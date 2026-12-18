@@ -124,14 +124,25 @@ class CrmTest extends TestCase
         $e = $this->embudoVentas();
         $this->crearCaso($this->admin, $e)->assertCreated();
 
-        $sinPermiso = $this->colaborador(['chats.responder']);
-        $this->actingAs($sinPermiso)->get('/crm')->assertForbidden();
-
-        // Solo ver: entra al tablero, pero no ve casos ajenos ni puede crear.
-        $lector = $this->colaborador(['crm.ver']);
-        $this->actingAs($lector)->get('/crm')->assertOk()->assertInertia(fn ($p) => $p->component('Crm/Tablero')->has('casos', 0));
+        // Sin permisos del CRM: entra al pipeline (el menú lo muestra), pero no ve casos ajenos ni puede crear.
+        $lector = $this->colaborador(['chats.responder']);
+        $this->actingAs($lector)->get('/crm')->assertOk()->assertInertia(fn ($p) => $p->component('Crm/Tablero')->has('casos', 0)
+            ->where('menuCrm.totalEmbudos', 1)->where('auth.permisos', fn ($ps) => collect($ps)->contains('crm.ver')));
         $this->crearCaso($lector, $e)->assertForbidden();
         $this->actingAs($lector)->get('/crm/configuracion')->assertForbidden();
+
+        // Pero el caso que le asignan lo trabaja: lo ve, lo mueve, edita sus datos y deja notas.
+        $suyo = $this->crearCaso($this->admin, $e, ['id_asignado' => $lector->id])->assertCreated()->json('caso.id');
+        $this->actingAs($lector)->get('/crm')->assertInertia(fn ($p) => $p->has('casos', 1));
+        $this->postJson("/crm/casos/{$suyo}/mover", ['id_etapa' => $e->etapas[1]->id])->assertOk();
+        $this->patchJson("/crm/casos/{$suyo}", ['titulo' => 'Cotización web + logo', 'valor' => 1500])->assertOk();
+        $this->postJson("/crm/casos/{$suyo}/notas", ['texto' => 'Le envié la propuesta'])->assertOk();
+        $this->assertSame([$e->etapas[1]->id, 'Cotización web + logo'], [Caso::find($suyo)->id_etapa, Caso::find($suyo)->titulo]);
+        // Reasignarlo, cambiarlo de embudo o tocar casos ajenos sigue siendo de quien gestiona.
+        $this->patchJson("/crm/casos/{$suyo}", ['id_asignado' => $this->admin->id])->assertForbidden();
+        $this->postJson("/crm/casos/{$suyo}/ubicar", ['id_embudo' => $e->id])->assertForbidden();
+        $this->actingAs($this->admin)->patchJson("/crm/casos/{$suyo}", ['id_asignado' => null])->assertOk();
+        $this->actingAs($lector)->postJson("/crm/casos/{$suyo}/mover", ['id_etapa' => $e->etapas[2]->id])->assertNotFound();
 
         // Gestiona sin "ver todos": su caso queda a su cargo aunque pida otro responsable.
         $vendedor = $this->colaborador(['crm.ver', 'crm.gestionar']);

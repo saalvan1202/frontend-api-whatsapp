@@ -139,4 +139,39 @@ class Contactos
     {
         return preg_replace('/\D/', '', explode('@', explode(':', $jid)[0])[0]);
     }
+
+    /**
+     * Cambia el nombre del contacto (solo en nuestra base; WhatsApp no se toca). Queda marcado como editado, así
+     * manda sobre el pushName en la lista de chats. Los títulos automáticos "Conversación con …" de sus casos se ajustan.
+     */
+    public static function renombrar(Contacto $contacto, string $nombre): Contacto
+    {
+        $anterior = 'Conversación con '.$contacto->etiqueta();
+        $contacto->update(['nombre' => mb_substr(trim($nombre), 0, 255), 'nombre_editado_en' => now()]);
+
+        $contacto->casos()->where('titulo', $anterior)
+            ->update(['titulo' => mb_substr('Conversación con '.$contacto->etiqueta(), 0, 150)]);
+
+        return $contacto;
+    }
+
+    /**
+     * Nombres puestos a mano en la cuenta, por jid (el del chat y el del número), para la lista de chats.
+     *
+     * @return array<string, string>
+     */
+    public static function nombresEditados(int $cuentaId): array
+    {
+        $mapa = [];
+        Contacto::where('id_cuenta', $cuentaId)->whereNotNull('nombre_editado_en')->whereNotNull('nombre')
+            ->get(['jid', 'telefono', 'nombre'])
+            ->each(function (Contacto $c) use (&$mapa) {
+                $mapa[$c->jid] = $c->nombre;
+                if ($c->telefono) {
+                    $mapa[$c->telefono.'@s.whatsapp.net'] ??= $c->nombre;
+                }
+            });
+
+        return $mapa;
+    }
 }

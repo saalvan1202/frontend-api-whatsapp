@@ -4,7 +4,7 @@ import { computed, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import {
-    Send, Inbox, Smartphone, Users, MessagesSquare, RefreshCw, AlertTriangle,
+    Send, Inbox, Smartphone, MessagesSquare, RefreshCw, AlertTriangle,
     CheckCircle2, XCircle, Loader2, HelpCircle, ArrowUpRight, Plus, Trophy,
 } from 'lucide-vue-next';
 
@@ -199,7 +199,7 @@ const donutCenter = computed(() => {
                             <p class="font-display text-lg font-bold text-ink">{{ fmt(stats.mensajes) }}</p>
                         </div>
                         <div class="rounded-xl bg-surface px-3 py-2.5">
-                            <p class="text-[11px] font-semibold text-ink/55">Enviados (histórico)</p>
+                            <p class="text-[11px] font-semibold text-ink/55">Enviados</p>
                             <p class="font-display text-lg font-bold text-ink">{{ fmt(stats.enviados) }}</p>
                         </div>
                     </div>
@@ -231,7 +231,7 @@ const donutCenter = computed(() => {
                         </div>
                         <div class="mt-2 flex items-center gap-4 text-xs text-crema/70">
                             <span class="inline-flex items-center gap-1"><MessagesSquare class="size-3.5" /> {{ fmt(destacado.chats) }} chats</span>
-                            <span class="inline-flex items-center gap-1"><Users class="size-3.5" /> {{ fmt(destacado.contactos) }} contactos</span>
+                            <span class="inline-flex items-center gap-1"><Inbox class="size-3.5" /> {{ fmt(destacado.recibidos) }} recibidos</span>
                         </div>
                     </template>
                     <div v-else class="mt-6 flex items-center gap-3 text-sm text-crema/70">
@@ -348,18 +348,12 @@ const donutCenter = computed(() => {
                         </div>
                     </div>
 
-                    <!-- Contactos / Chats -->
-                    <div class="grid grid-cols-2 gap-5">
-                        <div class="relative overflow-hidden rounded-2xl bg-vino p-5 text-white shadow-cta">
-                            <Users class="absolute -right-3 -bottom-3 size-20 text-white/10" />
-                            <p class="text-xs font-semibold text-white/75">Contactos</p>
-                            <p class="mt-2 font-display text-3xl font-bold">{{ fmt(stats.contactos) }}</p>
-                        </div>
-                        <div class="relative overflow-hidden rounded-2xl bg-celeste p-5 text-cacao">
-                            <MessagesSquare class="absolute -right-3 -bottom-3 size-20 text-cacao/10" />
-                            <p class="text-xs font-semibold text-cacao/70">Chats</p>
-                            <p class="mt-2 font-display text-3xl font-bold">{{ fmt(stats.chats) }}</p>
-                        </div>
+                    <!-- Chats con mensajes desde la vinculación (los contactos se ven en el CRM) -->
+                    <div class="relative overflow-hidden rounded-2xl bg-celeste p-5 text-cacao">
+                        <MessagesSquare class="absolute -right-3 -bottom-3 size-20 text-cacao/10" />
+                        <p class="text-xs font-semibold text-cacao/70">Chats</p>
+                        <p class="mt-2 font-display text-3xl font-bold">{{ fmt(stats.chats) }}</p>
+                        <p class="mt-1 text-xs text-cacao/65">Con mensajes desde que se vinculó cada número.</p>
                     </div>
                 </div>
             </div>

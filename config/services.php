@@ -41,12 +41,27 @@ return [
         'webhook_secret' => env('WHATSAPP_WEBHOOK_SECRET'),
     ],
 
+    // Notificaciones push (Web Push / VAPID) al celular y la computadora. Claves: php artisan push:claves.
+    'webpush' => [
+        'public_key' => env('VAPID_PUBLIC_KEY'),
+        'private_key' => env('VAPID_PRIVATE_KEY'),
+        'subject' => env('VAPID_SUBJECT', 'mailto:soporte@prime-code.net'),
+    ],
+
     // Clasificación de la cola de entrada del CRM. Solo backend.
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
         // Alias que apunta al Flash-Lite más reciente; si no existe, se elige uno de la lista de modelos.
         'model' => env('GEMINI_MODEL', 'gemini-flash-lite-latest'),
         'url' => 'https://generativelanguage.googleapis.com/v1beta',
+    ],
+
+    // Integración con Google (Calendar + Meet) por OAuth. Solo backend.
+    // Redirect URI autorizada en Google Cloud: {APP_URL}/integraciones/google/callback (o GOOGLE_REDIRECT_URI).
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
 
 ];

@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\ChatAsignacion;
 use App\Models\ChatNota;
 use App\Models\User;
+use App\Services\AvisoAsignacion;
 
 /**
  * Derivación de chats, resolución y notas internas. Cada cambio queda como nota en el historial del chat
@@ -12,7 +13,8 @@ use App\Models\User;
  */
 class ChatEquipo
 {
-    public static function derivar(int $cuentaId, string $instancia, string $jid, ?User $destino, User $autor, ?string $nota = null): ChatAsignacion
+    /** $avisar false: el aviso ya lo manda otro (la asignación del caso que deriva este chat). */
+    public static function derivar(int $cuentaId, string $instancia, string $jid, ?User $destino, ?User $autor, ?string $nota = null, bool $avisar = true): ChatAsignacion
     {
         $asignacion = ChatAsignacion::firstOrNew(['instancia' => $instancia, 'jid' => $jid]);
         $anterior = $asignacion->id_asignado;
@@ -21,17 +23,21 @@ class ChatEquipo
             'id_cuenta' => $cuentaId,
             'id_asignado' => $destino?->id,
             'estado' => 'abierto',
-            'asignado_por' => $autor->id,
+            'asignado_por' => $autor?->id,
             'resuelto_por' => null,
             'resuelto_en' => null,
         ])->save();
 
-        $texto = $destino ? 'Derivó el chat a ' . $destino->nombreCompleto() : 'Quitó la derivación del chat';
+        $texto = $destino ? ($autor ? 'Derivó' : 'Se derivó') . ' el chat a ' . $destino->nombreCompleto() : 'Quitó la derivación del chat';
         if ($nota) {
             $texto .= ": {$nota}";
         }
 
-        self::avisar($instancia, $asignacion, $anterior, self::registrar($instancia, $jid, $autor->id, 'derivado', $texto));
+        self::avisar($instancia, $asignacion, $anterior, self::registrar($instancia, $jid, $autor?->id, 'derivado', $texto));
+        // Correo / WhatsApp al nuevo responsable.
+        if ($destino && $avisar && $anterior !== $destino->id) {
+            AvisoAsignacion::chat($destino, $autor, $cuentaId, $instancia, $jid, $nota);
+        }
 
         return $asignacion;
     }
@@ -67,6 +73,15 @@ class ChatEquipo
     public static function nota(string $instancia, string $jid, User $autor, string $texto): ChatNota
     {
         $nota = self::registrar($instancia, $jid, $autor->id, 'nota', $texto);
+        ChatEventos::agregar($instancia, ['tipo' => 'nota', 'jid' => $jid, 'nota' => $nota->resumen()]);
+
+        return $nota;
+    }
+
+    /** Evento interno del chat (p. ej. "reunion"): se guarda en la línea de tiempo y se avisa a quien lo tenga abierto. */
+    public static function evento(string $instancia, string $jid, ?User $autor, string $tipo, string $texto): ChatNota
+    {
+        $nota = self::registrar($instancia, $jid, $autor?->id, $tipo, $texto);
         ChatEventos::agregar($instancia, ['tipo' => 'nota', 'jid' => $jid, 'nota' => $nota->resumen()]);
 
         return $nota;

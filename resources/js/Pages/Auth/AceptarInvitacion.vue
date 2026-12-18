@@ -16,7 +16,7 @@ const props = defineProps({
     area: { type: String, default: null },
 });
 
-const form = useForm({ password: '', password_confirmation: '' });
+const form = useForm({ password: '', password_confirmation: '', telefono: '' });
 
 const enviar = () => {
     form.post(route('invitacion.aceptar', props.token), {
@@ -60,6 +60,12 @@ const enviar = () => {
                 <div>
                     <InputLabel for="password_confirmation" value="Repite la contraseña" />
                     <TextInput id="password_confirmation" v-model="form.password_confirmation" type="password" class="mt-1 block w-full" required autocomplete="new-password" />
+                </div>
+                <div>
+                    <InputLabel for="telefono" value="Tu WhatsApp (opcional)" />
+                    <TextInput id="telefono" v-model="form.telefono" type="tel" inputmode="tel" maxlength="25" class="mt-1 block w-full" placeholder="51 999 999 999" autocomplete="tel" />
+                    <p class="mt-1 text-xs text-ink/50">Te avisamos aquí cuando te deriven un chat o te asignen un caso. Igual te llega por correo.</p>
+                    <InputError class="mt-2" :message="form.errors.telefono" />
                 </div>
 
                 <PrimaryButton class="w-full justify-center" :disabled="form.processing">

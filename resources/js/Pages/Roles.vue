@@ -24,8 +24,8 @@ const form = useForm({ nombre: '', descripcion: '', permisos: [] });
 
 // Plantillas rápidas para empezar.
 const SUGERENCIAS = {
-    Soporte: ['chats.responder', 'chats.resolver', 'chats.derivar', 'crm.ver', 'crm.gestionar'],
-    Ventas: ['chats.responder', 'chats.resolver', 'contactos.ver', 'crm.ver', 'crm.gestionar'],
+    Soporte: ['chats.responder', 'chats.resolver', 'chats.derivar', 'crm.gestionar'],
+    Ventas: ['chats.responder', 'chats.resolver', 'contactos.ver', 'crm.gestionar'],
 };
 
 const nombrePermiso = (clave) => props.catalogo.find((p) => p.clave === clave)?.nombre || clave;
@@ -35,7 +35,8 @@ const abrir = (rol = null) => {
     form.clearErrors();
     form.nombre = rol?.nombre || '';
     form.descripcion = rol?.descripcion || '';
-    form.permisos = [...(rol?.permisos || ['chats.responder', 'chats.resolver'])];
+    // Solo los que se eligen (los base, como el CRM de sus casos, no se guardan en el área).
+    form.permisos = (rol?.permisos || ['chats.responder', 'chats.resolver']).filter((p) => props.catalogo.some((c) => c.clave === p));
     modal.value = true;
 };
 

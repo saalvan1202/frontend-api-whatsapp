@@ -37,7 +37,11 @@ class AvanceIaTest extends TestCase
         Http::fake([
             // Clasificación de la cola o avance de etapa, según el pedido.
             'generativelanguage.googleapis.com/*' => fn (PeticionHttp $r) => Http::response(['candidates' => [['content' => ['parts' => [[
-                'text' => json_encode(str_contains($r->body(), 'clasificador de entrada') ? $this->clasificacion : $this->avance),
+                'text' => json_encode(match (true) {
+                    str_contains($r->body(), 'clasificador de entrada') => $this->clasificacion,
+                    str_contains($r->body(), 'Redactas los mensajes') => ['texto' => '"Hola {nombre}, ya tenemos tu propuesta lista."'],
+                    default => $this->avance,
+                }),
             ]]]]]]),
             '*' => Http::response(['key' => ['id' => 'ENVIADO1']]),
         ]);
@@ -196,12 +200,32 @@ class AvanceIaTest extends TestCase
         $this->escribe('ok gracias!! 👍');
         $this->assertSame($antes, $this->llamadasIa('avance'));
 
-        // Una persona lo movió hace un momento: la IA no lo toca.
+        // Una persona lo movió hace un momento: con la conversación de antes, la IA no lo toca…
         $this->postJson("/crm/casos/{$caso->id}/mover", ['id_etapa' => $this->etapa('En atención')->id])->assertOk();
         $this->avance = ['etapa_id' => $reunion->id, 'confianza' => 0.95, 'motivo' => 'Reunión.'];
-        $this->escribe('agendemos la reunión');
+        $this->travel(5)->seconds();
+        app(\App\Services\AvanceIa::class)->evaluar($caso->id, $caso->fresh()->avance['token']);
         $this->assertSame('En atención', $caso->fresh()->etapa->nombre);
         $this->assertSame($antes, $this->llamadasIa('avance'));
+
+        // …pero si la conversación sigue después (se pacta la reunión), sí la evalúa.
+        $this->escribe('agendemos la reunión mañana a las 10');
+        $this->assertSame('Reunión', $caso->fresh()->etapa->nombre);
+    }
+
+    public function test_tras_mover_a_mano_la_ia_sugiere_con_lo_que_se_hablo_despues(): void
+    {
+        $caso = $this->casoEnVentas('sugerir');
+        $this->actingAs($this->admin)->postJson("/crm/casos/{$caso->id}/mover", ['id_etapa' => $this->etapa('En atención')->id])->assertOk();
+        $this->travel(1)->minutes();
+
+        $reunion = $this->etapa('Reunión');
+        $this->avance = ['etapa_id' => $reunion->id, 'confianza' => 0.95, 'motivo' => 'Aceptó la reunión.'];
+        $this->escribe('Hay que pactar una reunión, ¿qué día puedes?', deMi: true);
+        $this->escribe('Acepto que la reunión sea mañana a las 10am');
+
+        $this->assertSame($reunion->id, $caso->fresh()->avance['sugerencia']['id_etapa']);
+        $this->assertSame('En atención', $caso->fresh()->etapa->nombre);
     }
 
     public function test_automatico_puede_cerrar_si_se_permite_y_lee_nuestras_respuestas(): void
@@ -245,7 +269,7 @@ class AvanceIaTest extends TestCase
 
         // Si el caso ya salió de la etapa (o salió y volvió), un mensaje programado no se envía.
         $this->actingAs($this->admin)->postJson("/crm/casos/{$caso->id}/mover", ['id_etapa' => $this->etapa('En atención')->id])->assertOk();
-        (new EnviarMensajeEtapa($caso->id, $nuevo->id, 0, now()->subHour()->toIso8601String()))->handle(app(\App\Services\EvolutionApi::class), app(\App\Services\Crm::class));
+        (new EnviarMensajeEtapa($caso->id, $nuevo->id, 0, now()->subHour()->toIso8601String()))->handle(app(\App\Services\EvolutionApi::class), app(\App\Services\Crm::class), app(\App\Services\AvanceAutomatico::class));
         $this->assertCount(1, $this->envios());
     }
 
@@ -274,5 +298,95 @@ class AvanceIaTest extends TestCase
         $etapas[3]['mensajes'] = [['texto' => '', 'minutos' => 0]];
         $this->put("/crm/embudos/{$this->ventas->id}", ['nombre' => 'Ventas', 'prefijo' => 'VEN', 'color' => 'verde', 'etapas' => $etapas])
             ->assertSessionHasErrors('etapas.3.mensajes.0.texto');
+    }
+
+    public function test_la_ia_escribe_o_mejora_el_mensaje_de_una_etapa(): void
+    {
+        $url = "/crm/embudos/{$this->ventas->id}/mensaje-ia";
+        $datos = ['etapa' => 'Propuesta enviada', 'tipo' => 'abierta', 'criterio' => 'Se envió la cotización', 'minutos' => 60];
+
+        // Sin texto la escribe; con texto propone otra versión (se quitan las comillas que envuelven).
+        $this->postJson($url, $datos)->assertOk()->assertJson(['texto' => 'Hola {nombre}, ya tenemos tu propuesta lista.']);
+        $this->postJson($url, $datos + ['texto' => 'te mande la propuesta'])->assertOk()->assertJsonStructure(['texto']);
+        $this->assertTrue(Http::recorded(fn (PeticionHttp $r) => str_contains($r->body(), 'te mande la propuesta') && str_contains($r->body(), '60 minutos'))->isNotEmpty());
+
+        // No guarda nada en la etapa.
+        $this->assertSame([], $this->ventas->etapas()->where('nombre', 'Propuesta enviada')->first()->mensajes());
+
+        $this->postJson($url, ['etapa' => 'X', 'tipo' => 'rara'])->assertUnprocessable();
+
+        // Otra cuenta no puede usar este embudo; sin clave de Gemini, avisa.
+        $this->actingAs(User::factory()->create())->postJson($url, $datos)->assertNotFound();
+        config(['services.gemini.key' => '']);
+        $this->actingAs($this->admin)->postJson($url, $datos)->assertUnprocessable()->assertJsonStructure(['error']);
+    }
+
+    private function regla(string $etapa, array $mover, array $mensajes = []): void
+    {
+        $this->etapa($etapa)->update(['acciones' => [
+            ...array_map(fn ($t) => ['tipo' => 'mensaje', 'texto' => $t, 'minutos' => 0, 'activo' => true], $mensajes),
+            $mover + ['tipo' => 'mover', 'activo' => true, 'minutos' => 0, 'destino' => 'siguiente'],
+        ]]);
+    }
+
+    public function test_pasa_a_la_siguiente_etapa_al_entrar(): void
+    {
+        $this->regla('Nuevo contacto', ['cuando' => 'entrar']);
+        $caso = $this->casoEnVentas('apagado');
+
+        $this->assertSame('En atención', $caso->fresh()->etapa->nombre);
+        $this->assertTrue($caso->eventos()->where('tipo', 'automatizacion')->where('texto', 'like', 'Avance automático: «Nuevo contacto» → «En atención»%')->exists());
+    }
+
+    public function test_pasa_a_la_etapa_elegida_despues_de_los_mensajes(): void
+    {
+        $this->regla('Nuevo contacto', ['cuando' => 'mensajes', 'destino' => (string) $this->etapa('Reunión')->id], ['Hola {nombre}', 'Te escribe un asesor']);
+        $caso = $this->casoEnVentas('apagado');
+
+        $this->assertSame(['Hola Carla', 'Te escribe un asesor'], $this->envios());
+        $this->assertSame('Reunión', $caso->fresh()->etapa->nombre);
+    }
+
+    public function test_pasa_de_etapa_cuando_el_cliente_responde(): void
+    {
+        $this->regla('En atención', ['cuando' => 'respuesta']);
+        $caso = $this->casoEnVentas('apagado');
+        $this->actingAs($this->admin)->postJson("/crm/casos/{$caso->id}/mover", ['id_etapa' => $this->etapa('En atención')->id])->assertOk();
+
+        // Nuestros mensajes no cuentan; el del cliente sí.
+        $this->escribe('Te paso la info', deMi: true);
+        $this->assertSame('En atención', $caso->fresh()->etapa->nombre);
+        $this->escribe('ok, la reviso');
+        $this->assertSame('Propuesta enviada', $caso->fresh()->etapa->nombre);
+    }
+
+    public function test_un_bucle_entre_etapas_se_detiene(): void
+    {
+        $this->regla('Nuevo contacto', ['cuando' => 'entrar']);
+        $this->regla('En atención', ['cuando' => 'entrar', 'destino' => (string) $this->etapa('Nuevo contacto')->id]);
+        $caso = $this->casoEnVentas('apagado');
+
+        $this->assertSame(5, $caso->eventos()->where('tipo', 'automatizacion')->where('texto', 'like', 'Avance automático%')->count());
+        $this->assertTrue($caso->eventos()->where('texto', 'like', 'Se detuvo el avance automático%')->exists());
+    }
+
+    public function test_el_editor_guarda_la_regla_de_pasar_de_etapa(): void
+    {
+        $etapas = $this->ventas->etapas->map(fn ($e) => ['id' => $e->id, 'nombre' => $e->nombre, 'color' => $e->color, 'tipo' => $e->tipo])->all();
+        $etapas[2]['mover'] = ['activo' => true, 'cuando' => 'respuesta', 'minutos' => 30, 'destino' => (string) $etapas[4]['id']];
+        $datos = ['nombre' => 'Ventas', 'prefijo' => 'VEN', 'color' => 'verde'];
+
+        $this->actingAs($this->admin)->put("/crm/embudos/{$this->ventas->id}", $datos + ['etapas' => $etapas])->assertSessionHasNoErrors();
+        // "Cuando responda" no lleva espera.
+        $this->assertSame(['activo' => true, 'cuando' => 'respuesta', 'minutos' => 0, 'destino' => (string) $etapas[4]['id']], $this->etapa('Propuesta enviada')->fresh()->mover());
+        $this->get("/crm?embudo={$this->ventas->id}")->assertInertia(fn ($p) => $p->where('config.embudo.etapas.2.mover.cuando', 'respuesta'));
+
+        // A sí misma o a una etapa de otro lado: no.
+        $etapas[2]['mover']['destino'] = (string) $etapas[2]['id'];
+        $this->put("/crm/embudos/{$this->ventas->id}", $datos + ['etapas' => $etapas])->assertSessionHasErrors('etapas');
+        $etapas[2]['mover']['destino'] = '999999';
+        $this->put("/crm/embudos/{$this->ventas->id}", $datos + ['etapas' => $etapas])->assertSessionHasErrors('etapas');
+        $etapas[2]['mover'] = ['activo' => true, 'cuando' => 'nunca', 'destino' => 'siguiente'];
+        $this->put("/crm/embudos/{$this->ventas->id}", $datos + ['etapas' => $etapas])->assertSessionHasErrors('etapas.2.mover.cuando');
     }
 }

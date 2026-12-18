@@ -7,6 +7,7 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 import { setupInertiaLoading, withLoading, startLoading, stopLoading, useLoading } from './lib/loading';
 import GlobalLoadingSpinner from './Components/GlobalLoadingSpinner.vue';
+import { registrarServiceWorker } from './lib/push';
 
 // Global helper access
 window.withLoading = withLoading;
@@ -35,3 +36,6 @@ createInertiaApp({
         showSpinner: false,
     },
 });
+
+// App instalable y notificaciones push (public/sw.js).
+registrarServiceWorker();

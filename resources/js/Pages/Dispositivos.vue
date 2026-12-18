@@ -54,7 +54,8 @@
                         </span>
                     </div>
 
-                    <div v-if="perfil.contadores" class="mt-6 grid grid-cols-3 gap-2 text-center">
+                    <p v-if="perfil.contadores" class="mt-6 text-xs text-ink/50">Desde que se vinculó el número.</p>
+                    <div v-if="perfil.contadores" class="mt-2 grid grid-cols-3 gap-2 text-center">
                         <div v-for="c in contadores" :key="c.label" class="rounded-xl bg-surface p-3">
                             <p class="text-lg font-bold text-ink tabular-nums">{{ c.valor ?? '—' }}</p>
                             <p class="text-[11px] text-ink/60">{{ c.label }}</p>
@@ -120,8 +121,8 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/Components/ui/sheet';
 import { Plus, UserRound } from 'lucide-vue-next';
-import { ref, computed } from 'vue';
-import { useForm } from '@inertiajs/vue3';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { router, useForm } from '@inertiajs/vue3';
 import { getColumns, STATUS } from './Dispositivos/columns';
 
 const props = defineProps({
@@ -190,16 +191,28 @@ const formatoFecha = (valor) => valor
 const estadoPerfil = computed(() => STATUS[perfil.value?.connectionStatus] || STATUS.close);
 
 const contadores = computed(() => [
-    { label: 'Mensajes', valor: perfil.value?.contadores?.mensajes },
-    { label: 'Contactos', valor: perfil.value?.contadores?.contactos },
+    { label: 'Enviados', valor: perfil.value?.contadores?.enviados },
+    { label: 'Recibidos', valor: perfil.value?.contadores?.recibidos },
     { label: 'Chats', valor: perfil.value?.contadores?.chats },
 ]);
 
 const detalles = computed(() => [
     { label: 'Instancia', valor: perfil.value?.name, mono: true },
-    { label: 'Conectado desde', valor: formatoFecha(perfil.value?.conectado_en) },
+    { label: 'Vinculado desde', valor: formatoFecha(perfil.value?.vinculado_en) },
+    { label: 'Última conexión', valor: formatoFecha(perfil.value?.conectado_en) },
     { label: 'Creado', valor: formatoFecha(perfil.value?.created_at) },
 ]);
+
+// El estado de cada número se refresca solo cada 15 s mientras la página está a la vista
+// (desconexiones desde el celular, o la API que cambia el estado un rato después).
+let refresco = null;
+onMounted(() => {
+    refresco = setInterval(() => {
+        if (document.hidden || showingModal.value) return;
+        router.reload({ only: ['dispositivos'], preserveScroll: true, preserveState: true, showProgress: false, headers: { 'X-Silencioso': '1' } });
+    }, 15000);
+});
+onBeforeUnmount(() => clearInterval(refresco));
 
 const columns = getColumns({
     onEdit: openEditModal,

@@ -7,6 +7,7 @@ use App\Models\CorreoEnviado;
 use App\Models\Dispositivos;
 use App\Models\User;
 use App\Services\EvolutionApi;
+use App\Services\EstadisticasWhatsapp;
 use App\Support\UsoWhatsapp;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
@@ -27,21 +28,21 @@ class PanelController extends Controller
         $hasta = now(UsoWhatsapp::ZONA)->startOfDay();
         $desde = $hasta->copy()->subDays($dias - 1);
 
+        $dispositivos = Dispositivos::query()->get(['id', 'id_usuario', 'instancia', 'numero', 'nombre_perfil', 'estado_conexion', 'created_at', 'vinculado_en']);
+
+        // Uso del periodo, solo desde que se vinculó cada número (el historial del celular no cuenta).
+        $filas = EstadisticasWhatsapp::filas(EstadisticasWhatsapp::desdePorInstancia($dispositivos), $desde->toDateString(), $hasta->toDateString());
+
         // Uso por dispositivo en el periodo.
-        $uso = DB::table('uso_whatsapp')
-            ->whereBetween('fecha', [$desde->toDateString(), $hasta->toDateString()])
-            ->groupBy('instancia')
-            ->selectRaw('instancia, SUM(enviados) AS enviados, SUM(recibidos) AS recibidos, MAX(fecha) AS ultimo')
-            ->get()
-            ->keyBy('instancia');
+        $uso = $filas->groupBy('instancia')->map(fn ($f, $inst) => (object) [
+            'instancia' => $inst,
+            'enviados' => $f->sum('enviados'),
+            'recibidos' => $f->sum('recibidos'),
+            'ultimo' => $f->max('fecha'),
+        ]);
 
         // Serie diaria de toda la plataforma (con los días sin datos en cero).
-        $porDia = DB::table('uso_whatsapp')
-            ->whereBetween('fecha', [$desde->toDateString(), $hasta->toDateString()])
-            ->groupBy('fecha')
-            ->selectRaw('fecha, SUM(enviados) AS enviados, SUM(recibidos) AS recibidos')
-            ->get()
-            ->keyBy(fn ($r) => substr((string) $r->fecha, 0, 10));
+        $porDia = $filas->groupBy('fecha')->map(fn ($f) => (object) ['enviados' => $f->sum('enviados'), 'recibidos' => $f->sum('recibidos')]);
         $serie = collect(CarbonPeriod::create($desde, $hasta))->map(fn ($d) => [
             'fecha' => $d->toDateString(),
             'enviados' => (int) ($porDia[$d->toDateString()]->enviados ?? 0),
@@ -57,7 +58,6 @@ class PanelController extends Controller
             $apiOnline = false;
         }
 
-        $dispositivos = Dispositivos::query()->get(['id', 'id_usuario', 'instancia', 'numero', 'nombre_perfil', 'estado_conexion', 'created_at']);
         $porDueno = $dispositivos->groupBy('id_usuario');
 
         $admins = User::whereNull('id_cuenta')->orderByDesc('es_super_admin')->orderBy('name')->get();
@@ -154,15 +154,17 @@ class PanelController extends Controller
     }
 
     /**
-     * Importa de la API el historial de mensajes por día (para no empezar las estadísticas en cero).
-     * Reemplaza los días importados con el conteo de la API, que es la fuente de verdad.
+     * Importa de la API los mensajes por día (por si el webhook no contó alguno). Solo los días posteriores a la
+     * vinculación de cada número: el día en que se vinculó y los anteriores no se tocan (el historial no cuenta).
      */
     public function importar(Request $request, EvolutionApi $api)
     {
         $dias = min(max((int) $request->input('dias', 30), 1), 30);
         $hasta = now(UsoWhatsapp::ZONA)->startOfDay();
         $fechas = collect(CarbonPeriod::create($hasta->copy()->subDays($dias - 1), $hasta))->map(fn ($d) => $d->copy())->all();
-        $instancias = Dispositivos::pluck('instancia')->filter()->unique()->values()->all();
+        $vinculados = Dispositivos::whereNotNull('vinculado_en')->get(['instancia', 'vinculado_en']);
+        $desdeDia = EstadisticasWhatsapp::desdePorInstancia($vinculados);
+        $instancias = array_keys($desdeDia);
 
         try {
             $remotas = $api->instances()->keys()->all();
@@ -178,6 +180,9 @@ class PanelController extends Controller
         foreach ($instancias as $inst) {
             foreach ($fechas as $f) {
                 $dia = $f->toDateString();
+                if ($dia <= $desdeDia[$inst]) {
+                    continue; // antes de vincular, o el mismo día (ese lo cuenta el webhook desde la vinculación)
+                }
                 $e = $enviados[$inst][$dia] ?? null;
                 $r = $recibidos[$inst][$dia] ?? null;
                 if ($e === null && $r === null) {

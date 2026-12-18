@@ -5,6 +5,7 @@ import {
     LayoutDashboard,
     ChevronRight,
     BookOpen,
+    Blocks,
     MessageCircle,
     Users,
     Gauge,
@@ -12,6 +13,7 @@ import {
     Building2,
     UserCog,
     KanbanSquare,
+    BookUser,
     Smartphone,
     CircleDashed,
     Inbox,
@@ -23,6 +25,7 @@ import {
     LogOut,
 } from 'lucide-vue-next';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import Notificaciones from '@/Components/Notificaciones.vue';
 import MenuFlotante from '@/Components/MenuFlotante.vue';
 import {
     Sidebar,
@@ -106,7 +109,11 @@ const grupos = computed(() => {
         badge: page.props.menuCrm.colaTotal || null,
         current: (page.component === 'Crm/Tablero' && page.props.vista === 'cola') || route().current('crm.configuracion'),
     }] : [];
-    const crm = [...cola, ...(pipeline.value ? [pipeline.value] : [])];
+    // Contactos: admin y áreas con "Ver contactos".
+    const contactos = (page.props.auth.permisos || []).includes('contactos.ver')
+        ? [{ name: 'Contactos', href: route('contactos'), icon: BookUser, current: route().current('contactos*') }]
+        : [];
+    const crm = [...cola, ...(pipeline.value ? [pipeline.value] : []), ...contactos];
 
     // Un colaborador solo ve el chat y, si su área lo permite, el pipeline.
     if (!esAdmin.value) {
@@ -149,7 +156,10 @@ const plataforma = computed(() => (usePage().props.auth.esSuperAdmin
     : []));
 
 const resources = computed(() => (esAdmin.value
-    ? [{ name: 'Documentación API', href: route('api-docs'), icon: BookOpen, current: route().current('api-docs') }]
+    ? [
+        { name: 'Integraciones', href: route('integraciones'), icon: Blocks, current: route().current('integraciones*') },
+        { name: 'Documentación API', href: route('api-docs'), icon: BookOpen, current: route().current('api-docs') },
+    ]
     : []));
 
 </script>
@@ -334,6 +344,9 @@ const resources = computed(() => (esAdmin.value
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
+
+                <!-- Campanita (en celular va en la barra superior) -->
+                <Notificaciones v-if="!isMobile" lado="right" />
 
                 <SidebarTrigger class="hidden size-9 shrink-0 rounded-full text-ink/55 hover:bg-surface hover:text-ink md:inline-flex" title="Contraer o expandir el menú" />
             </div>

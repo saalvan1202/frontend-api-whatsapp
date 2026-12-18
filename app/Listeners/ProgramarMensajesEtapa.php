@@ -4,15 +4,22 @@ namespace App\Listeners;
 
 use App\Events\CasoEntroAEtapa;
 use App\Jobs\EnviarMensajeEtapa;
+use App\Services\AvanceAutomatico;
 
-/** Al entrar un caso a una etapa, programa sus mensajes automáticos (de inmediato o tras unos minutos). */
+/** Al entrar un caso a una etapa, programa sus mensajes automáticos y el paso automático a otra etapa. */
 class ProgramarMensajesEtapa
 {
+    public function __construct(private AvanceAutomatico $avance) {}
+
     public function handle(CasoEntroAEtapa $evento): void
     {
         $caso = $evento->caso;
         $etapa = $caso->etapa;
-        if (! $etapa || ! $caso->instancia || ! $caso->id_contacto || $evento->anterior?->id === $etapa->id) {
+        if (! $etapa || $evento->anterior?->id === $etapa->id) {
+            return;
+        }
+        $this->avance->alEntrar($evento);
+        if (! $caso->instancia || ! $caso->id_contacto) {
             return;
         }
 

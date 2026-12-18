@@ -30,6 +30,9 @@ class ProfileController extends Controller
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
         $request->user()->fill($request->validated());
+        if ($request->has('telefono')) {
+            $request->user()->telefono = \App\Services\WhatsappSistema::normalizar($request->validated('telefono'));
+        }
 
         if ($request->user()->isDirty('email')) {
             $request->user()->email_verified_at = null;

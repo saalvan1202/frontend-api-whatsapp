@@ -94,8 +94,10 @@ class AvanceIa
         }
 
         $a = $caso->avance;
-        // Una persona lo movió hace poco: se respeta su decisión.
-        if (! empty($a['manual_en']) && Carbon::parse($a['manual_en'])->gt(now()->subMinutes(self::MINUTOS_RESPETO_MANUAL))) {
+        // Una persona lo movió hace poco: se respeta su decisión mientras no se haya dicho nada nuevo después.
+        // Si la conversación siguió (ej. se pactó una reunión tras moverlo), la IA sí la evalúa.
+        if (! empty($a['manual_en']) && Carbon::parse($a['manual_en'])->gt(now()->subMinutes(self::MINUTOS_RESPETO_MANUAL))
+            && ! collect($a['mensajes'] ?? [])->contains(fn ($m) => ! empty($m['en']) && Carbon::parse($m['en'])->gt(Carbon::parse($a['manual_en'])))) {
             return;
         }
         $hoy = now()->toDateString();

@@ -36,7 +36,7 @@ class EntradaCrm
     // "Gracias", "ok"… justo después de cerrar un caso no abren otro.
     private const MINUTOS_TRAS_CIERRE = 30;
 
-    public function __construct(private Crm $crm, private Gemini $gemini) {}
+    public function __construct(private Crm $crm, private Gemini $gemini, private DerivacionCrm $derivacion) {}
 
     /** Llamado por el webhook con cada mensaje ya normalizado (ChatMensaje). Nunca lanza excepciones. */
     public function alRecibir(Dispositivos $dispositivo, array $mensaje): void
@@ -83,6 +83,7 @@ class EntradaCrm
             }
             $this->crm->restaurar($caso, null, 'Volvió a escribir.');
             $caso->refresh();
+            $this->derivacion->alEntrar($caso, $texto);
         }
 
         if (! $caso) {
@@ -91,6 +92,9 @@ class EntradaCrm
                 return;
             }
             $caso = $this->crm->crearEnCola($dispositivo->id_usuario, $contacto, $dispositivo->instancia);
+            // Coordinador de entrada: se le asigna y se le avisa (campanita + push).
+            $this->derivacion->alEntrar($caso, $texto);
+            $caso->refresh();
         }
 
         $c = $caso->clasificacion ?? [];
@@ -132,6 +136,7 @@ class EntradaCrm
                     $pedido = collect($mensajes)->reject(fn ($m) => self::esSaludo($m))->implode(' · ');
                     $this->describir($caso, mb_substr($pedido, 0, 80).(mb_strlen($pedido) > 80 ? '…' : ''), "El cliente escribió: «{$pedido}».");
                     $this->crm->ubicar($caso, $embudo, null, null, 'palabra', "mencionó «{$palabra}»");
+                    $this->derivacion->alClasificar($caso->fresh(), $embudo);
 
                     return;
                 }
@@ -193,6 +198,7 @@ class EntradaCrm
         if ($embudo && $r['confianza'] >= self::CONFIANZA_MINIMA) {
             $caso->save();
             $this->crm->ubicar($caso, $embudo, null, null, 'ia', $r['motivo'] ?: null);
+            $this->derivacion->alClasificar($caso->fresh(), $embudo);
 
             return;
         }

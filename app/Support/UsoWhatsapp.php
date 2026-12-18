@@ -2,19 +2,25 @@
 
 namespace App\Support;
 
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Contador diario de mensajes por dispositivo (tabla uso_whatsapp), alimentado por el webhook.
  * Un mismo mensaje puede llegar en MESSAGES_UPSERT y SEND_MESSAGE: se cuenta una sola vez.
+ * Solo cuenta lo posterior a la vinculación del número ($desde): el historial que WhatsApp sincroniza no.
  */
 class UsoWhatsapp
 {
     public const ZONA = 'America/Lima';
 
-    public static function registrar(string $instancia, array $mensaje): void
+    public static function registrar(string $instancia, array $mensaje, ?CarbonInterface $desde = null): void
     {
+        $hora = (int) ($mensaje['hora'] ?? 0);
+        if ($hora && (($desde && $hora < $desde->getTimestamp()) || $hora < now()->subHours(6)->getTimestamp())) {
+            return; // anterior a la vinculación, o historial que la API reenvía al sincronizar
+        }
         if (empty($mensaje['id']) || ($mensaje['tipo'] ?? null) === 'reaccion') {
             return;
         }

@@ -1,9 +1,10 @@
 <script setup>
 import Cabecera from '@/Components/Cabecera.vue';
 import { computed, ref, watch } from 'vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
-import { Archive, Ban, Check, Clock, Inbox, KanbanSquare, Loader2, Plus, Search, Settings2, Sparkles, Undo2, UserRound, X } from 'lucide-vue-next';
+import { Archive, Ban, CalendarPlus, Check, Clock, Inbox, KanbanSquare, Loader2, Plus, Search, Settings2, Sparkles, Undo2, UserCheck, UserRound, Video, X, Zap } from 'lucide-vue-next';
+import AgendarReunion from './AgendarReunion.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AvisoFlash from '@/Components/AvisoFlash.vue';
 import Modal from '@/Components/Modal.vue';
@@ -29,16 +30,40 @@ const props = defineProps({
     bandeja: { type: String, default: 'cola' },        // en la cola: cola (por identificar) | descartadas
     descartadasTotal: { type: Number, default: null },
     config: { type: Object, default: null },     // null = sin permiso para configurar embudos
-    abrir: { type: String, default: null },      // editor | nuevo (desde el menú o al crear un embudo)
+    abrir: { type: String, default: null },
+    abrirCaso: { type: Number, default: null }, // ?caso=ID (enlace del aviso de asignación)      // editor | nuevo (desde el menú o al crear un embudo)
+    google: { type: Boolean, default: false }, // Google conectado en Integraciones (reuniones de Meet)
 });
+
+// ── Reunión de Google Meet: al entrar a una etapa con "Agendar reunión" se pregunta la fecha ──
+const reunionCaso = ref(null);
+const etapaDe = (c) => props.etapas.find((e) => e.id === c?.idEtapa) || null;
+const preguntarReunion = (caso) => {
+    if (caso?.reunion?.pendiente && trabaja(caso)) reunionCaso.value = caso;
+};
+const alAgendar = (c, mensaje) => {
+    reunionCaso.value = null;
+    alActualizar(c);
+    if (mensaje) avisar(mensaje);
+};
+const fechaReunion = (iso) => new Date(iso).toLocaleString('es-PE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 // ── Configuración del embudo en su propio tablero ──
 const editorAbierto = ref(false);
 const conEtapaNueva = ref(false);
 const nuevoEmbudo = ref(false);
-const configurar = (etapa = false) => {
+const modoEditor = ref('completo'); // completo | automatizaciones
+const etapaEditor = ref(null);
+const configurar = (etapa = false, modo = 'completo', etapaId = null) => {
     conEtapaNueva.value = etapa;
+    modoEditor.value = modo;
+    etapaEditor.value = etapaId;
     editorAbierto.value = true;
+};
+// Mensajes automáticos activos y criterio de IA de cada etapa (resalta el rayo de su columna).
+const autoEtapa = (id) => {
+    const et = props.config?.embudo?.etapas.find((e) => e.id === id);
+    return { mensajes: (et?.mensajes || []).filter((m) => m.activo).length, criterio: !!et?.criterio || !!et?.mover?.activo || !!et?.reunion?.activo };
 };
 watch(() => [props.abrir, props.embudo?.id], () => {
     if (!props.config) return;
@@ -87,13 +112,14 @@ const alSoltar = async (etapa) => {
     const caso = arrastrando.value;
     sobre.value = null;
     arrastrando.value = null;
-    if (!caso || caso.idEtapa === etapa.id || !props.puede.gestionar) return;
+    if (!caso || caso.idEtapa === etapa.id || !trabaja(caso)) return;
 
     const antes = { ...caso };
     Object.assign(caso, { idEtapa: etapa.id, etapaDesde: new Date().toISOString() });
     try {
         const { data } = await axios.post(route('crm.casos.mover', caso.id), { id_etapa: etapa.id }, { silent: true });
         Object.assign(caso, data.caso);
+        preguntarReunion(caso);
     } catch (e) {
         Object.assign(caso, antes);
         avisar(errorDe(e));
@@ -101,7 +127,10 @@ const alSoltar = async (etapa) => {
 };
 
 // ── Detalle ──
-const abiertoId = ref(null);
+const abiertoId = ref(props.abrirCaso);
+// Cada uno trabaja sus casos (mover, editar, sugerencias); quien gestiona, todos los que ve.
+const yo = usePage().props.auth.user?.id;
+const trabaja = (c) => props.puede.gestionar || c?.asignado?.id === yo;
 const alActualizar = (c) => {
     const i = lista.value.findIndex((x) => x.id === c.id);
     if (i !== -1) lista.value[i] = { ...lista.value[i], ...c };
@@ -207,6 +236,7 @@ const aceptarSugerencia = async (caso) => {
     try {
         const { data } = await axios.post(route('crm.casos.mover', caso.id), { id_etapa: etapa.id }, { silent: true });
         Object.assign(caso, data.caso);
+        preguntarReunion(caso);
     } catch (e) {
         avisar(errorDe(e));
     } finally {
@@ -217,6 +247,29 @@ const descartarSugerencia = async (caso) => {
     decidiendo.value = caso.id;
     try {
         const { data } = await axios.delete(route('crm.casos.sugerencia', caso.id), { silent: true });
+        Object.assign(caso, data.caso);
+    } catch (e) {
+        avisar(errorDe(e));
+    } finally {
+        decidiendo.value = null;
+    }
+};
+// ── Coordinador de entrada: derivar al responsable que sugiere la IA, o quedárselo ──
+const derivar = async (caso) => {
+    decidiendo.value = caso.id;
+    try {
+        const { data } = await axios.patch(route('crm.casos.update', caso.id), { id_asignado: caso.ia.derivar.id }, { silent: true });
+        Object.assign(caso, data.caso);
+    } catch (e) {
+        avisar(errorDe(e));
+    } finally {
+        decidiendo.value = null;
+    }
+};
+const noDerivar = async (caso) => {
+    decidiendo.value = caso.id;
+    try {
+        const { data } = await axios.delete(route('crm.casos.derivacion', caso.id), { silent: true });
         Object.assign(caso, data.caso);
     } catch (e) {
         avisar(errorDe(e));
@@ -444,16 +497,29 @@ const crearEmbudo = (plantilla) => {
                                     <template v-if="col.tipo !== 'abierta'"><template v-if="col.total"> · </template>últimos {{ diasCerrados }} días</template>
                                 </p>
                             </div>
-                            <button v-if="puede.gestionar && col.tipo === 'abierta'" type="button" class="rounded-lg p-1 text-ink/40 hover:bg-card hover:text-ink" title="Nuevo caso en esta etapa" @click="abrirNuevo(col)">
-                                <Plus class="size-4" />
-                            </button>
+                            <div class="flex shrink-0 items-center gap-0.5">
+                                <button
+                                    v-if="config?.embudo"
+                                    type="button"
+                                    class="flex items-center gap-0.5 rounded-lg p-1 transition hover:bg-card"
+                                    :class="autoEtapa(col.id).mensajes || autoEtapa(col.id).criterio ? 'text-vino' : 'text-ink/40 hover:text-ink'"
+                                    :title="autoEtapa(col.id).mensajes ? `${autoEtapa(col.id).mensajes} mensaje(s) automático(s) · configurar` : 'Mensajes automáticos e IA de esta etapa'"
+                                    @click="configurar(false, 'automatizaciones', col.id)"
+                                >
+                                    <Zap class="size-4" :class="{ 'fill-current': autoEtapa(col.id).mensajes }" />
+                                    <span v-if="autoEtapa(col.id).mensajes" class="text-[11px] font-semibold tabular-nums">{{ autoEtapa(col.id).mensajes }}</span>
+                                </button>
+                                <button v-if="puede.gestionar && col.tipo === 'abierta'" type="button" class="rounded-lg p-1 text-ink/40 hover:bg-card hover:text-ink" title="Nuevo caso en esta etapa" @click="abrirNuevo(col)">
+                                    <Plus class="size-4" />
+                                </button>
+                            </div>
                         </header>
 
                         <div class="flex-1 space-y-2 overflow-y-auto px-2 pb-2">
                             <article
                                 v-for="c in col.casos"
                                 :key="c.id"
-                                :draggable="puede.gestionar"
+                                :draggable="trabaja(c)"
                                 class="cursor-pointer rounded-xl border border-border bg-card p-3 shadow-sm transition hover:border-vino/40"
                                 :class="{ 'opacity-40': arrastrando?.id === c.id }"
                                 @dragstart="arrastrando = c"
@@ -473,7 +539,7 @@ const crearEmbudo = (plantilla) => {
                                 >
                                     <Sparkles class="size-3.5 shrink-0" />
                                     <span class="min-w-0 flex-1 truncate">IA sugiere: <span class="font-medium">{{ c.ia.sugerencia.etapa }}</span></span>
-                                    <template v-if="puede.gestionar">
+                                    <template v-if="trabaja(c)">
                                         <Loader2 v-if="decidiendo === c.id" class="size-3.5 animate-spin" />
                                         <template v-else>
                                             <button type="button" class="rounded p-0.5 hover:bg-vino hover:text-vino-fg" title="Aceptar y mover" @click="aceptarSugerencia(c)"><Check class="size-3.5" /></button>
@@ -481,9 +547,42 @@ const crearEmbudo = (plantilla) => {
                                         </template>
                                     </template>
                                 </div>
+                                <!-- La IA sugiere derivarlo al responsable del embudo (coordinador de entrada) -->
+                                <div
+                                    v-else-if="c.ia?.derivar"
+                                    class="mt-2 flex items-center gap-1.5 rounded-lg bg-vino-subtle/70 px-2 py-1.5 text-xs text-vino"
+                                    :title="`Responsable de «${c.ia.derivar.embudo}»`"
+                                    @click.stop
+                                >
+                                    <UserCheck class="size-3.5 shrink-0" />
+                                    <span class="min-w-0 flex-1 truncate">Derivar a <span class="font-medium">{{ c.ia.derivar.nombre }}</span></span>
+                                    <template v-if="puede.gestionar">
+                                        <Loader2 v-if="decidiendo === c.id" class="size-3.5 animate-spin" />
+                                        <template v-else>
+                                            <button type="button" class="rounded p-0.5 hover:bg-vino hover:text-vino-fg" title="Derivar" @click="derivar(c)"><Check class="size-3.5" /></button>
+                                            <button type="button" class="rounded p-0.5 text-ink/40 hover:bg-card hover:text-ink" title="Lo atiendo yo" @click="noDerivar(c)"><X class="size-3.5" /></button>
+                                        </template>
+                                    </template>
+                                </div>
                                 <p v-else-if="c.ia?.movido" class="mt-1.5 flex items-center gap-1 truncate text-[11px] text-ink/45" :title="c.ia.movido.motivo">
                                     <Sparkles class="size-3 shrink-0 text-vino" /> Movido por IA desde «{{ c.ia.movido.deNombre }}»
                                 </p>
+                                <!-- Reunión: la etapa pide agendarla, o la próxima ya agendada -->
+                                <button
+                                    v-if="c.reunion?.pendiente && trabaja(c)"
+                                    type="button"
+                                    class="mt-2 flex w-full items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-left text-xs font-medium text-amber-800 hover:bg-amber-100 dark:bg-amber-500/10 dark:text-amber-200"
+                                    @click.stop="reunionCaso = c"
+                                ><CalendarPlus class="size-3.5 shrink-0" /> Agendar reunión</button>
+                                <a
+                                    v-else-if="c.reunion?.ultima?.futura"
+                                    :href="c.reunion.ultima.enlace || undefined"
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="mt-1.5 flex items-center gap-1 truncate text-[11px] capitalize text-vino hover:underline"
+                                    :title="c.reunion.ultima.enviado ? 'Enlace enviado al cliente' : 'Reunión agendada'"
+                                    @click.stop
+                                ><Video class="size-3 shrink-0" /> {{ fechaReunion(c.reunion.ultima.inicio) }}</a>
                                 <div class="mt-2 flex items-center gap-2">
                                     <span v-if="c.valor" class="text-xs font-semibold tabular-nums text-ink">{{ dinero(c.valor) }}</span>
                                     <span v-if="c.prioridad" class="rounded-full px-1.5 py-0.5 text-[10px] font-semibold" :class="PRIORIDADES[c.prioridad][1]">{{ PRIORIDADES[c.prioridad][0] }}</span>
@@ -497,7 +596,7 @@ const crearEmbudo = (plantilla) => {
                                 </div>
                             </article>
                             <p v-if="!col.casos.length" class="rounded-xl border border-dashed border-border py-6 text-center text-xs text-ink/40">
-                                {{ puede.gestionar ? 'Arrastra casos aquí' : 'Sin casos' }}
+                                {{ lista.some(trabaja) ? 'Arrastra casos aquí' : 'Sin casos' }}
                             </p>
                         </div>
                     </section>
@@ -516,8 +615,11 @@ const crearEmbudo = (plantilla) => {
             </template>
         </div>
 
+        <AgendarReunion :caso="reunionCaso" :etapa="etapaDe(reunionCaso)" :google="google" @cerrar="reunionCaso = null" @listo="alAgendar" />
+
         <DetalleCaso
             :caso-id="abiertoId"
+            :google="google"
             :equipo="equipo"
             :puede-gestionar="puede.gestionar"
             :puede-ver-todos="puede.todos"
@@ -592,7 +694,11 @@ const crearEmbudo = (plantilla) => {
                 :embudo="config.embudo"
                 :colores="config.colores"
                 :tipos-campo="config.tiposCampo"
+                :ia-disponible="config.iaDisponible"
+                :equipo="equipo"
                 :con-etapa-nueva="conEtapaNueva"
+                :modo="modoEditor"
+                :etapa-id="etapaEditor"
                 @cerrar="editorAbierto = false"
             />
             <NuevoEmbudo :show="nuevoEmbudo" :plantillas="config.plantillas" @cerrar="nuevoEmbudo = false" />

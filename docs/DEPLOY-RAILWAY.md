@@ -45,7 +45,7 @@ LOG_STDERR_FORMATTER=\Monolog\Formatter\JsonFormatter
 
 SESSION_DRIVER=database
 SESSION_SECURE_COOKIE=true
-CACHE_DRIVER=file
+CACHE_DRIVER=database   # compartida entre la web y el worker (tabla cache)
 QUEUE_CONNECTION=database   # las automatizaciones corren en el servicio worker (ver abajo)
 FILESYSTEM_DISK=local
 
@@ -55,6 +55,8 @@ RAILPACK_SKIP_MIGRATIONS=true
 # API de WhatsApp
 WHATSAPP_API_URL=https://api-whatsapp.prime-code.net
 WHATSAPP_API_KEY=   # la API key global (no se sube al repo)
+WHATSAPP_WEBHOOK_URL=https://TU-DOMINIO/api/webhooks/whatsapp
+WHATSAPP_WEBHOOK_SECRET=   # OBLIGATORIO: sin él se rechazan todos los mensajes entrantes (cualquier texto aleatorio largo)
 
 # Correo: OBLIGATORIO. Envía el código OTP de inicio de sesión, las invitaciones a colaboradores
 # y "olvidé mi contraseña". Con MAIL_MAILER=log nadie recibe el código y no se puede entrar.
@@ -65,6 +67,11 @@ MAIL_PORT=587
 MAIL_USERNAME=api
 MAIL_PASSWORD=   # API token de Mailtrap (Producción), no se sube al repo
 GEMINI_API_KEY=  # IA de la cola de entrada del CRM (Google AI Studio), no se sube al repo
+VAPID_PUBLIC_KEY=   # Notificaciones push (celular/computadora): crear UNA vez con `php artisan push:claves`.
+VAPID_PRIVATE_KEY=  # Si cambian, todos deben volver a activar las notificaciones. La privada no se sube al repo.
+VAPID_SUBJECT=mailto:soporte@prime-code.net
+GOOGLE_CLIENT_ID=      # Integraciones: OAuth de Google (Calendar + Meet), redirect {APP_URL}/integraciones/google/callback
+GOOGLE_CLIENT_SECRET=
 MAIL_ENCRYPTION=tls
 MAIL_FROM_ADDRESS="gerencia@prime-code.net"
 MAIL_FROM_NAME="Prime Code"
@@ -93,10 +100,10 @@ Las automatizaciones del CRM (mensajes automáticos, seguimientos, reservas y re
 
 1. En el proyecto: **New → GitHub Repo** con el mismo repositorio (o **Duplicate** del servicio web).
 2. Mismas variables de entorno que la web (puedes usar *Shared Variables*).
-3. **Settings → Deploy → Custom Start Command**: `bash railway/worker.sh`.
-4. Sin dominio público y sin pre-deploy (las migraciones ya las corre la web).
+3. **Settings → Config-as-code → Railway config file**: `/railway/worker.json` (comando de inicio `bash railway/worker.sh`, sin pre-deploy ni health check: las migraciones ya las corre la web).
+4. Sin dominio público.
 
-El script levanta `schedule:work` (cada minuto) y `queue:work`. Si este servicio está caído, el chat sigue funcionando pero no salen mensajes automáticos.
+El script levanta `schedule:work` (cada minuto) y `queue:work`. Si este servicio está caído, el chat sigue funcionando pero no salen mensajes automáticos, ni las notificaciones push, ni los avisos de casos pendientes (`crm:avisar-pendientes`, cada 5 min).
 
 ## Archivos subidos (estados)
 

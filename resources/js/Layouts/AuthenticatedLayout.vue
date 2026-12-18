@@ -1,6 +1,7 @@
 <script setup>
 import AppSidebar from '@/Components/AppSidebar.vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import Notificaciones from '@/Components/Notificaciones.vue';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/Components/ui/sidebar';
 
 defineProps({
@@ -18,6 +19,7 @@ defineProps({
             <div class="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b border-border/70 bg-card/90 px-4 backdrop-blur-md md:hidden">
                 <SidebarTrigger class="-ml-1 text-ink hover:bg-surface-2" />
                 <ApplicationLogo show-text class="text-xl" />
+                <div class="ml-auto"><Notificaciones lado="bottom" /></div>
             </div>
 
             <!-- Page Content -->

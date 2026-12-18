@@ -184,10 +184,15 @@ class EvolutionApi
 
     // ───────────────────────── Chat ─────────────────────────
 
-    /** POST /chat/findChats: todos los chats con su último mensaje. */
-    public function chats(string $instance): array
+    /**
+     * POST /chat/findChats: chats con su último mensaje, del más reciente al más antiguo.
+     * Con $take/$skip, una página (la API pagina en ese mismo orden); con $jid, solo ese chat.
+     */
+    public function chats(string $instance, ?int $take = null, int $skip = 0, ?string $jid = null): array
     {
-        return $this->http()->timeout(30)->post("{$this->base}/chat/findChats/{$instance}", (object) [])->throw()->json() ?? [];
+        $cuerpo = array_filter(['take' => $take, 'skip' => $skip ?: null, 'where' => $jid ? ['remoteJid' => $jid] : null]);
+
+        return $this->http()->timeout(30)->post("{$this->base}/chat/findChats/{$instance}", $cuerpo ?: (object) [])->throw()->json() ?? [];
     }
 
     /** POST /chat/findContacts: contactos guardados de la instancia. */
@@ -199,10 +204,8 @@ class EvolutionApi
     /** GET /group/fetchAllGroups: nombre (subject) de cada grupo, indexado por jid. */
     public function groupNames(string $instance): array
     {
-        $response = $this->http()->timeout(30)->get("{$this->base}/group/fetchAllGroups/{$instance}", ['getParticipants' => 'false']);
-        if (! $response->successful()) {
-            return [];
-        }
+        // Falla con excepción: quien la usa decide (el chat usa la última lista buena).
+        $response = $this->http()->timeout(10)->get("{$this->base}/group/fetchAllGroups/{$instance}", ['getParticipants' => 'false'])->throw();
 
         return collect($response->json())->mapWithKeys(fn ($g) => [($g['id'] ?? '') => $g['subject'] ?? null])->filter()->all();
     }

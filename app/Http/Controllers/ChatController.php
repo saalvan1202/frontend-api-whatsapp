@@ -2,17 +2,26 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Caso;
 use App\Models\ChatAsignacion;
+use App\Models\ChatLectura;
 use App\Models\ChatNota;
+use App\Models\Contacto;
+use App\Models\CrmAjuste;
 use App\Models\Dispositivos;
+use App\Models\Integracion;
+use App\Models\Reunion;
 use App\Models\User;
 use App\Services\EvolutionApi;
+use App\Services\Reuniones;
 use App\Support\ChatEquipo;
 use App\Support\ChatEventos;
 use App\Support\ChatMensaje;
+use App\Support\Contactos;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -90,6 +99,8 @@ class ChatController extends Controller
             'permisos' => $user->permisos(),
             'esAdmin' => $user->esAdmin(),
             'usuarioId' => $user->id,
+            // Reuniones de Google Meet: la cuenta conectó Google en Integraciones.
+            'reuniones' => $user->tienePermiso('chats.responder') && Integracion::google($user->cuentaId()) !== null,
             // Abrir un chat al entrar (enlace "Abrir chat" del CRM).
             'abrir' => $actual && $request->query('instancia') === $actual['instancia'] ? $request->query('jid') : null,
         ]);
@@ -97,56 +108,164 @@ class ChatController extends Controller
 
     // ───────────────────────── Listas ─────────────────────────
 
-    public function chats(string $instancia)
+    /** Chats por página en la lista (scroll infinito). */
+    public const CHATS_POR_PAGINA = 40;
+
+    /**
+     * Lista de chats por páginas. Con la Cola de entrada activa solo salen los chats con caso (abierto, en cola,
+     * descartado o cerrado hace menos de 7 días): así no se carga cada conversación del número. Con la cola
+     * apagada salen todos (nadie crearía el caso de un cliente nuevo).
+     * Sin búsqueda, filtro ni cola (y viendo todos los chats) se pide a la API solo la página; si no, se filtra la lista
+     * completa (en caché unos segundos) y se corta.
+     * "incluir" (jid) devuelve además ese chat aunque no esté en la página ni tenga caso (abrir un chat desde un enlace).
+     * "nuevo" (jid) devuelve solo ese chat si debe estar en la lista (un chat que acaba de escribir).
+     */
+    public function chats(Request $request, string $instancia)
     {
-        $this->acceso($instancia);
+        $dispositivo = $this->acceso($instancia);
+        $datos = $request->validate([
+            'pagina' => 'nullable|integer|min:1|max:1000',
+            'q' => 'nullable|string|max:100',
+            'filtro' => 'nullable|in:todos,noLeidos,grupos,sinAsignar,mios,abiertos,resueltos',
+            'incluir' => 'nullable|string|max:120',
+            'nuevo' => 'nullable|string|max:120',
+        ]);
+        $pagina = (int) ($datos['pagina'] ?? 1);
+        $q = $this->normalizar($datos['q'] ?? '');
+        $filtro = $datos['filtro'] ?? 'todos';
         $veTodo = $this->veTodo();
+
         $asignaciones = ChatAsignacion::with('asignado:id,name,apellido_paterno')
             ->where('instancia', $instancia)
             ->get()
             ->keyBy('jid');
+        $formatear = $this->formateadorChats($instancia, $dispositivo, $asignaciones);
+        $visible = fn ($c) => ! empty($c['remoteJid']) && $c['remoteJid'] !== 'status@broadcast' && ! str_ends_with($c['remoteJid'], '@newsletter')
+            // Sin "ver todos los chats", solo los derivados a esta persona.
+            && ($veTodo || ($asignaciones[$c['remoteJid']]->id_asignado ?? null) === Auth::id());
+        $soloCasos = CrmAjuste::where('id_cuenta', $dispositivo->id_usuario)->where('cola_activa', true)->exists();
+        $conCaso = $soloCasos ? $this->jidsConCaso($dispositivo) : null;
+        $valido = fn ($c) => $visible($c) && ($conCaso === null || isset($conCaso[$c['remoteJid']]));
 
+        // Un chat que acaba de escribir: se agrega a la lista solo si le toca estar.
+        if (! empty($datos['nuevo'])) {
+            $crudo = collect($this->api->chats($instancia, null, 0, $datos['nuevo']))->first(fn ($c) => ($c['remoteJid'] ?? null) === $datos['nuevo']);
+
+            return response()->json(['chat' => $crudo && $valido($crudo) ? $formatear($crudo) : null, 'soloCasos' => $soloCasos]);
+        }
+
+        if ($veTodo && ! $soloCasos && $q === '' && $filtro === 'todos') {
+            // Solo la página pedida: la API ordena del más reciente al más antiguo.
+            $crudos = $this->api->chats($instancia, self::CHATS_POR_PAGINA, ($pagina - 1) * self::CHATS_POR_PAGINA);
+            $hayMas = count($crudos) === self::CHATS_POR_PAGINA;
+            $chats = collect($crudos)->filter($valido)->map($formatear)->sortByDesc('hora')->values();
+        } else {
+            $crudos = Cache::remember("chat:lista:{$instancia}", 20, fn () => $this->api->chats($instancia));
+            $todos = collect($crudos)->filter($valido)->map($formatear)
+                ->filter(fn ($c) => $this->pasaFiltro($c, $filtro))
+                ->filter(fn ($c) => $q === '' || str_contains($this->normalizar($c['nombre']), $q)
+                    || str_contains((string) $c['numero'], $q) || str_contains($this->normalizar($c['ultimo']), $q))
+                ->sortByDesc('hora')->values();
+            $chats = $todos->slice(($pagina - 1) * self::CHATS_POR_PAGINA, self::CHATS_POR_PAGINA)->values();
+            $hayMas = $todos->count() > $pagina * self::CHATS_POR_PAGINA;
+        }
+
+        // El chat que se abre por enlace, aunque no esté en esta página.
+        $incluido = null;
+        $jid = $datos['incluir'] ?? null;
+        if ($jid && ! $chats->contains('jid', $jid)) {
+            try {
+                $crudo = collect($this->api->chats($instancia, null, 0, $jid))->first(fn ($c) => ($c['remoteJid'] ?? null) === $jid);
+                $incluido = $crudo && $visible($crudo) ? $formatear($crudo) : null;
+            } catch (\Throwable $e) {
+                $incluido = null;
+            }
+        }
+
+        return response()->json(['chats' => $chats, 'pagina' => $pagina, 'hayMas' => $hayMas, 'incluido' => $incluido, 'soloCasos' => $soloCasos]);
+    }
+
+    /**
+     * Jids (el del chat y el del número) de los contactos con un caso que se muestra en Chats: abierto, en cola,
+     * descartado (chat personal: también es un contacto) o cerrado/ganado/perdido hace menos de 7 días, atendido por este número (o sin número asignado).
+     *
+     * @return array<string, int>
+     */
+    private function jidsConCaso(Dispositivos $dispositivo): array
+    {
+        return Caso::query()
+            ->join('contactos', 'contactos.id', '=', 'casos.id_contacto')
+            ->where('casos.id_cuenta', $dispositivo->id_usuario)
+            ->where(fn ($w) => $w->where('casos.instancia', $dispositivo->instancia)->orWhereNull('casos.instancia'))
+            ->where(fn ($w) => $w->whereIn('casos.estado', ['abierto', 'cola', 'descartado'])
+                ->orWhere(fn ($x) => $x->whereIn('casos.estado', ['ganado', 'perdido', 'cerrado'])->where('casos.cerrado_en', '>=', now()->subDays(7))))
+            ->get(['contactos.jid', 'contactos.telefono'])
+            ->flatMap(fn ($c) => array_filter([$c->jid, $c->telefono ? $c->telefono.'@s.whatsapp.net' : null]))
+            ->flip()
+            ->all();
+    }
+
+    /** Arma la fila de la lista de chats (nombre, foto, último mensaje, asignación) a partir del chat crudo de la API. */
+    private function formateadorChats(string $instancia, Dispositivos $dispositivo, $asignaciones): \Closure
+    {
         $contactos = $this->mapaContactos($instancia);
         $nombres = $this->mapaNombres($instancia);
-        $grupos = Cache::remember("chat:grupos:{$instancia}", 600, function () use ($instancia) {
-            try {
-                return $this->api->groupNames($instancia);
-            } catch (\Throwable $e) {
-                return [];
-            }
-        });
+        // Nombres puestos a mano por el equipo: mandan sobre los de WhatsApp.
+        $editados = Contactos::nombresEditados($dispositivo->id_usuario);
+        // Número real de los chats @lid que ya tienen contacto (si no hay nombre, se muestra el número).
+        // Mensajes sin ver contados por Hilead (no el unreadCount de la API).
+        $sinVer = ChatLectura::mapa($instancia);
+        $telefonos = Contacto::where('id_cuenta', $dispositivo->id_usuario)->whereNotNull('telefono')->pluck('telefono', 'jid');
+        // Nombres de grupos: solo si la lista trae algún grupo (con la cola activa no hay; en algunos números la API tarda mucho).
+        $grupos = null;
 
-        $chats = collect($this->api->chats($instancia))
-            ->filter(fn ($c) => ! empty($c['remoteJid']) && $c['remoteJid'] !== 'status@broadcast' && ! str_ends_with($c['remoteJid'], '@newsletter'))
-            // Sin "ver todos los chats", solo los derivados a esta persona.
-            ->filter(fn ($c) => $veTodo || ($asignaciones[$c['remoteJid']]->id_asignado ?? null) === Auth::id())
-            ->map(function ($c) use ($contactos, $nombres, $grupos, $asignaciones) {
-                $jid = $c['remoteJid'];
-                $ultimo = $c['lastMessage'] ?? null;
-                $esGrupo = str_ends_with($jid, '@g.us');
-                $deMi = (bool) data_get($ultimo, 'key.fromMe', false);
+        return function ($c) use ($instancia, $contactos, $nombres, $editados, $telefonos, $sinVer, &$grupos, $asignaciones) {
+            $jid = $c['remoteJid'];
+            $ultimo = $c['lastMessage'] ?? null;
+            $esGrupo = str_ends_with($jid, '@g.us');
+            $deMi = (bool) data_get($ultimo, 'key.fromMe', false);
 
-                $nombre = $esGrupo
-                    ? ($grupos[$jid] ?? $c['name'] ?? null)
-                    : ($contactos[$jid]['nombre'] ?? $c['pushName'] ?? $c['name'] ?? (! $deMi ? data_get($ultimo, 'pushName') : null) ?? ($nombres[$jid] ?? null));
+            $nombre = $esGrupo
+                ? (($grupos ??= $this->recordar("chat:grupos:{$instancia}", 600, fn () => $this->api->groupNames($instancia)))[$jid] ?? $c['name'] ?? null)
+                : ($editados[$jid] ?? $contactos[$jid]['nombre'] ?? $c['pushName'] ?? $c['name'] ?? (! $deMi ? data_get($ultimo, 'pushName') : null) ?? ($nombres[$jid] ?? null));
 
-                return [
-                    'jid' => $jid,
-                    'nombre' => $nombre ?: ($this->numeroDe($jid) ? '+'.$this->numeroDe($jid) : null),
-                    'numero' => $this->numeroDe($jid),
-                    'foto' => $c['profilePicUrl'] ?? ($contactos[$jid]['foto'] ?? null),
-                    'grupo' => $esGrupo,
-                    'ultimo' => $ultimo ? ChatMensaje::vistaPrevia($ultimo['message'] ?? [], $ultimo['messageType'] ?? null) : null,
-                    'ultimoDeMi' => $deMi,
-                    'hora' => (int) (data_get($ultimo, 'messageTimestamp') ?? 0) ?: (strtotime($c['updatedAt'] ?? '') ?: 0),
-                    'noLeidos' => (int) ($c['unreadCount'] ?? 0),
-                    'asignacion' => isset($asignaciones[$jid]) ? $asignaciones[$jid]->resumen() : null,
-                ];
-            })
-            ->sortByDesc('hora')
-            ->values();
+            $numero = $this->numeroDe($jid) ?? ($esGrupo ? null : ($telefonos[$jid] ?? null));
 
-        return response()->json(['chats' => $chats]);
+            return [
+                'jid' => $jid,
+                'nombre' => $nombre ?: ($numero ? '+'.$numero : null),
+                'numero' => $numero,
+                'foto' => $c['profilePicUrl'] ?? ($contactos[$jid]['foto'] ?? null),
+                'grupo' => $esGrupo,
+                'ultimo' => $ultimo ? ChatMensaje::vistaPrevia($ultimo['message'] ?? [], $ultimo['messageType'] ?? null) : null,
+                'ultimoDeMi' => $deMi,
+                'hora' => (int) (data_get($ultimo, 'messageTimestamp') ?? 0) ?: (strtotime($c['updatedAt'] ?? '') ?: 0),
+                'noLeidos' => (int) ($sinVer[$jid] ?? 0),
+                'asignacion' => isset($asignaciones[$jid]) ? $asignaciones[$jid]->resumen() : null,
+            ];
+        };
+    }
+
+    // Mismos filtros que la lista del navegador (Chat.vue).
+    private function pasaFiltro(array $c, string $filtro): bool
+    {
+        $a = $c['asignacion'];
+
+        return match ($filtro) {
+            'noLeidos' => $c['noLeidos'] > 0,
+            'grupos' => $c['grupo'],
+            'sinAsignar' => empty($a['idAsignado']),
+            'mios' => ($a['idAsignado'] ?? null) === Auth::id(),
+            'abiertos' => ($a['estado'] ?? null) !== 'resuelto',
+            'resueltos' => ($a['estado'] ?? null) === 'resuelto',
+            default => true,
+        };
+    }
+
+    // Minúsculas y sin tildes (igual que normalizar() de Chat/util.js).
+    private function normalizar(?string $texto): string
+    {
+        return Str::lower(Str::ascii(trim((string) $texto)));
     }
 
     public function contactos(string $instancia)
@@ -161,6 +280,25 @@ class ChatController extends Controller
             ->values();
 
         return response()->json(['contactos' => $contactos]);
+    }
+
+    /**
+     * Vista previa de los mensajes no leídos (al pasar el mouse por un chat de la lista): los últimos `cantidad`
+     * mensajes recibidos, del más viejo al más nuevo. No marca nada como leído.
+     */
+    public function vistaPrevia(Request $request, string $instancia)
+    {
+        $data = $request->validate([
+            'jid' => 'required|string|max:120',
+            'cantidad' => 'nullable|integer|min:1|max:20',
+        ]);
+        $this->accesoChat($instancia, $data['jid']);
+
+        $res = $this->api->messages($instancia, ['key' => ['remoteJid' => $data['jid'], 'fromMe' => false]], 1, (int) ($data['cantidad'] ?? 5));
+
+        return response()->json([
+            'mensajes' => collect($res['records'])->map(fn ($r) => ChatMensaje::desde($r))->filter()->reverse()->values(),
+        ]);
     }
 
     public function mensajes(Request $request, string $instancia)
@@ -229,6 +367,7 @@ class ChatController extends Controller
             'ids.*' => 'string|max:100',
         ]);
         $this->accesoChat($instancia, $data['jid']);
+        ChatLectura::leido($instancia, $data['jid']);
 
         try {
             $this->api->markAsRead($instancia, array_map(
@@ -534,6 +673,78 @@ class ChatController extends Controller
         return response()->json(['nota' => ChatEquipo::nota($instancia, $data['jid'], Auth::user(), $data['texto'])->resumen()]);
     }
 
+    // ───────────────────────── Reuniones (Google Meet) ─────────────────────────
+
+    /** Crea una reunión de Google Meet en el calendario conectado en Integraciones. No la envía: eso es enviarReunion. */
+    /** Cambia el nombre del contacto del chat (solo en nuestra base; en WhatsApp sigue igual). */
+    public function renombrarContacto(Request $request, string $instancia)
+    {
+        $this->permiso('chats.responder');
+        $data = $request->validate(['jid' => 'required|string|max:120', 'nombre' => 'required|string|max:120']);
+        abort_if(str_ends_with($data['jid'], '@g.us'), 422, 'Los grupos no se renombran aquí.');
+        $dispositivo = $this->accesoChat($instancia, $data['jid']);
+
+        $contacto = Contactos::deChat($dispositivo, $data['jid']);
+        abort_unless($contacto, 422, 'Este chat no es de un contacto.');
+        Contactos::renombrar($contacto, $data['nombre']);
+
+        return response()->json(['nombre' => $contacto->nombre]);
+    }
+
+    public function reunion(Request $request, string $instancia, Reuniones $reuniones)
+    {
+        $this->permiso('chats.responder');
+
+        $data = $request->validate([
+            'jid' => 'required|string|max:120',
+            'titulo' => 'required|string|max:200',
+            'fecha' => 'required|date_format:Y-m-d',
+            'hora' => 'required|date_format:H:i',
+            'duracion' => 'required|integer|min:15|max:480',
+            'invitado' => 'nullable|email|max:150',
+            'descripcion' => 'nullable|string|max:1000',
+        ]);
+        $dispositivo = $this->accesoChat($instancia, $data['jid']);
+
+        if (! Integracion::google($dispositivo->id_usuario)) {
+            return response()->json(['message' => 'La cuenta no tiene Google conectado. El administrador puede conectarlo en Integraciones.'], 422);
+        }
+        try {
+            $inicio = Reuniones::inicio($data['fecha'], $data['hora']);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        try {
+            $reunion = $reuniones->crear($dispositivo->id_usuario, Auth::user(), $data['titulo'], $inicio, (int) $data['duracion'],
+                $instancia, $data['jid'], null, $data['invitado'] ?? null, $data['descripcion'] ?? null);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json(['message' => 'No se pudo crear la reunión: '.$e->getMessage()], 502);
+        }
+
+        return response()->json(['reunion' => $reunion->resumen(), 'nota' => $reunion->notaChat?->resumen()]);
+    }
+
+    /** Envía al contacto el mensaje con el enlace de la reunión. */
+    public function enviarReunion(Request $request, string $instancia, Reunion $reunion, Reuniones $reuniones)
+    {
+        $this->permiso('chats.responder');
+        abort_unless($reunion->instancia === $instancia && $reunion->jid, 404);
+        $this->accesoChat($instancia, $reunion->jid);
+
+        $texto = $request->validate(['texto' => 'required|string|max:4096'])['texto'];
+
+        try {
+            $mensaje = $reuniones->enviar($reunion, $texto);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'No se pudo enviar: '.$e->getMessage()], 502);
+        }
+
+        return response()->json(['mensaje' => $mensaje, 'reunion' => $reunion->load('usuario')->resumen()]);
+    }
+
     // ───────────────────────── Ayudantes ─────────────────────────
 
     // Dispositivo de la cuenta al que el usuario tiene acceso (404 si no).
@@ -597,40 +808,27 @@ class ChatController extends Controller
     /** @return array<string, array{nombre: ?string, foto: ?string, numero: ?string}> */
     private function mapaContactos(string $instancia): array
     {
-        return Cache::remember("chat:contactos:{$instancia}", 300, function () use ($instancia) {
-            try {
-                $lista = $this->api->contacts($instancia);
-            } catch (\Throwable $e) {
-                return [];
-            }
-
-            return collect($lista)
-                ->filter(fn ($c) => ! empty($c['remoteJid']))
-                ->mapWithKeys(fn ($c) => [$c['remoteJid'] => [
-                    'nombre' => $c['pushName'] ?? null,
-                    'foto' => $c['profilePicUrl'] ?? null,
-                    'numero' => $this->numeroDe($c['remoteJid']),
-                ]])->all();
-        });
+        return $this->recordar("chat:contactos:{$instancia}", 300, fn () => collect($this->api->contacts($instancia))
+            ->filter(fn ($c) => ! empty($c['remoteJid']))
+            ->mapWithKeys(fn ($c) => [$c['remoteJid'] => [
+                'nombre' => $c['pushName'] ?? null,
+                'foto' => $c['profilePicUrl'] ?? null,
+                'numero' => $this->numeroDe($c['remoteJid']),
+            ]])->all());
     }
 
     /**
      * Nombre (pushName) de cada chat sacado de sus mensajes entrantes. La mayoría de chats son @lid y
      * findChats no trae su nombre: con una sola consulta de los mensajes recibidos se resuelven casi todos.
+     * Se acumula en el respaldo, así los chats cuyos mensajes ya quedaron fuera de los últimos 5000 conservan su nombre.
      *
      * @return array<string, string>
      */
     private function mapaNombres(string $instancia): array
     {
-        return Cache::remember("chat:nombres:{$instancia}", 300, function () use ($instancia) {
-            try {
-                $res = $this->api->messages($instancia, ['key' => ['fromMe' => false]], 1, 5000);
-            } catch (\Throwable $e) {
-                return [];
-            }
-
+        return $this->recordar("chat:nombres:{$instancia}", 300, function () use ($instancia) {
             $mapa = [];
-            foreach ($res['records'] as $m) {
+            foreach ($this->api->messages($instancia, ['key' => ['fromMe' => false]], 1, 5000)['records'] as $m) {
                 $jid = $m['key']['remoteJid'] ?? null;
                 // En grupos el pushName es de quien escribió, no del grupo.
                 if ($jid && ! isset($mapa[$jid]) && ! empty($m['pushName']) && ! str_ends_with($jid, '@g.us') && $jid !== 'status@broadcast') {
@@ -639,7 +837,42 @@ class ChatController extends Controller
             }
 
             return $mapa;
-        });
+        }, acumular: true);
+    }
+
+    /**
+     * Caché de datos de la API con respaldo. Un fallo de la API no se guarda como lista vacía (antes quedaba así
+     * 5 minutos y los chats salían "Sin nombre"): se usa la última respuesta buena, que se guarda aparte (1 día; 30 si
+     * se acumula). Lo que sí se anota es que falló, por 2 minutos, para no esperar a la API en cada carga.
+     * Con $acumular, cada respuesta buena se suma a lo que ya había (lo nuevo manda).
+     */
+    private function recordar(string $clave, int $segundos, callable $calcular, bool $acumular = false): array
+    {
+        $valor = Cache::get($clave);
+        if (is_array($valor)) {
+            return $valor;
+        }
+
+        $respaldo = Cache::get("{$clave}:respaldo", []);
+        if (Cache::has("{$clave}:fallo")) {
+            return $respaldo;
+        }
+        try {
+            $valor = $calcular();
+        } catch (\Throwable $e) {
+            Log::info("Chat: la API no respondió ({$clave}), se usa la última copia buena: ".$e->getMessage());
+            Cache::put("{$clave}:fallo", true, 120);
+
+            return $respaldo;
+        }
+
+        if ($acumular) {
+            $valor += $respaldo;
+        }
+        Cache::put($clave, $valor, $segundos);
+        Cache::put("{$clave}:respaldo", $valor, now()->addDays($acumular ? 30 : 1));
+
+        return $valor;
     }
 
     // Número visible de un jid de teléfono (los @lid no son números).

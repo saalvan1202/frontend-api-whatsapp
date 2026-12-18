@@ -86,10 +86,37 @@
                 </div>
 
                 <!-- Lista de chats -->
-                <div v-if="tab === 'chats'" class="flex-1 overflow-y-auto">
+                <div v-if="tab === 'chats'" ref="listaChats" class="flex-1 overflow-y-auto" @scroll.passive="previaSalir">
+                    <!-- Vista previa de los no leídos al pasar el mouse (no los marca como leídos) -->
+                    <Teleport to="body">
+                        <div
+                            v-if="previa"
+                            class="pointer-events-none fixed z-40 w-80 overflow-hidden rounded-2xl border border-border bg-card shadow-xl"
+                            :style="{ top: `${previa.top}px`, left: `${previa.left}px` }"
+                        >
+                            <div class="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+                                <p class="truncate text-sm font-semibold text-ink">{{ previa.chat.nombre || 'Sin nombre' }}</p>
+                                <span class="shrink-0 rounded-full bg-vino px-1.5 text-[11px] font-bold text-vino-fg">{{ previa.chat.noLeidos }} sin leer</span>
+                            </div>
+                            <div class="max-h-80 space-y-1.5 overflow-hidden bg-surface/50 p-2.5">
+                                <p v-if="previa.cargando" class="py-3 text-center text-xs text-ink/50">Cargando mensajes…</p>
+                                <p v-else-if="!previa.mensajes.length" class="py-3 text-center text-xs text-ink/50">No se pudieron traer los mensajes.</p>
+                                <div v-for="m in previa.mensajes" v-else :key="m.id" class="rounded-xl rounded-tl-sm bg-card px-2.5 py-1.5 text-sm text-ink shadow-sm">
+                                    <p v-if="previa.chat.grupo && m.autor" class="text-[11px] font-semibold text-vino">{{ m.autor }}</p>
+                                    <p class="line-clamp-4 whitespace-pre-line break-words">{{ m.tipo === 'texto' ? m.texto : vistaPrevia(m) }}</p>
+                                    <p class="mt-0.5 text-right text-[10px] text-ink/45">{{ horaMensaje(m.hora) }}</p>
+                                </div>
+                            </div>
+                            <p v-if="previa.chat.noLeidos > previa.mensajes.length && !previa.cargando && previa.mensajes.length" class="border-t border-border px-3 py-1.5 text-center text-[11px] text-ink/50">
+                                Se ven los últimos {{ previa.mensajes.length }}; abre el chat para ver todos.
+                            </p>
+                        </div>
+                    </Teleport>
                     <p v-if="cargandoChats && !chats.length" class="p-6 text-center text-sm text-ink/50">Cargando chats…</p>
                     <p v-else-if="!chatsFiltrados.length" class="p-6 text-center text-sm text-ink/50">
-                        {{ busqueda ? 'Sin resultados.' : veTodo ? 'No hay chats.' : 'No tienes chats derivados. Aparecerán aquí cuando te deriven uno.' }}
+                        {{ busqueda ? 'Sin resultados.'
+                            : !veTodo ? 'No tienes chats derivados. Aparecerán aquí cuando te deriven uno.'
+                            : soloCasos ? 'Aún no hay conversaciones con caso. Aparecerán aquí cuando un cliente escriba.' : 'No hay chats.' }}
                         <button v-if="busqueda && esNumero && puede('contactos.ver')" type="button" class="mt-2 block w-full font-semibold text-vino hover:underline" @click="chatConNumero">
                             Escribir a +{{ busquedaNumero }}
                         </button>
@@ -101,6 +128,8 @@
                         class="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-surface"
                         :class="{ 'bg-vino-subtle hover:bg-vino-subtle': activo?.jid === c.jid }"
                         @click="abrirChat(c)"
+                        @mouseenter="previaEntrar(c, $event)"
+                        @mouseleave="previaSalir"
                     >
                         <Avatar :foto="c.foto" :nombre="c.nombre" :clave="c.jid" :grupo="c.grupo" />
                         <div class="min-w-0 flex-1 border-b border-border/60 pb-2.5">
@@ -125,12 +154,16 @@
                             </div>
                         </div>
                     </button>
-                    <button
-                        v-if="chatsFiltrados.length > limite"
-                        type="button"
-                        class="w-full py-3 text-sm font-semibold text-vino hover:bg-surface"
-                        @click="limite += 100"
-                    >Ver más chats ({{ chatsFiltrados.length - limite }})</button>
+                    <!-- Scroll infinito: al acercarse al final se pide la siguiente página -->
+                    <div v-if="hayMasChats" ref="centinela" aria-hidden="true">
+                        <div v-for="n in 3" :key="n" class="flex items-center gap-3 px-3 py-2.5">
+                            <span class="size-11 shrink-0 animate-pulse rounded-full bg-surface" />
+                            <span class="flex-1 space-y-2">
+                                <span class="block h-3 w-1/2 animate-pulse rounded bg-surface" />
+                                <span class="block h-3 w-3/4 animate-pulse rounded bg-surface" />
+                            </span>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Lista de contactos -->
@@ -214,7 +247,28 @@
                     </button>
                     <Avatar :foto="activo.foto" :nombre="activo.nombre" :clave="activo.jid" :grupo="activo.grupo" tamano="size-10 text-sm" />
                     <div class="min-w-0 flex-1">
-                        <p class="truncate font-semibold text-ink">{{ activo.nombre || 'Sin nombre' }}</p>
+                        <form v-if="nombreNuevo !== null" class="flex items-center gap-1" @submit.prevent="renombrar">
+                            <input
+                                v-model="nombreNuevo"
+                                maxlength="120"
+                                required
+                                placeholder="Nombre del contacto"
+                                class="min-w-0 flex-1 rounded-lg border-border bg-surface px-2 py-0.5 text-sm font-semibold text-ink focus:border-vino focus:ring-vino/30 sm:max-w-xs"
+                                @keydown.esc.prevent="nombreNuevo = null"
+                            />
+                            <button type="submit" class="rounded-full p-1 text-vino hover:bg-surface disabled:opacity-50" :disabled="renombrando" title="Guardar nombre"><Check class="size-4" /></button>
+                            <button type="button" class="rounded-full p-1 text-ink/50 hover:bg-surface" title="Cancelar" @click="nombreNuevo = null"><X class="size-4" /></button>
+                        </form>
+                        <p v-else class="flex min-w-0 items-center gap-1 font-semibold text-ink">
+                            <span class="truncate">{{ activo.nombre || 'Sin nombre' }}</span>
+                            <button
+                                v-if="!activo.grupo && puede('chats.responder')"
+                                type="button"
+                                class="shrink-0 rounded p-0.5 text-ink/35 hover:text-vino"
+                                title="Cambiar el nombre del contacto (solo en Hilead)"
+                                @click="nombreNuevo = activo.nombre || ''"
+                            ><Pencil class="size-3.5" /></button>
+                        </p>
                         <p class="truncate text-xs text-ink/55">
                             {{ activo.grupo ? 'Grupo' : activo.numero ? `+${activo.numero}` : 'Contacto de WhatsApp' }}
                         </p>
@@ -245,6 +299,13 @@
                         title="Marcar como resuelto"
                         @click="resolver"
                     ><CheckCircle2 class="size-4" /><span class="hidden lg:inline">Resolver</span></button>
+                    <button
+                        v-if="reuniones && !activo.grupo && puede('chats.responder')"
+                        type="button"
+                        class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-ink/70 hover:bg-surface hover:text-vino"
+                        title="Crear una reunión de Google Meet y enviar el enlace"
+                        @click="abrirReunion"
+                    ><CalendarPlus class="size-4" /><span class="hidden lg:inline">Reunión</span></button>
                     <button
                         v-if="puede('crm.ver') && !activo.grupo"
                         type="button"
@@ -280,6 +341,7 @@
                                     <StickyNote v-if="m.evento === 'nota'" class="size-3.5" />
                                     <Forward v-else-if="m.evento === 'derivado'" class="size-3.5" />
                                     <CheckCircle2 v-else-if="m.evento === 'resuelto'" class="size-3.5" />
+                                    <Video v-else-if="m.evento === 'reunion'" class="size-3.5" />
                                     <RotateCcw v-else class="size-3.5" />
                                     {{ m.autor }} · {{ m.evento === 'nota' ? 'Nota interna' : horaMensaje(m.hora) }}
                                 </p>
@@ -417,6 +479,95 @@
             </form>
         </Modal>
 
+        <!-- Reunión de Google Meet: 1) fecha y hora → crear  2) enviar el enlace al contacto -->
+        <Modal :show="reunionAbierta" max-width="md" @close="reunionAbierta = false">
+            <form v-if="!reunionCreada" class="space-y-4 p-6" @submit.prevent="crearReunion">
+                <div>
+                    <h3 class="flex items-center gap-2 text-lg font-medium text-ink"><CalendarPlus class="size-5 text-vino" /> Nueva reunión</h3>
+                    <p class="text-sm text-ink/60">Se agenda en Google Calendar con un enlace de Google Meet.</p>
+                </div>
+                <div v-if="proximasReuniones.length" class="space-y-1.5 rounded-xl border border-border bg-surface/60 p-3">
+                    <p class="text-xs font-medium text-ink/60">Próximas reuniones con este contacto</p>
+                    <div v-for="r in proximasReuniones" :key="r.id" class="flex items-center gap-2 text-sm">
+                        <Video class="size-4 shrink-0 text-vino" />
+                        <span class="min-w-0 flex-1 truncate capitalize text-ink">{{ fechaCorta(r.inicio) }}</span>
+                        <button type="button" class="shrink-0 text-xs font-semibold text-vino hover:underline" @click="cambiarReunion(r)">Cambiar fecha</button>
+                    </div>
+                </div>
+                <div>
+                    <label class="text-sm font-medium text-ink" for="reunion-titulo">Título</label>
+                    <input id="reunion-titulo" v-model="reunionForm.titulo" type="text" maxlength="200" required class="mt-1 block w-full rounded-xl border-border bg-surface text-sm text-ink focus:border-vino focus:ring-vino/30" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-sm font-medium text-ink" for="reunion-fecha">Fecha</label>
+                        <input id="reunion-fecha" v-model="reunionForm.fecha" type="date" required :min="fechaLocal(new Date())" class="mt-1 block w-full rounded-xl border-border bg-surface text-sm text-ink focus:border-vino focus:ring-vino/30" />
+                    </div>
+                    <div>
+                        <label class="text-sm font-medium text-ink" for="reunion-hora">Hora</label>
+                        <input id="reunion-hora" v-model="reunionForm.hora" type="time" required class="mt-1 block w-full rounded-xl border-border bg-surface text-sm text-ink focus:border-vino focus:ring-vino/30" />
+                    </div>
+                </div>
+                <div>
+                    <label class="text-sm font-medium text-ink" for="reunion-duracion">Duración</label>
+                    <select id="reunion-duracion" v-model.number="reunionForm.duracion" class="mt-1 block w-full rounded-xl border-border bg-surface text-sm text-ink focus:border-vino focus:ring-vino/30">
+                        <option :value="15">15 minutos</option>
+                        <option :value="30">30 minutos</option>
+                        <option :value="45">45 minutos</option>
+                        <option :value="60">1 hora</option>
+                        <option :value="90">1 hora y media</option>
+                        <option :value="120">2 horas</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-sm font-medium text-ink" for="reunion-invitado">Correo del cliente (opcional)</label>
+                    <input id="reunion-invitado" v-model="reunionForm.invitado" type="email" maxlength="150" placeholder="Le llega la invitación de Google Calendar" class="mt-1 block w-full rounded-xl border-border bg-surface text-sm text-ink focus:border-vino focus:ring-vino/30" />
+                </div>
+                <p class="text-xs text-ink/50">Hora de Lima (GMT-5).</p>
+                <p v-if="reunionError" class="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-200">{{ reunionError }}</p>
+                <div class="flex justify-end gap-2">
+                    <button type="button" class="rounded-full px-4 py-2 text-sm font-semibold text-ink/70 hover:bg-surface" @click="reunionAbierta = false">Cancelar</button>
+                    <button type="submit" class="rounded-full bg-vino px-4 py-2 text-sm font-semibold text-vino-fg hover:bg-vino-hover disabled:opacity-50" :disabled="creandoReunion">
+                        {{ creandoReunion ? 'Creando…' : 'Crear reunión' }}
+                    </button>
+                </div>
+            </form>
+
+            <div v-else class="space-y-4 p-6">
+                <div>
+                    <h3 class="flex items-center gap-2 text-lg font-medium text-ink"><CheckCircle2 class="size-5 text-emerald-600" /> Reunión creada</h3>
+                    <p class="text-sm text-ink/60">{{ reunionCreada.titulo }} · agendada en Google Calendar.</p>
+                </div>
+                <div v-if="reunionCreada.enlace" class="flex items-center gap-2 rounded-xl border border-border bg-surface p-3">
+                    <Video class="size-4 shrink-0 text-vino" />
+                    <a :href="reunionCreada.enlace" target="_blank" rel="noopener" class="min-w-0 flex-1 truncate text-sm text-vino hover:underline">{{ reunionCreada.enlace }}</a>
+                    <button type="button" class="rounded-full p-1.5 text-ink/60 hover:bg-card hover:text-ink" title="Copiar enlace" @click="copiarEnlace"><Copy class="size-4" /></button>
+                </div>
+                <p v-else class="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
+                    Google no devolvió un enlace de Meet (la cuenta puede tener Meet desactivado). Revisa el evento en el calendario.
+                </p>
+                <div v-if="reunionCreada.enlace">
+                    <label class="text-sm font-medium text-ink" for="reunion-texto">Mensaje para {{ activo?.nombre || 'el contacto' }}</label>
+                    <textarea id="reunion-texto" v-model="reunionTexto" rows="5" maxlength="4096" class="mt-1 block w-full resize-none rounded-xl border-border bg-surface text-sm text-ink focus:border-vino focus:ring-vino/30"></textarea>
+                </div>
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                    <a v-if="reunionCreada.enlaceCalendario" :href="reunionCreada.enlaceCalendario" target="_blank" rel="noopener" class="mr-auto flex items-center gap-1 text-sm text-ink/60 hover:text-vino">
+                        Ver en Calendar <ExternalLink class="size-3.5" />
+                    </a>
+                    <button type="button" class="rounded-full px-4 py-2 text-sm font-semibold text-ink/70 hover:bg-surface" @click="reunionAbierta = false">Cerrar</button>
+                    <button
+                        v-if="reunionCreada.enlace"
+                        type="button"
+                        class="flex items-center gap-1.5 rounded-full bg-vino px-4 py-2 text-sm font-semibold text-vino-fg hover:bg-vino-hover disabled:opacity-50"
+                        :disabled="enviandoReunion || !reunionTexto.trim()"
+                        @click="enviarReunion"
+                    ><SendHorizontal class="size-4" /> {{ enviandoReunion ? 'Enviando…' : 'Enviar enlace' }}</button>
+                </div>
+            </div>
+        </Modal>
+
+        <CambiarReunion :reunion="cambiandoReunion" @cerrar="cambiandoReunion = null" @listo="alCambiarReunion" />
+
         <PanelCrm v-if="instancia && puede('crm.ver')" v-model:abierto="panelCrm" :instancia="instancia" :chat="activo" />
 
         <!-- Aviso -->
@@ -432,7 +583,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
     AlertTriangle, ArrowLeft, CheckCircle2, CircleDashed, Contact, Download, Forward, MessageCircle, MessagesSquare, RefreshCw, RotateCcw,
-    Search, SendHorizontal, StickyNote, UserRoundCheck, X, KanbanSquare,
+    Search, SendHorizontal, StickyNote, UserRoundCheck, X, KanbanSquare, CalendarPlus, Video, Copy, ExternalLink, Pencil, Check,
 } from 'lucide-vue-next';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Avatar from './Chat/Avatar.vue';
@@ -442,6 +593,7 @@ import VisorEstados from './Chat/VisorEstados.vue';
 import PanelCrm from './Chat/PanelCrm.vue';
 import { etiquetaDia, horaLista, horaMensaje, mismoDia, normalizar, vistaPrevia } from './Chat/util';
 import Modal from '@/Components/Modal.vue';
+import CambiarReunion from '@/Components/CambiarReunion.vue';
 
 const props = defineProps({
     dispositivos: { type: Array, default: () => [] },
@@ -455,6 +607,7 @@ const props = defineProps({
     esAdmin: { type: Boolean, default: false },
     usuarioId: { type: Number, default: null },
     abrir: { type: String, default: null }, // jid a abrir al entrar (desde el CRM)
+    reuniones: { type: Boolean, default: false }, // la cuenta conectó Google (Integraciones)
 });
 
 const POLL_MS = 3000;
@@ -472,14 +625,15 @@ const pestanas = [
 ].filter(Boolean);
 
 // Quien ve todos los chats puede filtrar por derivación; quien solo ve los suyos, por abiertos/resueltos.
+// Con la Cola de entrada activa la lista solo trae chats con caso (los grupos no tienen casos).
+const soloCasos = ref(false);
 const filtros = computed(() => (veTodo.value
-    ? [['todos', 'Todos'], ['noLeidos', 'No leídos'], ['sinAsignar', 'Sin asignar'], ['mios', 'Míos'], ['grupos', 'Grupos']]
+    ? [['todos', 'Todos'], ['noLeidos', 'No leídos'], ['sinAsignar', 'Sin asignar'], ['mios', 'Míos'], ...(soloCasos.value ? [] : [['grupos', 'Grupos']])]
     : [['todos', 'Todos'], ['noLeidos', 'No leídos'], ['abiertos', 'Abiertos'], ['resueltos', 'Resueltos']]));
 
 const tab = ref('chats');
 const busqueda = ref('');
 const filtro = ref('todos');
-const limite = ref(150);
 
 const chats = ref([]);
 const contactos = ref([]);
@@ -515,6 +669,17 @@ const notaDerivar = ref('');
 const panelCrm = ref(false);
 const enviandoDerivar = ref(false);
 
+// Reunión de Google Meet: primero se crea (fecha y hora) y luego se envía el enlace con otro botón.
+const reunionAbierta = ref(false);
+const reunionForm = ref({});
+const reunionCreada = ref(null);
+const reunionTexto = ref('');
+const creandoReunion = ref(false);
+const enviandoReunion = ref(false);
+const reunionError = ref('');
+const proximasReuniones = ref([]); // del chat abierto, para cambiarles la fecha
+const cambiandoReunion = ref(null);
+
 let seq = props.seq;
 let poll = null;
 
@@ -537,7 +702,7 @@ const chatsFiltrados = computed(() => {
         return normalizar(c.nombre).includes(q) || (c.numero || '').includes(q) || normalizar(c.ultimo).includes(q);
     });
 });
-const chatsVisibles = computed(() => chatsFiltrados.value.slice(0, limite.value));
+const chatsVisibles = chatsFiltrados;
 
 const contactosFiltrados = computed(() => {
     const q = busquedaNorm.value;
@@ -547,19 +712,155 @@ const contactosFiltrados = computed(() => {
 const chatsNoLeidos = computed(() => chats.value.filter((c) => c.noLeidos).length);
 const noLeidosTotal = computed(() => chats.value.reduce((t, c) => t + (c.noLeidos || 0), 0));
 
-watch(busqueda, () => { limite.value = 150; });
 
-const cargarChats = async () => {
-    cargandoChats.value = true;
+// Nombre del contacto puesto por el equipo (solo en nuestra base; en WhatsApp no cambia).
+const nombreNuevo = ref(null); // null = no se edita
+const renombrando = ref(false);
+watch(() => activo.value?.jid, () => { nombreNuevo.value = null; });
+const renombrar = async () => {
+    const nombre = (nombreNuevo.value || '').trim();
+    if (!nombre || renombrando.value || !activo.value) return;
+    renombrando.value = true;
     try {
-        const { data } = await axios.get(route('chat.chats', props.instancia), silencioso);
-        chats.value = data.chats;
-    } catch {
-        avisar('No se pudieron cargar los chats.');
+        const jid = activo.value.jid;
+        const { data } = await axios.patch(route('chat.contacto', props.instancia), { jid, nombre }, silencioso);
+        activo.value.nombre = data.nombre;
+        const enLista = chats.value.find((c) => c.jid === jid);
+        if (enLista) enLista.nombre = data.nombre;
+        nombreNuevo.value = null;
+    } catch (e) {
+        avisar(e.response?.data?.message || 'No se pudo cambiar el nombre.');
     } finally {
-        cargandoChats.value = false;
+        renombrando.value = false;
     }
 };
+
+// ═════ Vista previa de los no leídos (hover) ═════
+// Tras una pausa corta sobre un chat con mensajes sin leer, se muestran al lado sin abrirlo ni marcarlos como leídos.
+const MAX_PREVIA = 20;
+const previa = ref(null); // { chat, top, left, cargando, mensajes }
+const previasCache = new Map(); // jid → { hora, cantidad, mensajes }: se reusa mientras no llegue otro mensaje
+let esperaPrevia = null;
+
+const previaEntrar = (c, evento) => {
+    clearTimeout(esperaPrevia);
+    previa.value = null;
+    if (!c.noLeidos || activo.value?.jid === c.jid) return;
+    const caja = evento.currentTarget.getBoundingClientRect();
+    esperaPrevia = setTimeout(() => mostrarPrevia(c, caja), 350);
+};
+
+const previaSalir = () => {
+    clearTimeout(esperaPrevia);
+    previa.value = null;
+};
+
+const mostrarPrevia = async (c, caja) => {
+    const cantidad = Math.min(c.noLeidos, MAX_PREVIA);
+    const top = Math.max(8, Math.min(caja.top, window.innerHeight - 360));
+    const left = Math.min(caja.right + 8, window.innerWidth - 328);
+    const guardada = previasCache.get(c.jid);
+    if (guardada && guardada.hora === c.hora && guardada.cantidad === cantidad) {
+        previa.value = { chat: c, top, left, cargando: false, mensajes: guardada.mensajes };
+        return;
+    }
+    previa.value = { chat: c, top, left, cargando: true, mensajes: [] };
+    try {
+        const { data } = await axios.get(route('chat.vista-previa', props.instancia), { params: { jid: c.jid, cantidad }, ...silencioso });
+        previasCache.set(c.jid, { hora: c.hora, cantidad, mensajes: data.mensajes });
+        if (previa.value?.chat.jid === c.jid) previa.value = { ...previa.value, cargando: false, mensajes: data.mensajes };
+    } catch {
+        if (previa.value?.chat.jid === c.jid) previa.value = { ...previa.value, cargando: false };
+    }
+};
+
+// ═════ Lista de chats por páginas (scroll infinito) ═════
+// El servidor busca y filtra en todos los chats; aquí se van sumando páginas de 40 al bajar.
+const paginaChats = ref(1);
+const hayMasChats = ref(false);
+const cargandoMas = ref(false);
+const listaChats = ref(null);
+const centinela = ref(null);
+let consultaChats = 0; // descarta respuestas viejas (búsqueda que cambió mientras cargaba)
+let consultaHecha = { q: '', filtro: 'todos' };
+
+const parametrosChats = (pagina, extra = {}) => {
+    const q = busqueda.value.trim();
+    return { pagina, ...(q ? { q } : {}), ...(filtro.value !== 'todos' ? { filtro: filtro.value } : {}), ...extra };
+};
+
+const cargarChats = async (extra = {}) => {
+    const id = ++consultaChats;
+    cargandoChats.value = true;
+    consultaHecha = { q: busqueda.value.trim(), filtro: filtro.value };
+    try {
+        const { data } = await axios.get(route('chat.chats', props.instancia), { params: parametrosChats(1, extra), ...silencioso });
+        if (id !== consultaChats) return null;
+        chats.value = data.chats;
+        soloCasos.value = !!data.soloCasos;
+        paginaChats.value = 1;
+        hayMasChats.value = data.hayMas;
+        if (listaChats.value) listaChats.value.scrollTop = 0;
+        return data;
+    } catch {
+        if (id === consultaChats) avisar('No se pudieron cargar los chats.');
+        return null;
+    } finally {
+        if (id === consultaChats) cargandoChats.value = false;
+        revisarCentinela();
+    }
+};
+
+const cargarMasChats = async () => {
+    if (!hayMasChats.value || cargandoMas.value || cargandoChats.value) return;
+    const id = consultaChats;
+    cargandoMas.value = true;
+    try {
+        const { data } = await axios.get(route('chat.chats', props.instancia), { params: parametrosChats(paginaChats.value + 1), ...silencioso });
+        if (id !== consultaChats) return;
+        // Un mensaje nuevo mueve el orden: se saltan los que ya están en la lista.
+        const ya = new Set(chats.value.map((c) => c.jid));
+        chats.value.push(...data.chats.filter((c) => !ya.has(c.jid)));
+        paginaChats.value = data.pagina;
+        hayMasChats.value = data.hayMas;
+    } catch {
+        // Se reintenta al volver a bajar.
+    } finally {
+        cargandoMas.value = false;
+        revisarCentinela();
+    }
+};
+
+// Si el final de la lista sigue a la vista después de cargar (pocos resultados), se pide otra página.
+let observador = null;
+const revisarCentinela = () => nextTick(() => {
+    if (observador && centinela.value) {
+        observador.unobserve(centinela.value);
+        observador.observe(centinela.value);
+    }
+});
+watch(centinela, (el) => {
+    observador?.disconnect();
+    observador = null;
+    if (!el) return;
+    observador = new IntersectionObserver((entradas) => {
+        if (entradas.some((e) => e.isIntersecting)) cargarMasChats();
+    }, { root: listaChats.value, rootMargin: '0px 0px 600px 0px' });
+    observador.observe(el);
+});
+
+// Buscar y filtrar van al servidor (con una pausa al escribir).
+let esperaBusqueda = null;
+watch(busqueda, () => {
+    if (tab.value !== 'chats') return;
+    clearTimeout(esperaBusqueda);
+    esperaBusqueda = setTimeout(() => cargarChats(), 300);
+});
+watch(filtro, () => cargarChats());
+watch(tab, (t) => {
+    // Al volver a la pestaña Chats con otra búsqueda que la cargada, se recarga.
+    if (t === 'chats' && (consultaHecha.q !== busqueda.value.trim() || consultaHecha.filtro !== filtro.value)) cargarChats();
+});
 
 const cargarContactos = async () => {
     cargandoContactos.value = true;
@@ -638,6 +939,7 @@ const reacciones = computed(() => {
 });
 
 const abrirChat = (chat) => {
+    previaSalir();
     const existente = chats.value.find((c) => c.jid === chat.jid);
     activo.value = existente || {
         jid: chat.jid,
@@ -729,8 +1031,31 @@ const marcarLeidos = (lista) => {
 };
 
 // Actualiza (o crea) el chat en la lista con su último mensaje y lo sube arriba.
+// Chat que no está en la lista y acaba de escribir: con la cola activa se pregunta al servidor si ya tiene caso
+// (la cola lo crea al recibir el mensaje; si aún no, se reintenta una vez) y llega con su nombre.
+const pidiendoNuevos = new Set();
+const sinCaso = new Map(); // jid → hasta cuándo no se vuelve a preguntar (chat que escribe seguido y no tiene caso)
+const traerChatNuevo = async (jid, intento = 1) => {
+    if (pidiendoNuevos.has(jid) || (sinCaso.get(jid) || 0) > Date.now()) return;
+    pidiendoNuevos.add(jid);
+    try {
+        const { data } = await axios.get(route('chat.chats', props.instancia), { params: { nuevo: jid }, ...silencioso });
+        if (data.chat && !chats.value.some((c) => c.jid === jid)) chats.value.unshift(data.chat);
+        else if (!data.chat && intento < 2) setTimeout(() => traerChatNuevo(jid, intento + 1), 4000);
+        else if (!data.chat) sinCaso.set(jid, Date.now() + 60000);
+    } catch {
+        // Aparecerá al recargar la lista.
+    } finally {
+        pidiendoNuevos.delete(jid);
+    }
+};
+
 const actualizarChat = (m) => {
     let c = chats.value.find((x) => x.jid === m.jid);
+    if (!c && soloCasos.value) {
+        if (!m.deMi && !m.jid.endsWith('@g.us')) traerChatNuevo(m.jid); // los grupos no tienen casos
+        return;
+    }
     if (!c) {
         const numero = m.jid.endsWith('@s.whatsapp.net') ? m.jid.split('@')[0] : null;
         c = {
@@ -753,7 +1078,8 @@ const actualizarChat = (m) => {
 
 let tempId = 0;
 
-const enviar = async (datos, vista) => {
+// `url`: otra ruta que también envía un mensaje y lo devuelve (p. ej. el enlace de una reunión). Devuelve true si salió.
+const enviar = async (datos, vista, url = null) => {
     const chat = activo.value;
     if (!chat) return;
 
@@ -777,18 +1103,20 @@ const enviar = async (datos, vista) => {
     citado.value = null;
 
     try {
-        const { data } = await axios.post(route('chat.enviar', props.instancia), form, silencioso);
+        const { data } = await axios.post(url || route('chat.enviar', props.instancia), form, silencioso);
         const i = mensajes.value.findIndex((m) => m.id === temp.id);
-        if (i === -1) return;
+        if (i === -1) return true;
         // Si el webhook ya lo agregó, se quita el provisional; si no, se reemplaza.
         if (data.mensaje && mensajes.value.some((m) => m.id === data.mensaje.id)) mensajes.value.splice(i, 1);
         else if (data.mensaje) mensajes.value[i] = { ...data.mensaje, urlLocal: temp.urlLocal, citado: data.mensaje.citado || temp.citado };
         else mensajes.value[i] = { ...temp, estado: 'enviado' };
+        return true;
     } catch (e) {
         temp.estado = 'error';
         const i = mensajes.value.findIndex((m) => m.id === temp.id);
         if (i !== -1) mensajes.value[i] = { ...temp };
         avisar(e.response?.data?.message || 'No se pudo enviar el mensaje.');
+        return false;
     }
 };
 
@@ -893,6 +1221,92 @@ const guardarNota = async () => {
     }
 };
 
+// ═════ Reuniones (Google Meet) ═════
+
+const dosDigitos = (n) => String(n).padStart(2, '0');
+const fechaLocal = (d) => `${d.getFullYear()}-${dosDigitos(d.getMonth() + 1)}-${dosDigitos(d.getDate())}`;
+
+const abrirReunion = () => {
+    // Por defecto, la próxima hora en punto.
+    const d = new Date();
+    d.setHours(d.getHours() + 1, 0, 0, 0);
+    reunionForm.value = {
+        titulo: `Reunión con ${activo.value?.nombre || 'cliente'}`.slice(0, 200),
+        fecha: fechaLocal(d),
+        hora: `${dosDigitos(d.getHours())}:00`,
+        duracion: 30,
+        invitado: '',
+    };
+    reunionCreada.value = null;
+    reunionError.value = '';
+    reunionAbierta.value = true;
+    proximasReuniones.value = [];
+    const jid = activo.value?.jid;
+    axios.get(route('chat.reuniones.lista', props.instancia), { params: { jid }, ...silencioso })
+        .then(({ data }) => { if (activo.value?.jid === jid) proximasReuniones.value = data.reuniones || []; })
+        .catch(() => {});
+};
+
+const cambiarReunion = (r) => {
+    reunionAbierta.value = false;
+    cambiandoReunion.value = r;
+};
+const alCambiarReunion = (r, nota, mensaje) => {
+    cambiandoReunion.value = null;
+    if (r?.jid) agregarNota(r.jid, nota);
+    avisar(mensaje || 'Fecha de la reunión cambiada.');
+};
+const fechaCorta = (iso) => new Date(iso).toLocaleString('es-PE', { timeZone: 'America/Lima', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+const textoReunion = (r) => {
+    const cuando = new Date(r.inicio).toLocaleString('es-PE', {
+        timeZone: 'America/Lima', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
+    });
+    return `Hola${activo.value?.nombre ? ` ${activo.value.nombre.split(' ')[0]}` : ''}, te comparto el enlace de nuestra reunión «${r.titulo}».\n\n📅 ${cuando}\n🔗 ${r.enlace}`;
+};
+
+const crearReunion = async () => {
+    const chat = activo.value;
+    if (!chat || creandoReunion.value) return;
+    creandoReunion.value = true;
+    reunionError.value = '';
+    try {
+        const { data } = await axios.post(route('chat.reuniones', props.instancia), {
+            jid: chat.jid, ...reunionForm.value, invitado: reunionForm.value.invitado || null,
+        }, silencioso);
+        reunionCreada.value = data.reunion;
+        reunionTexto.value = data.reunion.enlace ? textoReunion(data.reunion) : '';
+        agregarNota(chat.jid, data.nota);
+    } catch (e) {
+        const errores = e.response?.data?.errors;
+        reunionError.value = errores ? Object.values(errores)[0][0] : (e.response?.data?.message || 'No se pudo crear la reunión.');
+    } finally {
+        creandoReunion.value = false;
+    }
+};
+
+const enviarReunion = async () => {
+    const r = reunionCreada.value;
+    const texto = reunionTexto.value.trim();
+    if (!r || !texto || enviandoReunion.value) return;
+    enviandoReunion.value = true;
+    const ok = await enviar({ texto }, { tipo: 'texto', texto }, route('chat.reuniones.enviar', [props.instancia, r.id]));
+    enviandoReunion.value = false;
+    if (ok) {
+        reunionAbierta.value = false;
+        avisar('Enlace de la reunión enviado.');
+    }
+};
+
+const copiarEnlace = async () => {
+    try {
+        await navigator.clipboard.writeText(reunionCreada.value?.enlace || '');
+        avisar('Enlace copiado.');
+    } catch {
+        avisar('No se pudo copiar el enlace.');
+    }
+};
+
 const quitarChat = (jid) => {
     chats.value = chats.value.filter((c) => c.jid !== jid);
     if (activo.value?.jid === jid) activo.value = null;
@@ -994,9 +1408,10 @@ const avisar = (texto) => {
 
 onMounted(() => {
     if (!props.instancia) return;
-    cargarChats().then(() => {
+    cargarChats(props.abrir ? { incluir: props.abrir } : {}).then((data) => {
         if (props.abrir && !activo.value) {
-            const c = chats.value.find((x) => x.jid === props.abrir);
+            // El chat del enlace puede no estar en la primera página: el servidor lo manda aparte.
+            const c = chats.value.find((x) => x.jid === props.abrir) || data?.incluido;
             abrirChat(c || { jid: props.abrir, nombre: props.abrir.endsWith('@s.whatsapp.net') ? `+${props.abrir.split('@')[0]}` : 'Contacto' });
         }
     });
@@ -1007,6 +1422,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     clearInterval(poll);
+    observador?.disconnect();
+    clearTimeout(esperaBusqueda);
     document.removeEventListener('visibilitychange', alCambiarVisibilidad);
 });
 </script>

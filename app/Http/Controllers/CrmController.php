@@ -7,8 +7,10 @@ use App\Models\CasoEvento;
 use App\Models\Contacto;
 use App\Models\Embudo;
 use App\Models\Etapa;
+use App\Models\Integracion;
 use App\Models\User;
 use App\Services\Crm;
+use App\Services\Reuniones;
 use App\Support\Contactos;
 use App\Support\PlantillasEmbudo;
 use Illuminate\Http\Request;
@@ -19,7 +21,8 @@ use Inertia\Inertia;
 /**
  * Tablero del CRM (kanban por embudo) y acciones sobre los casos.
  * Las acciones responden JSON (el tablero se actualiza sin recargar).
- * Permisos: crm.ver (entrar, comentar), crm.todos (ver casos de otros), crm.gestionar (crear, mover, editar).
+ * Permisos: todo miembro entra y trabaja sus casos (mover, editar, notas); crm.todos (ver casos de otros y la cola),
+ * crm.gestionar (crear, reasignar, cambiar de embudo, la cola y trabajar casos ajenos).
  */
 class CrmController extends Controller
 {
@@ -51,12 +54,12 @@ class CrmController extends Controller
         $bandeja = $request->query('bandeja') === 'descartadas' ? 'descartadas' : 'cola';
         if ($enCola) {
             $casos = Caso::visiblesPara($user)->where('estado', $bandeja === 'descartadas' ? 'descartado' : 'cola')
-                ->with(['contacto:id,nombre,telefono,jid', 'asignado:id,name,apellido_paterno'])
+                ->with(['contacto:id,nombre,telefono,jid', 'asignado:id,name,apellido_paterno', 'ultimaReunion'])
                 ->orderByDesc('updated_at')->limit(300)->get()
                 ->map(fn (Caso $c) => $this->json($c))->values();
         } elseif ($actual) {
             $embudo = Embudo::with('etapas')->find($actual->id);
-            $etapas = $embudo->etapas->map(fn (Etapa $e) => ['id' => $e->id, 'nombre' => $e->nombre, 'color' => $e->color, 'tipo' => $e->tipo])->values();
+            $etapas = $embudo->etapas->map(fn (Etapa $e) => ['id' => $e->id, 'nombre' => $e->nombre, 'color' => $e->color, 'tipo' => $e->tipo, 'reunion' => $e->reunion()['activo'] ?? false, 'reunionDuracion' => $e->reunion()['duracion'] ?? 30])->values();
 
             $q = trim((string) $request->query('q', ''));
             $asignado = $request->query('asignado');
@@ -74,7 +77,7 @@ class CrmController extends Controller
                         ->orWhereHas('contacto', fn ($c) => $c->whereRaw('LOWER(nombre) LIKE ?', [$like])
                             ->when($digitos !== '', fn ($c) => $c->orWhere('telefono', 'like', "%{$digitos}%"))));
                 })
-                ->with(['contacto:id,nombre,telefono,jid', 'asignado:id,name,apellido_paterno', 'embudo:id,prefijo'])
+                ->with(['contacto:id,nombre,telefono,jid', 'asignado:id,name,apellido_paterno', 'embudo:id,prefijo', 'etapa:id,acciones', 'ultimaReunion'])
                 ->orderByDesc('updated_at')
                 ->limit(self::MAX_POR_ETAPA * max(1, count($etapas)))
                 ->get()
@@ -102,14 +105,19 @@ class CrmController extends Controller
                 'todos' => $user->tienePermiso('crm.todos'),
             ],
             'diasCerrados' => self::DIAS_CERRADOS,
+            // Reuniones de Google Meet: la cuenta conectó Google en Integraciones.
+            'google' => Integracion::google($cuenta) !== null,
             // Configuración del embudo abierto, en su propio tablero (editor, nuevas etapas, nuevo embudo).
             'config' => $user->tienePermiso('embudos.configurar') ? [
                 'embudo' => $embudo ? EmbudoController::editor($embudo) : null,
                 'plantillas' => PlantillasEmbudo::catalogo(),
                 'colores' => PlantillasEmbudo::COLORES,
                 'tiposCampo' => PlantillasEmbudo::TIPOS_CAMPO,
+                'iaDisponible' => app(\App\Services\Gemini::class)->disponible(),
             ] : null,
             // ?configurar=1 abre el editor del embudo; ?nuevo=1 el de nuevo embudo (el "+" del menú).
+            // ?caso=ID abre el detalle del caso (enlace del aviso de asignación).
+            'abrirCaso' => $request->integer('caso') ?: null,
             'abrir' => $request->boolean('configurar') ? 'editor' : ($request->boolean('nuevo') ? 'nuevo' : null),
         ]);
     }
@@ -196,7 +204,7 @@ class CrmController extends Controller
         return response()->json([
             'caso' => $this->json($caso),
             'embudo' => $caso->embudo ? ['id' => $caso->embudo->id, 'nombre' => $caso->embudo->nombre, 'campos' => $caso->embudo->campos ?? []] : null,
-            'etapas' => $caso->embudo ? $caso->embudo->etapas->map(fn ($e) => ['id' => $e->id, 'nombre' => $e->nombre, 'color' => $e->color, 'tipo' => $e->tipo]) : [],
+            'etapas' => $caso->embudo ? $caso->embudo->etapas->map(fn ($e) => ['id' => $e->id, 'nombre' => $e->nombre, 'color' => $e->color, 'tipo' => $e->tipo, 'reunion' => $e->reunion()['activo'] ?? false, 'reunionDuracion' => $e->reunion()['duracion'] ?? 30]) : [],
             'embudos' => Embudo::deCuenta($caso->id_cuenta)->where('activo', true)->get(['id', 'nombre', 'color']),
             'eventos' => $eventos,
             'otrosCasos' => $caso->id_contacto
@@ -209,8 +217,7 @@ class CrmController extends Controller
 
     public function update(Request $request, Caso $caso)
     {
-        $user = $this->permitir('crm.gestionar');
-        $this->visible($caso, $user);
+        $user = $this->trabaja($caso);
         $data = $request->validate([
             'titulo' => 'sometimes|required|string|max:150',
             'descripcion' => 'sometimes|nullable|string|max:2000',
@@ -222,7 +229,8 @@ class CrmController extends Controller
 
         $destino = null;
         if (array_key_exists('id_asignado', $data)) {
-            // Sin "ver todos" no puede pasar el caso a otra persona (lo perdería de vista).
+            // Cambiar el responsable es de quien gestiona; sin "ver todos", solo puede tomarlo él (no lo perdería de vista).
+            abort_unless($user->tienePermiso('crm.gestionar'), 403);
             abort_if(! $user->tienePermiso('crm.todos') && (int) $data['id_asignado'] !== $user->id, 403);
             $destino = $data['id_asignado'] ? $this->miembro($user, (int) $data['id_asignado']) : null;
         }
@@ -237,8 +245,7 @@ class CrmController extends Controller
 
     public function mover(Request $request, Caso $caso)
     {
-        $user = $this->permitir('crm.gestionar');
-        $this->visible($caso, $user);
+        $user = $this->trabaja($caso);
         $etapa = Etapa::where('id_embudo', $caso->id_embudo)->findOrFail((int) $request->validate(['id_etapa' => 'required|integer'])['id_etapa']);
 
         $this->crm->mover($caso, $etapa, $user);
@@ -293,9 +300,18 @@ class CrmController extends Controller
     /** Descarta la sugerencia de etapa de la IA (para aceptarla se usa mover). */
     public function descartarSugerencia(Caso $caso)
     {
-        $user = $this->permitir('crm.gestionar');
-        $this->visible($caso, $user);
+        $user = $this->trabaja($caso);
         $this->crm->descartarSugerencia($caso, $user);
+
+        return response()->json(['caso' => $this->json($caso->fresh(['contacto', 'asignado', 'embudo']))]);
+    }
+
+    /** El coordinador no deriva el caso a quien sugirió la IA (para aceptarlo se cambia el responsable con update). */
+    public function descartarDerivacion(Caso $caso, \App\Services\DerivacionCrm $derivacion)
+    {
+        $user = $this->trabaja($caso);
+        abort_unless($user->tienePermiso('crm.gestionar'), 403);
+        $derivacion->descartarSugerencia($caso, $user);
 
         return response()->json(['caso' => $this->json($caso->fresh(['contacto', 'asignado', 'embudo']))]);
     }
@@ -329,7 +345,7 @@ class CrmController extends Controller
 
         $contacto = Contacto::where('id_cuenta', $dispositivo->id_usuario)->where('jid', $jid)->first();
         $casos = $contacto
-            ? Caso::visiblesPara($user)->where('id_contacto', $contacto->id)->with(['contacto', 'asignado', 'embudo:id,nombre,prefijo', 'etapa:id,nombre,color'])
+            ? Caso::visiblesPara($user)->where('id_contacto', $contacto->id)->with(['contacto', 'asignado', 'embudo:id,nombre,prefijo', 'etapa:id,nombre,color,acciones'])
                 ->orderByRaw("CASE WHEN estado = 'abierto' THEN 0 ELSE 1 END")->latest()->limit(20)->get()
                 ->map(fn ($c) => $this->json($c) + ['embudo' => $c->embudo?->nombre, 'etapa' => $c->etapa?->nombre, 'etapaColor' => $c->etapa?->color])
             : [];
@@ -343,6 +359,83 @@ class CrmController extends Controller
             'puedeGestionar' => $user->tienePermiso('crm.gestionar'),
             'puedeVerTodos' => $user->tienePermiso('crm.todos'),
         ]);
+    }
+
+    // ───────────────────────── Reuniones (Google Meet) ─────────────────────────
+
+    /**
+     * Agenda una reunión de Google Meet para el caso (al entrar a una etapa con "agendar reunión", o cuando se quiera)
+     * y, si se pide, envía el enlace al cliente por WhatsApp con el mensaje de la etapa.
+     */
+    public function reunion(Request $request, Caso $caso, Reuniones $reuniones)
+    {
+        $user = $this->trabaja($caso);
+        $data = $request->validate([
+            'fecha' => 'required|date_format:Y-m-d',
+            'hora' => 'required|date_format:H:i',
+            'duracion' => 'required|integer|min:15|max:480',
+            'titulo' => 'nullable|string|max:200',
+            'invitado' => 'nullable|email|max:150',
+            'enviar' => 'boolean',
+        ]);
+        $caso->load(['contacto', 'etapa', 'embudo', 'asignado']);
+
+        if (! Integracion::google($caso->id_cuenta)) {
+            return response()->json(['message' => 'La cuenta no tiene Google conectado. El administrador puede conectarlo en Integraciones.'], 422);
+        }
+        $enviar = (bool) ($data['enviar'] ?? false);
+        if ($enviar && (! $caso->instancia || ! $caso->contacto?->jid)) {
+            return response()->json(['message' => 'El caso no tiene un chat de WhatsApp al que enviar el enlace.'], 422);
+        }
+        try {
+            $inicio = Reuniones::inicio($data['fecha'], $data['hora']);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        $titulo = trim((string) ($data['titulo'] ?? '')) ?: 'Reunión'.($caso->contacto?->nombre ? " con {$caso->contacto->nombre}" : '')." · {$caso->codigo()}";
+        try {
+            $reunion = $reuniones->crear($caso->id_cuenta, $user, mb_substr($titulo, 0, 200), $inicio, (int) $data['duracion'],
+                $caso->instancia, $caso->contacto?->jid, $caso, $data['invitado'] ?? null, $caso->titulo);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json(['message' => 'No se pudo crear la reunión: '.$e->getMessage()], 502);
+        }
+
+        $aviso = null;
+        if ($enviar && $reunion->enlace) {
+            $plantilla = $caso->etapa?->reunion()['mensaje'] ?? Etapa::MENSAJE_REUNION;
+            try {
+                $reuniones->enviar($reunion, Reuniones::componer($plantilla, $reunion, $caso));
+                $this->crm->evento($caso, $user, 'reunion', 'Se envió el enlace de la reunión por WhatsApp.');
+            } catch (\Throwable $e) {
+                $aviso = 'La reunión se creó, pero no se pudo enviar el enlace: '.$e->getMessage();
+            }
+        }
+
+        return response()->json(['caso' => $this->json($caso->fresh(['contacto', 'asignado', 'etapa', 'ultimaReunion'])), 'reunion' => $reunion->resumen(), 'aviso' => $aviso]);
+    }
+
+    /** "Omitir": la etapa pedía agendar una reunión y no hace falta (deja de mostrarse como pendiente). */
+    public function omitirReunion(Caso $caso)
+    {
+        $this->trabaja($caso);
+        $caso->update(['reunion_omitida_en' => now()]);
+
+        return response()->json(['caso' => $this->json($caso->fresh(['contacto', 'asignado', 'etapa', 'ultimaReunion']))]);
+    }
+
+    /** Cambia el nombre del contacto del caso (solo en nuestra base). */
+    public function renombrarContacto(Request $request, Caso $caso)
+    {
+        $this->trabaja($caso);
+        abort_unless($caso->contacto, 422, 'El caso no tiene contacto.');
+        $data = $request->validate(['nombre' => 'required|string|max:120']);
+
+        Contactos::renombrar($caso->contacto, $data['nombre']);
+
+        return response()->json(['caso' => $this->json($caso->fresh(['contacto', 'asignado', 'etapa', 'ultimaReunion']))]);
     }
 
     // ───────────────────────── Ayudantes ─────────────────────────
@@ -366,6 +459,8 @@ class CrmController extends Controller
             'ia' => [
                 'sugerencia' => $c->avance['sugerencia'] ?? null,
                 'movido' => ($c->avance['movido']['a'] ?? null) === $c->id_etapa && $c->id_etapa ? $c->avance['movido'] : null,
+                // Coordinador de entrada: la IA sugiere derivarlo al responsable del embudo {id, nombre, embudo}.
+                'derivar' => $c->clasificacion['derivar'] ?? null,
             ],
             'contacto' => $c->contacto ? [
                 'id' => $c->contacto->id, 'nombre' => $c->contacto->nombre, 'telefono' => $c->contacto->telefono, 'jid' => $c->contacto->jid,
@@ -376,6 +471,8 @@ class CrmController extends Controller
             'creado' => $c->created_at?->toIso8601String(),
             'actualizado' => $c->updated_at?->toIso8601String(),
             'cerradoEn' => $c->cerrado_en?->toIso8601String(),
+            // Reunión de Google Meet: la etapa pide agendarla (pendiente) y la última agendada.
+            'reunion' => $c->estadoReunion(),
         ];
     }
 
@@ -403,6 +500,16 @@ class CrmController extends Controller
     {
         $user = Auth::user();
         abort_unless($user->tienePermiso($permiso), 403);
+
+        return $user;
+    }
+
+    /** Mover, editar y decidir sugerencias: quien gestiona casos, o el responsable en su propio caso. */
+    private function trabaja(Caso $caso): User
+    {
+        $user = Auth::user();
+        $this->visible($caso, $user);
+        abort_unless($user->tienePermiso('crm.gestionar') || $caso->id_asignado === $user->id, 403);
 
         return $user;
     }

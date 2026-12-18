@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Dispositivos;
+use App\Services\EstadisticasWhatsapp;
 use App\Services\EvolutionApi;
 use DB;
 use Illuminate\Http\Request;
@@ -45,6 +46,10 @@ class DispositivoController extends Controller
             $dispositivosApp = $dispositivosApp->filter(fn ($d) => $collection->has($d->instancia))->values();
         }
 
+        // Mensajes desde la vinculación de cada número (no el historial del celular ni su libreta de contactos).
+        $estadisticas = app(EstadisticasWhatsapp::class);
+        $uso = EstadisticasWhatsapp::filas(EstadisticasWhatsapp::desdePorInstancia($dispositivosApp))->groupBy('instancia');
+
         foreach ($dispositivosApp as $dispositivo) {
             $remote = $collection->get($dispositivo->instancia);
 
@@ -54,11 +59,11 @@ class DispositivoController extends Controller
             $dispositivo->ownerJid = isset($remote['ownerJid']) ? explode('@', $remote['ownerJid'])[0] : $dispositivo->numero;
             $dispositivo->connectionStatus = $remote ? ($remote['connectionStatus'] ?? 'close') : 'unknown';
             $dispositivo->profilePicUrl = $remote['profilePicUrl'] ?? $dispositivo->foto;
-            // Contadores de la API: { Message, Contact, Chat }.
+            $filas = $uso->get($dispositivo->instancia, collect());
             $dispositivo->contadores = [
-                'mensajes' => $remote['_count']['Message'] ?? null,
-                'contactos' => $remote['_count']['Contact'] ?? null,
-                'chats' => $remote['_count']['Chat'] ?? null,
+                'enviados' => $filas->sum('enviados'),
+                'recibidos' => $filas->sum('recibidos'),
+                'chats' => $remote ? $estadisticas->chats($dispositivo) : null,
             ];
         }
 
@@ -202,7 +207,7 @@ class DispositivoController extends Controller
 
             // Ya conectado: la API responde { instance: { instanceName, state: "open" } }.
             if (data_get($data, 'instance.state') === 'open') {
-                $dispositivo->update(['estado_conexion' => 'open']);
+                $dispositivo->update(['estado_conexion' => 'open', 'vinculado_en' => $dispositivo->vinculado_en ?? now()]);
                 return ["success" => true, "conectado" => true, "base64" => null];
             }
 
@@ -234,6 +239,20 @@ class DispositivoController extends Controller
         ])->delete("{$this->baseUrl}/logout/{$instanceName}");
 
         if ($response->successful()) {
+            // La API cambia el estado un momento después de responder: se espera a que lo confirme (máx. ~4 s)
+            // para que la lista no siga mostrando "Conectado".
+            for ($i = 0; $i < 8; $i++) {
+                try {
+                    $estado = Http::withHeaders(['apiKey' => $this->apiKey])->timeout(3)
+                        ->get("{$this->baseUrl}/connectionState/{$instanceName}")->json('instance.state');
+                } catch (\Throwable $e) {
+                    break;
+                }
+                if ($estado !== 'open') {
+                    break;
+                }
+                usleep(500000);
+            }
             $dispositivo->update(['estado_conexion' => 'close']);
             Cache::forget('dashboard:' . Auth::id());
             return redirect()->back()->with("message", "Instancia desconectada correctamente");
