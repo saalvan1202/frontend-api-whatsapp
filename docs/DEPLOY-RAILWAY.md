@@ -61,7 +61,9 @@ WHATSAPP_WEBHOOK_SECRET=   # OBLIGATORIO: sin él se rechazan todos los mensajes
 # Correo: OBLIGATORIO. Envía el código OTP de inicio de sesión, las invitaciones a colaboradores
 # y "olvidé mi contraseña". Con MAIL_MAILER=log nadie recibe el código y no se puede entrar.
 # Proveedor: Mailtrap (Email Sending, envío real). Usuario fijo "api", contraseña = API token de Producción.
-MAIL_MAILER=smtp
+# Railway bloquea la salida SMTP (25/465/587) en el plan Hobby: con MAIL_MAILER=smtp el envío se cuelga 30 s.
+# "mailtrap" envía por la API HTTPS de Mailtrap con el mismo token (MAIL_PASSWORD); HOST/PORT quedan de respaldo.
+MAIL_MAILER=mailtrap
 MAIL_HOST=live.smtp.mailtrap.io
 MAIL_PORT=587
 MAIL_USERNAME=api

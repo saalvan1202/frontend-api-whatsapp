@@ -46,6 +46,14 @@ return [
             'local_domain' => env('MAIL_EHLO_DOMAIN'),
         ],
 
+        // API HTTPS de Mailtrap Email Sending (App\Mail\MailtrapApiTransport). Token = la contraseña SMTP de Mailtrap.
+        // Usar en Railway: su plan Hobby bloquea la salida SMTP (25/465/587).
+        'mailtrap' => [
+            'transport' => 'mailtrap-api',
+            'token' => env('MAIL_PASSWORD'),
+            'timeout' => 15,
+        ],
+
         'ses' => [
             'transport' => 'ses',
         ],
