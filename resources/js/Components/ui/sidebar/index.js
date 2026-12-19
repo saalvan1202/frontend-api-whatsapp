@@ -12,7 +12,8 @@ export const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 export const [useSidebar, provideSidebar] = createContext("Sidebar");
 
 export function useSidebarProvider() {
-  const isMobile = useMediaQuery("(max-width: 768px)");
+  // 767px: la barra de celular usa `md:hidden` (se oculta desde 768px); con 768px quedaba un ancho sin menú ni campanita.
+  const isMobile = useMediaQuery("(max-width: 767px)");
   const openMobile = ref(false);
 
   const _open = ref(true);

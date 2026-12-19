@@ -11,17 +11,55 @@ export const notificaciones = reactive({ lista: [], noLeidas: 0, cargando: false
 let usuarios = 0;
 let temporizador = null;
 let quitarNavegacion = null;
+let vistas = null; // ids ya mostrados (null = aún no se cargó la primera vez)
 
 export async function cargar() {
     if (document.hidden && notificaciones.lista.length) return;
     try {
         const { data } = await axios.get(route('notificaciones'), { silent: true });
+        const nuevas = vistas ? data.lista.filter((n) => !n.leida && !vistas.has(n.id)) : [];
+        vistas = new Set(data.lista.map((n) => n.id));
         notificaciones.lista = data.lista;
         notificaciones.noLeidas = data.noLeidas;
         actualizarTitulo();
+        if (nuevas.length) sonar();
     } catch {
         // sin conexión o sesión vencida: se reintenta en la siguiente vuelta
     }
+}
+
+// ── Sonido con Hilead abierto ──
+// El navegador solo deja reproducir audio después de que la persona tocó la página: el contexto de audio
+// se prepara en el primer toque. Es un "ding" de dos tonos generado aquí (sin archivo de sonido).
+let audio = null;
+const prepararAudio = () => {
+    try {
+        audio ??= new (window.AudioContext || window.webkitAudioContext)();
+        if (audio.state === 'suspended') audio.resume();
+    } catch {
+        audio = null;
+    }
+};
+if (typeof window !== 'undefined') {
+    ['pointerdown', 'keydown'].forEach((e) => window.addEventListener(e, prepararAudio, { passive: true }));
+}
+
+export function sonar() {
+    navigator.vibrate?.([200, 100, 200]);
+    if (!audio || audio.state !== 'running') return;
+    const ahora = audio.currentTime;
+    [[880, 0], [1320, 0.14]].forEach(([frecuencia, inicio]) => {
+        const osc = audio.createOscillator();
+        const vol = audio.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = frecuencia;
+        vol.gain.setValueAtTime(0.0001, ahora + inicio);
+        vol.gain.exponentialRampToValueAtTime(0.25, ahora + inicio + 0.02);
+        vol.gain.exponentialRampToValueAtTime(0.0001, ahora + inicio + 0.35);
+        osc.connect(vol).connect(audio.destination);
+        osc.start(ahora + inicio);
+        osc.stop(ahora + inicio + 0.4);
+    });
 }
 
 const alMensajeSw = (e) => { if (e.data?.tipo === 'notificacion') cargar(); };
