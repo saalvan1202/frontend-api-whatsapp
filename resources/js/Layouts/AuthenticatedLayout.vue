@@ -1,6 +1,7 @@
 <script setup>
 import AppSidebar from '@/Components/AppSidebar.vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import AvisoNotificaciones from '@/Components/AvisoNotificaciones.vue';
 import Notificaciones from '@/Components/Notificaciones.vue';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/Components/ui/sidebar';
 
@@ -34,5 +35,8 @@ defineProps({
                 <slot />
             </div>
         </SidebarInset>
+
+        <!-- Al entrar: invita a activar las notificaciones en este dispositivo -->
+        <AvisoNotificaciones />
     </SidebarProvider>
 </template>

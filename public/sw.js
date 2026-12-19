@@ -16,6 +16,9 @@ self.addEventListener('push', (event) => {
         datos = { title: 'Hilead', body: event.data ? event.data.text() : '' };
     }
 
+    // El sonido lo pone el sistema (la web no puede elegirlo); aquí se pide que no sea silenciosa,
+    // que vibre en Android y que los avisos urgentes queden en pantalla hasta tocarlos (computadora).
+    const urgente = ['caso_nuevo', 'para_ti', 'derivar', 'asignacion', 'chat', 'pendiente'].includes(datos.tipo);
     const opciones = {
         body: datos.body || '',
         icon: '/images/app/icon-192.png',
@@ -24,6 +27,9 @@ self.addEventListener('push', (event) => {
         // El mismo caso reemplaza su notificación anterior (y vuelve a sonar).
         tag: datos.tag || undefined,
         renotify: !!datos.tag,
+        silent: false,
+        vibrate: [200, 100, 200, 100, 300],
+        requireInteraction: urgente,
     };
 
     event.waitUntil(

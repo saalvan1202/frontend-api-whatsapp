@@ -37,6 +37,7 @@ class AvisoCrm extends Notification implements ShouldQueue
             'titulo' => $this->aviso['titulo'],
             'texto' => $this->aviso['texto'] ?? '',
             'url' => $this->aviso['url'] ?? '/',
+            'tipo' => $this->aviso['tipo'] ?? null,
             // El mismo caso reemplaza su notificación anterior en el celular en lugar de apilarse.
             'tag' => isset($this->aviso['caso']) ? 'caso-'.$this->aviso['caso'] : null,
         ];

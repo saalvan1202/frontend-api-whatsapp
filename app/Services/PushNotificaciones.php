@@ -47,6 +47,7 @@ class PushNotificaciones
             'body' => $aviso['texto'] ?? '',
             'url' => $aviso['url'] ?? '/',
             'tag' => $aviso['tag'] ?? null,
+            'tipo' => $aviso['tipo'] ?? null, // el service worker deja en pantalla los urgentes
         ], JSON_UNESCAPED_UNICODE);
 
         foreach ($suscripciones as $s) {

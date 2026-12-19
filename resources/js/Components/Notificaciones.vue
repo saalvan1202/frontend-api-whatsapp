@@ -39,11 +39,18 @@ const pushError = ref('');
 const pushOcupado = ref(false);
 const probado = ref(false);
 
-onMounted(async () => {
+const leerPush = async () => {
     pushEstado.value = await push.estado().catch(() => 'no-soportado');
+};
+
+onMounted(async () => {
+    await leerPush();
     // Si ya estaba activo (p. ej. otra persona usó este navegador antes), se asocia a quien está conectado.
     if (pushEstado.value === 'activo') push.sincronizar();
+    // El aviso de bienvenida (AvisoNotificaciones) también puede activarlas.
+    window.addEventListener('hilead:push', leerPush);
 });
+onBeforeUnmount(() => window.removeEventListener('hilead:push', leerPush));
 
 const cambiarPush = async () => {
     pushError.value = '';
