@@ -36,11 +36,13 @@ class PushNotificaciones
         if ($suscripciones->isEmpty()) {
             return 0;
         }
+        // Con logger, la librería anota sus avisos de requisitos (p. ej. "instala GMP o BCMath") en el log en vez de
+        // lanzar un E_USER_NOTICE, que Laravel convierte en excepción y hacía fallar todo el envío en Railway.
         $webPush = new WebPush(['VAPID' => [
             'subject' => config('services.webpush.subject'),
             'publicKey' => config('services.webpush.public_key'),
             'privateKey' => config('services.webpush.private_key'),
-        ]], ['TTL' => 6 * 3600, 'urgency' => 'high']);
+        ]], ['TTL' => 6 * 3600, 'urgency' => 'high'], logger: Log::channel());
 
         $payload = json_encode([
             'title' => $aviso['titulo'],
