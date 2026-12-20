@@ -88,14 +88,15 @@ class AgenteIa
             if ($mensaje['deMi']) {
                 // Lo mandó una persona (no el agente ni una automatización del CRM): el agente se aparta de ese chat.
                 $texto = (string) ($mensaje['texto'] ?? '');
-                if (! Cache::has(self::clavePropio($instancia, $texto)) && ! AvanceIa::esAutomatico($instancia, $texto)) {
+                // En el chat de un administrador del bot no: el bot sigue atendiéndolo aunque alguien le escriba desde el celular.
+                if (! Cache::has(self::clavePropio($instancia, $texto)) && ! AvanceIa::esAutomatico($instancia, $texto) && ! self::esChatDeAdmin($agente, $jid)) {
                     self::pausar($instancia, $jid, max(1, (int) $agente->pausa_minutos));
                 }
 
                 return;
             }
 
-            if ($mensaje['tipo'] === 'sticker' || self::pausado($instancia, $jid)) {
+            if ($mensaje['tipo'] === 'sticker' || (self::pausado($instancia, $jid) && ! self::esChatDeAdmin($agente, $jid))) {
                 return;
             }
 
@@ -144,7 +145,7 @@ class AgenteIa
     /** Lo ejecuta el job. Lanza IaOcupada si Gemini está saturado (el job reintenta). */
     public function responder(int $agenteId, string $instancia, string $jid, string $token, int $revisiones = 0): void
     {
-        if (! self::vigente($instancia, $jid, $token) || self::pausado($instancia, $jid)) {
+        if (! self::vigente($instancia, $jid, $token) || (self::pausado($instancia, $jid) && ! self::esChatDeAdmin(AgenteCuenta::find($agenteId), $jid))) {
             return;
         }
         // Sigue escribiendo: se le da un poco más de tiempo, sin pasar el tope desde su primer mensaje.
@@ -203,7 +204,7 @@ class AgenteIa
             return;
         }
         // El cliente escribió de nuevo mientras la IA pensaba: esta respuesta ya no sirve (la nueva lo incluye).
-        if (! self::vigente($instancia, $jid, $token) || self::pausado($instancia, $jid)) {
+        if (! self::vigente($instancia, $jid, $token) || (self::pausado($instancia, $jid) && ! $admin)) {
             return;
         }
 
@@ -565,6 +566,21 @@ TXT,
     public static function marcarPropio(string $instancia, string $texto): void
     {
         Cache::put(self::clavePropio($instancia, $texto), true, now()->addMinutes(10));
+    }
+
+    /**
+     * Chat de un administrador del bot (por su número: el del contacto, porque el jid suele ser @lid). En esos chats no
+     * hay pausa por intervención humana: el administrador siempre puede usar el bot.
+     */
+    public static function esChatDeAdmin(?AgenteCuenta $agente, string $jid): bool
+    {
+        if (! $agente || ! $agente->admins) {
+            return false;
+        }
+        $telefono = str_ends_with($jid, '@s.whatsapp.net') ? explode('@', $jid)[0]
+            : Contacto::where('id_cuenta', $agente->id_cuenta)->where('jid', $jid)->value('telefono');
+
+        return $agente->esAdminTelefono($telefono);
     }
 
     public static function esChatDeCliente(string $jid): bool

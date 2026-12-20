@@ -251,6 +251,33 @@ class AgentesEventosTest extends TestCase
         $this->assertSame('Listo, no hice nada.', collect($this->envios())->last()[1]);
     }
 
+    public function test_la_pausa_por_intervencion_humana_no_aplica_a_los_admins(): void
+    {
+        $desdeCelular = function (string $jid) {
+            $this->postJson('/api/webhooks/whatsapp', [
+                'event' => 'send.message', 'instance' => 'inst1',
+                'data' => ['key' => ['id' => 'P'.random_int(1, 999999), 'remoteJid' => $jid, 'fromMe' => true],
+                    'message' => ['conversation' => 'Te escribo yo'], 'messageType' => 'conversation', 'messageTimestamp' => now()->timestamp],
+            ], ['X-Webhook-Secret' => 'secreto'])->assertOk();
+        };
+
+        $desdeCelular(self::ADMIN);
+        $this->assertFalse(\App\Services\AgenteIa::pausado('inst1', self::ADMIN));
+        $this->escribe('¿Quiénes van hoy?', self::ADMIN);
+        $this->assertCount(1, $this->envios());
+
+        // Con un cliente sí se aparta.
+        $desdeCelular(self::CLIENTE);
+        $this->assertTrue(\App\Services\AgenteIa::pausado('inst1', self::CLIENTE));
+        $this->escribe('Hola');
+        $this->assertCount(1, $this->envios());
+
+        // Aunque el chat del admin ya estuviera pausado (de antes), el bot le responde.
+        \App\Services\AgenteIa::pausar('inst1', self::ADMIN, 15);
+        $this->escribe('¿Y mañana?', self::ADMIN);
+        $this->assertCount(2, $this->envios());
+    }
+
     public function test_panel_inscritos_programar_y_excel(): void
     {
         $this->actingAs($this->empresa)->postJson("/agentes/{$this->agente->id}/eventos/{$this->funcional->id}/inscritos", [
