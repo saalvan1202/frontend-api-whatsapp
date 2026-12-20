@@ -2,16 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ChatLectura;
 use App\Models\Dispositivos;
-use App\Services\AvanceAutomatico;
-use App\Services\AvanceIa;
-use App\Services\EntradaCrm;
-use App\Support\ChatEquipo;
+use App\Services\AgenteIa;
+use App\Services\MensajeEntrante;
 use App\Support\ChatEventos;
 use App\Support\ChatMensaje;
-use App\Support\Contactos;
-use App\Support\UsoWhatsapp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
@@ -49,6 +44,8 @@ class WhatsappWebhookController extends Controller
             'QRCODE_UPDATED' => $this->qrcodeUpdated($dispositivo, (array) $request->input('data', [])),
             'MESSAGES_UPSERT', 'SEND_MESSAGE' => $this->mensajeNuevo($dispositivo, (array) $request->input('data', [])),
             'MESSAGES_UPDATE' => $this->mensajeActualizado($instancia, (array) $request->input('data', [])),
+            // "Escribiendo…" del cliente: el agente de IA espera a que termine antes de responder.
+            'PRESENCE_UPDATE' => AgenteIa::alPresencia($instancia, (array) $request->input('data', [])),
             default => null,
         };
 
@@ -58,56 +55,12 @@ class WhatsappWebhookController extends Controller
     // Mensaje recibido, enviado desde el teléfono (MESSAGES_UPSERT) o enviado por la API (SEND_MESSAGE).
     private function mensajeNuevo(Dispositivos $dispositivo, array $data): void
     {
-        $instancia = $dispositivo->instancia;
-
         // Normalmente llega un solo mensaje; algunas versiones mandan una lista.
-        $mensajes = array_is_list($data) ? $data : [$data];
-
-        foreach ($mensajes as $raw) {
-            // La API cambia el jid "@lid" por el número: se devuelve al jid de la lista de chats y se guarda el contacto.
-            $mensaje = is_array($raw) ? ChatMensaje::desde(Contactos::normalizarMensaje($dispositivo, $raw)) : null;
-            if ($mensaje) {
-                ChatEventos::agregar($instancia, ['tipo' => 'mensaje', 'mensaje' => $mensaje]);
-                UsoWhatsapp::registrar($instancia, $mensaje, $dispositivo->vinculado_en);
-                $this->contarSinVer($instancia, $mensaje);
-                // CRM: con el caso ya en un embudo, la IA sigue la conversación (cliente y respuestas) para moverlo de etapa.
-                app(AvanceIa::class)->alMensaje($dispositivo, $mensaje);
-
-                // Si el cliente vuelve a escribir en un chat resuelto, se reabre con la misma persona.
-                if (! $mensaje['deMi'] && $mensaje['tipo'] !== 'reaccion' && $mensaje['jid'] && $mensaje['jid'] !== 'status@broadcast') {
-                    ChatEquipo::reabrirSiResuelto($instancia, $mensaje['jid']);
-                    // CRM: etapas que pasan a otra cuando el cliente responde.
-                    app(AvanceAutomatico::class)->alResponder($dispositivo, $mensaje);
-                    // CRM: conversación nueva → cola de entrada; se clasifica en segundo plano.
-                    app(EntradaCrm::class)->alRecibir($dispositivo, $mensaje);
-                }
+        foreach (array_is_list($data) ? $data : [$data] as $raw) {
+            if (is_array($raw)) {
+                app(MensajeEntrante::class)->procesar($dispositivo, $raw);
             }
         }
-    }
-
-    /**
-     * Mensajes sin ver (los cuenta Hilead; el número de la API no baja al leer en el celular): uno recibido suma 1 y
-     * una respuesta nuestra (desde Hilead o el celular) lo deja en 0. El webhook puede repetir un mensaje.
-     */
-    private function contarSinVer(string $instancia, array $m): void
-    {
-        $jid = $m['jid'] ?? null;
-        if (! $jid || $jid === 'status@broadcast' || empty($m['id']) || ($m['tipo'] ?? null) === 'reaccion') {
-            return;
-        }
-        if (! Cache::add("lectura:visto:{$instancia}:{$m['id']}", 1, now()->addHours(6))) {
-            return;
-        }
-        if (! empty($m['deMi'])) {
-            ChatLectura::respondido($instancia, $jid);
-
-            return;
-        }
-        // Mensajes viejos que la API reenvía al sincronizar no cuentan.
-        if (! empty($m['hora']) && $m['hora'] < now()->subHours(6)->timestamp) {
-            return;
-        }
-        ChatLectura::recibido($instancia, $jid);
     }
 
     // Cambio de estado de entrega (enviado → entregado → leído).

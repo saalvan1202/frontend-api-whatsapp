@@ -95,7 +95,7 @@ class CanalController extends Controller
         ])->values();
 
         // Número del negocio: el único del super admin (confirmaciones, recordatorios y avisos de la plataforma).
-        $sistema = Dispositivos::where('id_usuario', Auth::id())->orderBy('id')->limit(1)->get()->map(fn ($d) => [
+        $sistema = Dispositivos::whatsapp()->where('id_usuario', Auth::id())->orderBy('id')->limit(1)->get()->map(fn ($d) => [
             'instancia' => $d->instancia,
             'nombre' => $remotas[$d->instancia]['profileName'] ?? $d->nombre_perfil ?? 'Sin nombre',
             'numero' => $d->numero,

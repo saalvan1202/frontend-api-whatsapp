@@ -4,7 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     /**
      * Sesiones en base de datos (SESSION_DRIVER=database): en Railway el disco se borra en cada
      * despliegue, así que las sesiones en archivos cerrarían la sesión de todos los usuarios.

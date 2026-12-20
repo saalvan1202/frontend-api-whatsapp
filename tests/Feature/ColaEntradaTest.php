@@ -17,8 +17,11 @@ class ColaEntradaTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+
     private Embudo $ventas;
+
     private Embudo $soporte;
+
     private ?array $respuestaIa = ['embudo_id' => 0, 'confianza' => 0.2, 'motivo' => 'No queda claro.'];
 
     protected function setUp(): void

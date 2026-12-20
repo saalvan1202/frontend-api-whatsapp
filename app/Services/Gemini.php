@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Log;
  *  - clasificar(): a qué embudo va una conversación nueva (o si es una charla personal).
  *  - avanzar(): si un caso abierto debe pasar a otra etapa según la conversación.
  *  - redactarMensaje(): escribe o mejora el mensaje automático de una etapa (editor del embudo).
+ *  - responderAgente(): respuesta de un agente de IA de la empresa en una conversación de WhatsApp.
+ *  - extraerTexto(): texto de un PDF que la empresa sube como conocimiento de su agente.
  * Se envía solo lo necesario: embudos/etapas (nombres y descripciones) y los últimos mensajes de texto.
  */
 class Gemini
@@ -159,8 +161,100 @@ TXT;
         return $nuevo !== '' ? ['texto' => mb_substr($nuevo, 0, 1000)] : ['error' => 'La IA no devolvió un mensaje.'];
     }
 
-    /** Pide una respuesta JSON con el esquema dado. Devuelve el objeto o ['error' => …, 'temporal' => bool]. */
-    private function generar(string $sistema, string $entrada, array $propiedades, float $temperatura = 0): array
+    /**
+     * Respuesta de un agente de la empresa. $sistema ya trae las instrucciones, los datos y los documentos del negocio.
+     *
+     * @param  array<int, array{rol: string, texto: string}>  $turnos  rol cliente|agente, del más antiguo al más reciente
+     * @param  ?array  $acciones  esquema de las acciones que puede pedir (null = ninguna)
+     * @return array{mensajes: string[], derivar: bool, acciones: array}|array{error: string, temporal?: bool}
+     */
+    public function responderAgente(string $sistema, array $turnos, ?array $acciones = null): array
+    {
+        // Gemini espera turnos alternados user/model que empiecen y terminen en el usuario: se juntan los seguidos.
+        $contenidos = [];
+        foreach ($turnos as $t) {
+            $rol = ($t['rol'] ?? '') === 'agente' ? 'model' : 'user';
+            $texto = mb_substr(trim((string) ($t['texto'] ?? '')), 0, 2000);
+            if ($texto === '') {
+                continue;
+            }
+            if ($contenidos && $contenidos[array_key_last($contenidos)]['role'] === $rol) {
+                $contenidos[array_key_last($contenidos)]['parts'][0]['text'] .= "\n".$texto;
+            } else {
+                $contenidos[] = ['role' => $rol, 'parts' => [['text' => $texto]]];
+            }
+        }
+        while ($contenidos && $contenidos[0]['role'] !== 'user') {
+            array_shift($contenidos);
+        }
+        if (! $contenidos || $contenidos[array_key_last($contenidos)]['role'] !== 'user') {
+            return ['error' => 'No hay mensaje del cliente para responder.'];
+        }
+
+        $propiedades = [
+            'mensajes' => ['type' => 'ARRAY', 'items' => ['type' => 'STRING']],
+            'derivar' => ['type' => 'BOOLEAN'],
+        ];
+        // Herramientas del agente (inscribir, recordatorios…): la IA las pide y el sistema las ejecuta.
+        if ($acciones) {
+            $propiedades['acciones'] = $acciones;
+        }
+
+        $json = $this->generar($sistema, $contenidos, $propiedades, 0.5, 2048);
+        if (isset($json['error'])) {
+            return $json;
+        }
+
+        $mensajes = collect((array) ($json['mensajes'] ?? []))
+            ->map(fn ($m) => mb_substr(trim((string) $m), 0, 2000))
+            ->filter(fn ($m) => $m !== '')
+            ->values()
+            ->all();
+
+        return [
+            'mensajes' => $mensajes,
+            'derivar' => (bool) ($json['derivar'] ?? false),
+            'acciones' => array_values(array_filter((array) ($json['acciones'] ?? []), 'is_array')),
+        ];
+    }
+
+    /**
+     * Texto de un documento (PDF) para el conocimiento de un agente. Se hace una sola vez al subirlo.
+     *
+     * @return array{texto: string}|array{error: string, temporal?: bool}
+     */
+    public function extraerTexto(string $mime, string $contenido): array
+    {
+        if (! $this->disponible()) {
+            return ['error' => 'Falta GEMINI_API_KEY.'];
+        }
+
+        $cuerpo = [
+            'systemInstruction' => ['parts' => [['text' => 'Transcribe el texto completo del documento, en su idioma original y en orden. '
+                .'Conserva títulos, listas, precios, horarios y tablas (las tablas como líneas "columna: valor"). '
+                .'No resumas, no comentes y no agregues nada que no esté en el documento. Solo el texto.']]],
+            'contents' => [['role' => 'user', 'parts' => [
+                ['inlineData' => ['mimeType' => $mime, 'data' => base64_encode($contenido)]],
+                ['text' => 'Transcribe este documento.'],
+            ]]],
+            'generationConfig' => ['temperature' => 0, 'maxOutputTokens' => 32768],
+        ];
+
+        $res = $this->llamar($cuerpo, 180);
+        if (isset($res['error'])) {
+            return $res;
+        }
+
+        $texto = trim(collect($res['partes'])->pluck('text')->filter()->implode(''));
+
+        return $texto !== '' ? ['texto' => $texto] : ['error' => 'No se encontró texto en el documento.'];
+    }
+
+    /**
+     * Pide una respuesta JSON con el esquema dado. Devuelve el objeto o ['error' => …, 'temporal' => bool].
+     * $entrada: un texto (un solo turno del usuario) o la lista de turnos ya armada (contents de Gemini).
+     */
+    private function generar(string $sistema, string|array $entrada, array $propiedades, float $temperatura = 0, int $maxTokens = 1024): array
     {
         if (! $this->disponible()) {
             return ['error' => 'Falta GEMINI_API_KEY.'];
@@ -168,21 +262,34 @@ TXT;
 
         $cuerpo = [
             'systemInstruction' => ['parts' => [['text' => $sistema]]],
-            'contents' => [['role' => 'user', 'parts' => [['text' => $entrada]]]],
+            'contents' => is_array($entrada) ? $entrada : [['role' => 'user', 'parts' => [['text' => $entrada]]]],
             'generationConfig' => [
                 'temperature' => $temperatura,
-                'maxOutputTokens' => 1024,
+                'maxOutputTokens' => $maxTokens,
                 'responseMimeType' => 'application/json',
                 'responseSchema' => ['type' => 'OBJECT', 'properties' => $propiedades, 'required' => array_keys($propiedades)],
             ],
         ];
 
+        $res = $this->llamar($cuerpo);
+        if (isset($res['error'])) {
+            return $res;
+        }
+
+        $json = json_decode((string) ($res['partes'][0]['text'] ?? ''), true);
+
+        return is_array($json) ? $json : ['error' => 'Respuesta de la IA sin formato.'];
+    }
+
+    /** Llama a generateContent. Devuelve ['partes' => […]] o ['error' => …, 'temporal' => bool]. */
+    private function llamar(array $cuerpo, int $timeout = 20): array
+    {
         try {
-            $res = $this->pedir($this->modelo(), $cuerpo);
+            $res = $this->pedir($this->modelo(), $cuerpo, $timeout);
             if ($res->status() === 404) {
                 // El modelo configurado no existe (cambian de nombre): se elige otro y se reintenta una vez.
                 Cache::forget('gemini:modelo');
-                $res = $this->pedir($this->modelo(true), $cuerpo);
+                $res = $this->pedir($this->modelo(true), $cuerpo, $timeout);
             }
             if (! $res->successful()) {
                 $error = $res->json('error.message') ?: "HTTP {$res->status()}";
@@ -192,9 +299,7 @@ TXT;
                 return ['error' => mb_substr($error, 0, 200), 'temporal' => in_array($res->status(), [429, 500, 502, 503, 504], true)];
             }
 
-            $json = json_decode((string) $res->json('candidates.0.content.parts.0.text'), true);
-
-            return is_array($json) ? $json : ['error' => 'Respuesta de la IA sin formato.'];
+            return ['partes' => (array) $res->json('candidates.0.content.parts', [])];
         } catch (\Throwable $e) {
             Log::warning('Gemini: '.$e->getMessage());
 
@@ -212,11 +317,11 @@ TXT;
         return max(0.0, min(1.0, (float) ($json['confianza'] ?? 0)));
     }
 
-    private function pedir(string $modelo, array $cuerpo)
+    private function pedir(string $modelo, array $cuerpo, int $timeout = 20)
     {
         return Http::withHeaders(['x-goog-api-key' => config('services.gemini.key')])
             ->acceptJson()
-            ->timeout(20)
+            ->timeout($timeout)
             ->post(config('services.gemini.url')."/models/{$modelo}:generateContent", $cuerpo);
     }
 

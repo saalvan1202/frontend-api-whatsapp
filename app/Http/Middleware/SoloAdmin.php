@@ -17,7 +17,7 @@ class SoloAdmin
             return $next($request);
         }
 
-        if ($request->expectsJson() && !$request->header('X-Inertia')) {
+        if ($request->expectsJson() && ! $request->header('X-Inertia')) {
             abort(403, 'Solo el administrador de la cuenta puede hacer esto.');
         }
 

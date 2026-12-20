@@ -23,6 +23,7 @@ import {
     Moon,
     Sun,
     LogOut,
+    Bot,
 } from 'lucide-vue-next';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import Notificaciones from '@/Components/Notificaciones.vue';
@@ -129,6 +130,7 @@ const grupos = computed(() => {
             chat,
             { name: 'Dispositivos', href: route('dispositivos'), icon: Smartphone, current: route().current('dispositivos*') },
             { name: 'Estados', href: route('estados'), icon: CircleDashed, current: route().current('estados*') },
+            { name: 'Agentes IA', href: route('agentes'), icon: Bot, current: route().current('agentes*') },
         ] },
         { titulo: 'CRM', items: [
             ...crm,
@@ -152,6 +154,7 @@ const plataforma = computed(() => (usePage().props.auth.esSuperAdmin
         { name: 'Usuarios', href: route('super.usuarios'), icon: UserCog, current: route().current('super.usuarios*') },
         { name: 'Canales', href: route('super.canales'), icon: RadioTower, current: route().current('super.canales*') },
         { name: 'WhatsApp Business', href: route('super.waba'), icon: Building2, current: route().current('super.waba*') },
+        { name: 'Agentes de IA', href: route('super.agentes'), icon: Bot, current: route().current('super.agentes*') },
     ]
     : []));
 

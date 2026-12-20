@@ -14,7 +14,5 @@ class CasoEntroAEtapa
 {
     use Dispatchable;
 
-    public function __construct(public Caso $caso, public ?Etapa $anterior)
-    {
-    }
+    public function __construct(public Caso $caso, public ?Etapa $anterior) {}
 }

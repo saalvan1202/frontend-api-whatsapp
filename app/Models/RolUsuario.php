@@ -11,6 +11,6 @@ class RolUsuarios extends Model
 
     protected $fillable = [
         'id_usuario',
-        'id_rol'
+        'id_rol',
     ];
 }

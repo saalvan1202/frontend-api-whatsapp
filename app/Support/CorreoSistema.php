@@ -22,6 +22,7 @@ class CorreoSistema
 
     // Opcionales: tipo y canal explícitos (p. ej. el correo de prueba de un canal que no está activo).
     public const CABECERA_TIPO = 'X-Tipo-Correo';
+
     public const CABECERA_CANAL = 'X-Canal-Correo';
 
     /** Configuración del .env antes de aplicar el canal activo (para mostrarla como respaldo). */

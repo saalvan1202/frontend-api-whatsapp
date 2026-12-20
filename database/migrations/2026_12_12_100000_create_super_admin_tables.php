@@ -69,7 +69,7 @@ return new class extends Migration
         });
 
         // Por si se guardó en caché "sin canal activo" antes de existir la tabla.
-        \Illuminate\Support\Facades\Cache::forget("canal_correo_activo");
+        \Illuminate\Support\Facades\Cache::forget('canal_correo_activo');
     }
 
     public function down(): void

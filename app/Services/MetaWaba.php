@@ -17,9 +17,7 @@ class MetaWaba
 {
     private const BASE = 'https://graph.facebook.com';
 
-    public function __construct(private CuentaWaba $cuenta)
-    {
-    }
+    public function __construct(private CuentaWaba $cuenta) {}
 
     public static function para(CuentaWaba $cuenta): self
     {

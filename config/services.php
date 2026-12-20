@@ -31,7 +31,6 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
-
     'whatsapp' => [
         'url' => env('WHATSAPP_API_URL', 'https://api-whatsapp.prime-code.net'),
         'key' => env('WHATSAPP_API_KEY'),
@@ -62,6 +61,17 @@ return [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI'),
+    ],
+
+    // Instagram (mensajes directos) con "Instagram API with Instagram Login" de Meta. Solo backend.
+    // Redirect URI en la app de Meta: {APP_URL}/integraciones/instagram/callback (o INSTAGRAM_REDIRECT_URI).
+    // Webhook: {APP_URL}/api/webhooks/instagram con INSTAGRAM_WEBHOOK_VERIFY_TOKEN; firma con el secreto de la app.
+    'instagram' => [
+        'client_id' => env('INSTAGRAM_APP_ID'),
+        'client_secret' => env('INSTAGRAM_APP_SECRET'),
+        'redirect' => env('INSTAGRAM_REDIRECT_URI'),
+        'verify_token' => env('INSTAGRAM_WEBHOOK_VERIFY_TOKEN'),
+        'version' => env('INSTAGRAM_GRAPH_VERSION', 'v23.0'),
     ],
 
 ];

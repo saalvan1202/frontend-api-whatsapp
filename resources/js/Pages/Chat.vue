@@ -26,7 +26,7 @@
                 <div v-if="dispositivoActual?.estado !== 'open'" class="flex items-center gap-2 bg-amber-50 px-4 py-2 text-xs text-amber-800">
                     <AlertTriangle class="size-4 shrink-0" />
                     El dispositivo está desconectado: no llegarán mensajes nuevos.
-                    <Link v-if="esAdmin" :href="route('dispositivos.conectar', instancia)" class="ml-auto font-semibold underline">Conectar</Link>
+                    <Link v-if="esAdmin" :href="esInstagram ? route('integraciones') : route('dispositivos.conectar', instancia)" class="ml-auto font-semibold underline">Conectar</Link>
                 </div>
 
                 <!-- Título, área del colaborador y número (antes en la barra superior) -->
@@ -37,11 +37,11 @@
                         v-if="dispositivos.length > 1"
                         :value="instancia"
                         class="ml-auto min-w-0 max-w-[13rem] truncate rounded-full border-border bg-surface py-1.5 pl-3 pr-8 text-xs text-ink focus:border-vino focus:ring-vino/30"
-                        title="Número de WhatsApp"
+                        title="Número o cuenta"
                         @change="cambiarInstancia($event.target.value)"
                     >
                         <option v-for="d in dispositivos" :key="d.instancia" :value="d.instancia">
-                            {{ d.nombre || d.instancia }}{{ d.numero ? ` · +${d.numero}` : '' }}{{ d.estado !== 'open' ? ' (desconectado)' : '' }}
+                            {{ d.canal === 'instagram' ? 'Instagram ' : '' }}{{ d.nombre || d.instancia }}{{ d.numero ? ` · +${d.numero}` : '' }}{{ d.estado !== 'open' ? ' (desconectado)' : '' }}
                         </option>
                     </select>
                 </div>
@@ -270,7 +270,7 @@
                             ><Pencil class="size-3.5" /></button>
                         </p>
                         <p class="truncate text-xs text-ink/55">
-                            {{ activo.grupo ? 'Grupo' : activo.numero ? `+${activo.numero}` : 'Contacto de WhatsApp' }}
+                            {{ activo.grupo ? 'Grupo' : activo.numero ? `+${activo.numero}` : esInstagram ? 'Instagram' : 'Contacto de WhatsApp' }}
                         </p>
                     </div>
 
@@ -342,6 +342,7 @@
                                     <Forward v-else-if="m.evento === 'derivado'" class="size-3.5" />
                                     <CheckCircle2 v-else-if="m.evento === 'resuelto'" class="size-3.5" />
                                     <Video v-else-if="m.evento === 'reunion'" class="size-3.5" />
+                                    <Bot v-else-if="m.evento === 'agente'" class="size-3.5" />
                                     <RotateCcw v-else class="size-3.5" />
                                     {{ m.autor }} · {{ m.evento === 'nota' ? 'Nota interna' : horaMensaje(m.hora) }}
                                 </p>
@@ -405,6 +406,7 @@
                     :instancia="instancia"
                     :jid="activo.jid"
                     :citado="citado"
+                    :canal="dispositivoActual?.canal || 'whatsapp'"
                     :contactos="contactos"
                     @enviar="enviar"
                     @cancelar-cita="citado = null"
@@ -415,7 +417,7 @@
             <!-- Sin chat abierto -->
             <section v-else class="hidden flex-1 flex-col items-center justify-center gap-3 p-6 text-center md:flex">
                 <div class="flex size-20 items-center justify-center rounded-full bg-vino-subtle text-vino"><MessageCircle class="size-10" /></div>
-                <p class="font-display text-xl font-bold text-ink">{{ dispositivoActual?.nombre || 'WhatsApp' }}</p>
+                <p class="font-display text-xl font-bold text-ink">{{ dispositivoActual?.nombre || (esInstagram ? 'Instagram' : 'WhatsApp') }}</p>
                 <p class="max-w-sm text-sm text-ink/60">Elige un chat o un contacto para empezar. Los mensajes nuevos aparecen solos.</p>
             </section>
         </div>
@@ -582,7 +584,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
-    AlertTriangle, ArrowLeft, CheckCircle2, CircleDashed, Contact, Download, Forward, MessageCircle, MessagesSquare, RefreshCw, RotateCcw,
+    AlertTriangle, ArrowLeft, Bot, CheckCircle2, CircleDashed, Contact, Download, Forward, MessageCircle, MessagesSquare, RefreshCw, RotateCcw,
     Search, SendHorizontal, StickyNote, UserRoundCheck, X, KanbanSquare, CalendarPlus, Video, Copy, ExternalLink, Pencil, Check,
 } from 'lucide-vue-next';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
@@ -618,11 +620,13 @@ const dispositivoActual = computed(() => props.dispositivos.find((d) => d.instan
 const puede = (permiso) => props.esAdmin || props.permisos.includes(permiso);
 const veTodo = computed(() => puede('chats.todos'));
 
-const pestanas = [
+// Instagram no tiene estados.
+const esInstagram = computed(() => dispositivoActual.value?.canal === 'instagram');
+const pestanas = computed(() => [
     { id: 'chats', texto: 'Chats', icono: MessagesSquare },
     puede('contactos.ver') && { id: 'contactos', texto: 'Contactos', icono: Contact },
-    puede('estados.ver') && { id: 'estados', texto: 'Estados', icono: CircleDashed },
-].filter(Boolean);
+    puede('estados.ver') && !esInstagram.value && { id: 'estados', texto: 'Estados', icono: CircleDashed },
+].filter(Boolean));
 
 // Quien ve todos los chats puede filtrar por derivación; quien solo ve los suyos, por abiertos/resueltos.
 // Con la Cola de entrada activa la lista solo trae chats con caso (los grupos no tienen casos).

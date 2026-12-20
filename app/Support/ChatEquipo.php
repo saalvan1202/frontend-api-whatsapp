@@ -28,7 +28,7 @@ class ChatEquipo
             'resuelto_en' => null,
         ])->save();
 
-        $texto = $destino ? ($autor ? 'Derivó' : 'Se derivó') . ' el chat a ' . $destino->nombreCompleto() : 'Quitó la derivación del chat';
+        $texto = $destino ? ($autor ? 'Derivó' : 'Se derivó').' el chat a '.$destino->nombreCompleto() : 'Quitó la derivación del chat';
         if ($nota) {
             $texto .= ": {$nota}";
         }

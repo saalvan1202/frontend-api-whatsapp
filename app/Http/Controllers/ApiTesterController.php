@@ -38,7 +38,7 @@ class ApiTesterController extends Controller
                 ->timeout(60)
                 ->post("{$base}/message/{$data['endpoint']}/{$data['instanceName']}", $data['body']);
         } catch (\Throwable $e) {
-            return response()->json(['status' => 504, 'ok' => false, 'data' => ['error' => 'La API no respondió: ' . $e->getMessage()]]);
+            return response()->json(['status' => 504, 'ok' => false, 'data' => ['error' => 'La API no respondió: '.$e->getMessage()]]);
         }
 
         return response()->json([

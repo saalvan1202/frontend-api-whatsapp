@@ -4,7 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     /**
      * Resumen del envío que devuelve la API de estados (success / total / enviados / fallidos).
      * resultado pasa a admitir también 'parcial' (respuesta 207).

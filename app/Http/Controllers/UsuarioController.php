@@ -172,10 +172,10 @@ class UsuarioController extends Controller
     {
         return Dispositivos::where('id_usuario', Auth::id())
             ->orderBy('created_at')
-            ->get(['id', 'instancia', 'nombre_perfil', 'numero'])
+            ->get(['id', 'instancia', 'nombre_perfil', 'numero', 'canal'])
             ->map(fn ($d) => [
                 'id' => $d->id,
-                'nombre' => $d->nombre_perfil ?: 'Dispositivo ' . Str::limit($d->instancia, 8, ''),
+                'nombre' => $d->esInstagram() ? 'Instagram '.$d->nombre_perfil : ($d->nombre_perfil ?: 'Dispositivo '.Str::limit($d->instancia, 8, '')),
                 'numero' => $d->numero,
             ]);
     }
