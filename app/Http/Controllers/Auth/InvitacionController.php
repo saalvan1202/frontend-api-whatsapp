@@ -34,7 +34,7 @@ class InvitacionController extends Controller
     public function aceptar(Request $request, string $token, VerificacionSesion $verificacion)
     {
         $user = $this->buscar($token);
-        if (!$user) {
+        if (! $user) {
             return back()->withErrors(['password' => 'La invitación venció o ya se usó. Pide al administrador que te la reenvíe.']);
         }
 

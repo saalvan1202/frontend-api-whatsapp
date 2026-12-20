@@ -19,11 +19,10 @@ class ClasificarCaso implements ShouldQueue
     private const ESPERAS = [20, 60, 120];
 
     public int $tries = 4;
+
     public int $timeout = 60;
 
-    public function __construct(public int $casoId, public string $token)
-    {
-    }
+    public function __construct(public int $casoId, public string $token) {}
 
     public function handle(EntradaCrm $entrada): void
     {

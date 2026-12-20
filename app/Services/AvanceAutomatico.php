@@ -57,7 +57,7 @@ class AvanceAutomatico
     public function alResponder(Dispositivos $dispositivo, array $mensaje): void
     {
         $jid = (string) ($mensaje['jid'] ?? '');
-        if ($mensaje['deMi'] || $mensaje['tipo'] === 'reaccion' || ! (str_ends_with($jid, '@lid') || str_ends_with($jid, '@s.whatsapp.net'))) {
+        if ($mensaje['deMi'] || $mensaje['tipo'] === 'reaccion' || ! AgenteIa::esChatDeCliente($jid)) {
             return;
         }
         try {

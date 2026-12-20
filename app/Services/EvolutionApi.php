@@ -23,6 +23,12 @@ class EvolutionApi
         $this->key = (string) config('services.whatsapp.key');
     }
 
+    // Las instancias "ig_…" son cuentas de Instagram: sus llamadas las responde AppServicesInstagram con la misma forma.
+    private function instagram(): Instagram
+    {
+        return app(Instagram::class);
+    }
+
     private function http(): PendingRequest
     {
         return Http::withHeaders(['apiKey' => $this->key])->acceptJson()->timeout(10);
@@ -147,7 +153,8 @@ class EvolutionApi
     // ───────────────────────── Webhook ─────────────────────────
 
     // Eventos que la API manda al webhook de cada instancia (conexión + chat).
-    public const WEBHOOK_EVENTS = ['QRCODE_UPDATED', 'CONNECTION_UPDATE', 'MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'SEND_MESSAGE'];
+    // PRESENCE_UPDATE: "escribiendo…" del cliente, para que el agente de IA espere a que termine.
+    public const WEBHOOK_EVENTS = ['QRCODE_UPDATED', 'CONNECTION_UPDATE', 'MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'SEND_MESSAGE', 'PRESENCE_UPDATE'];
 
     public static function webhookConfig(): array
     {
@@ -166,6 +173,9 @@ class EvolutionApi
      */
     public function setWebhook(string $instance): bool
     {
+        if (Instagram::esInstancia($instance)) {
+            return true; // Instagram se suscribe al conectar la cuenta.
+        }
         try {
             $response = $this->http()->post("{$this->base}/webhook/set/{$instance}", ['webhook' => self::webhookConfig()]);
             if (! $response->successful()) {
@@ -190,6 +200,9 @@ class EvolutionApi
      */
     public function chats(string $instance, ?int $take = null, int $skip = 0, ?string $jid = null): array
     {
+        if (Instagram::esInstancia($instance)) {
+            return $this->instagram()->chats($instance, $take, $skip, $jid);
+        }
         $cuerpo = array_filter(['take' => $take, 'skip' => $skip ?: null, 'where' => $jid ? ['remoteJid' => $jid] : null]);
 
         return $this->http()->timeout(30)->post("{$this->base}/chat/findChats/{$instance}", $cuerpo ?: (object) [])->throw()->json() ?? [];
@@ -198,12 +211,19 @@ class EvolutionApi
     /** POST /chat/findContacts: contactos guardados de la instancia. */
     public function contacts(string $instance): array
     {
+        if (Instagram::esInstancia($instance)) {
+            return $this->instagram()->contactos($instance);
+        }
+
         return $this->http()->timeout(30)->post("{$this->base}/chat/findContacts/{$instance}", (object) [])->throw()->json() ?? [];
     }
 
     /** GET /group/fetchAllGroups: nombre (subject) de cada grupo, indexado por jid. */
     public function groupNames(string $instance): array
     {
+        if (Instagram::esInstancia($instance)) {
+            return [];
+        }
         // Falla con excepción: quien la usa decide (el chat usa la última lista buena).
         $response = $this->http()->timeout(10)->get("{$this->base}/group/fetchAllGroups/{$instance}", ['getParticipants' => 'false'])->throw();
 
@@ -217,6 +237,9 @@ class EvolutionApi
      */
     public function messages(string $instance, array $where, int $page = 1, int $offset = 30): array
     {
+        if (Instagram::esInstancia($instance)) {
+            return $this->instagram()->mensajes($instance, $where, $page, $offset);
+        }
         $data = $this->http()->timeout(30)->post("{$this->base}/chat/findMessages/{$instance}", [
             'where' => $where, 'page' => $page, 'offset' => $offset,
         ])->throw()->json('messages') ?? [];
@@ -235,6 +258,9 @@ class EvolutionApi
      */
     public function media(string $instance, string $messageId): ?array
     {
+        if (Instagram::esInstancia($instance)) {
+            return $this->instagram()->media($instance, $messageId);
+        }
         $response = $this->http()->timeout(120)->post("{$this->base}/chat/getBase64FromMediaMessage/{$instance}", [
             'message' => ['key' => ['id' => $messageId]],
         ]);
@@ -253,6 +279,11 @@ class EvolutionApi
     /** POST /chat/markMessageAsRead. Cada key: { remoteJid, fromMe, id }. */
     public function markAsRead(string $instance, array $keys): void
     {
+        if (Instagram::esInstancia($instance)) {
+            $this->instagram()->marcarLeido($instance, $keys);
+
+            return;
+        }
         if ($keys) {
             $this->http()->post("{$this->base}/chat/markMessageAsRead/{$instance}", ['readMessages' => array_values($keys)]);
         }
@@ -264,6 +295,9 @@ class EvolutionApi
      */
     public function send(string $instance, string $endpoint, array $payload): array
     {
+        if (Instagram::esInstancia($instance)) {
+            return $this->instagram()->enviar($instance, $endpoint, $payload);
+        }
         $response = $this->http()->timeout(120)->post("{$this->base}/message/{$endpoint}/{$instance}", $payload);
 
         if (! $response->successful()) {
@@ -280,12 +314,19 @@ class EvolutionApi
     /** GET /settings/find. */
     public function settings(string $instance): array
     {
+        if (Instagram::esInstancia($instance)) {
+            return [];
+        }
+
         return $this->http()->get("{$this->base}/settings/find/{$instance}")->throw()->json() ?? [];
     }
 
     /** POST /settings/set: la API exige todos los campos, así que se mezclan con los actuales. */
     public function updateSettings(string $instance, array $changes): array
     {
+        if (Instagram::esInstancia($instance)) {
+            throw new RuntimeException('Instagram no tiene estos ajustes.');
+        }
         $current = $this->settings($instance);
         $payload = array_merge([
             'rejectCall' => false, 'msgCall' => '', 'groupsIgnore' => false, 'alwaysOnline' => false,
@@ -313,7 +354,7 @@ class EvolutionApi
      * Mensajes por instancia y día, enviados (fromMe) o recibidos. Para importar el historial de uso.
      *
      * @param  Carbon[]  $days
-     * @return array<string, array<string, ?int>>  [instancia][Y-m-d] => total (null si la API falló)
+     * @return array<string, array<string, ?int>> [instancia][Y-m-d] => total (null si la API falló)
      */
     public function dailyCounts(array $instances, array $days, bool $fromMe): array
     {

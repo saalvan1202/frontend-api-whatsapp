@@ -79,6 +79,12 @@ class User extends Authenticatable
         return $this->hasMany(User::class, 'id_cuenta');
     }
 
+    // Agentes de IA asignados a su cuenta (si es admin).
+    public function agentes(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(AgenteCuenta::class, 'id_cuenta');
+    }
+
     public function dispositivosAsignados(): BelongsToMany
     {
         return $this->belongsToMany(Dispositivos::class, 'dispositivo_usuario', 'id_usuario', 'id_dispositivo')->withTimestamps();
@@ -175,6 +181,6 @@ class User extends Authenticatable
 
     public function nombreCompleto(): string
     {
-        return trim($this->name . ' ' . ($this->apellido_paterno ?? ''));
+        return trim($this->name.' '.($this->apellido_paterno ?? ''));
     }
 }

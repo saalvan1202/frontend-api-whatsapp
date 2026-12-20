@@ -12,13 +12,11 @@ use Illuminate\Support\Facades\DB;
  */
 class WhatsappSistema
 {
-    public function __construct(private EvolutionApi $api)
-    {
-    }
+    public function __construct(private EvolutionApi $api) {}
 
     public function dispositivo(): ?Dispositivos
     {
-        return Dispositivos::whereIn('id_usuario', User::where('es_super_admin', true)->select('id'))
+        return Dispositivos::whatsapp()->whereIn('id_usuario', User::where('es_super_admin', true)->select('id'))
             ->orderBy('id')->first();
     }
 

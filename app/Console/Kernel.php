@@ -14,6 +14,11 @@ class Kernel extends ConsoleKernel
     {
         // Casos sin responder o sin derivar: campanita + push al responsable (crm_ajustes.minutos_pendiente).
         $schedule->command('crm:avisar-pendientes')->everyFiveMinutes()->withoutOverlapping();
+
+        // Recordatorios de los eventos de los agentes de IA (automáticos y programados).
+        $schedule->command('agentes:recordatorios')->everyMinute()->withoutOverlapping();
+        // Instagram: renueva los tokens (60 días) antes de que venzan y borra los archivos ya enviados.
+        $schedule->command('instagram:renovar')->dailyAt('04:00')->withoutOverlapping();
     }
 
     /**

@@ -26,7 +26,7 @@ class EstadoController extends Controller
     public function index(Request $request, EvolutionApi $api)
     {
         $userId = Auth::id();
-        $dispositivos = Dispositivos::where('id_usuario', $userId)->orderBy('created_at')->get();
+        $dispositivos = Dispositivos::whatsapp()->where('id_usuario', $userId)->orderBy('created_at')->get();
 
         $apiOnline = true;
         try {
@@ -40,6 +40,7 @@ class EstadoController extends Controller
             ->filter(fn ($d) => $remote->has($d->instancia))
             ->map(function ($d) use ($remote) {
                 $r = $remote->get($d->instancia);
+
                 return [
                     'instancia' => $d->instancia,
                     'nombre' => $r['profileName'] ?? null,
@@ -107,8 +108,8 @@ class EstadoController extends Controller
             ],
             'archivo' => [
                 Rule::requiredIf($esMedia && $request->input('origen') === 'archivo'),
-                'nullable', 'file', 'max:' . self::MAX_KB,
-                ...($esMedia ? ['mimes:' . self::MIMES[$tipo]] : []),
+                'nullable', 'file', 'max:'.self::MAX_KB,
+                ...($esMedia ? ['mimes:'.self::MIMES[$tipo]] : []),
             ],
             'media_url' => [Rule::requiredIf($esMedia && $request->input('origen') === 'url'), 'nullable', 'url', 'max:2048'],
             // Audiencia
@@ -116,8 +117,8 @@ class EstadoController extends Controller
             'destinatarios' => ['exclude_if:todos_contactos,true', 'required', 'array', 'min:1', 'max:500'],
             'destinatarios.*' => ['regex:/^\d{8,15}$/'],
         ], [
-            'archivo.mimes' => 'Formato no permitido. Usa: ' . ($esMedia ? self::MIMES[$tipo] : '') . '.',
-            'archivo.max' => 'El archivo supera los ' . (self::MAX_KB / 1024) . ' MB.',
+            'archivo.mimes' => 'Formato no permitido. Usa: '.($esMedia ? self::MIMES[$tipo] : '').'.',
+            'archivo.max' => 'El archivo supera los '.(self::MAX_KB / 1024).' MB.',
             'destinatarios.*.regex' => 'Cada número debe tener solo dígitos, con código de país (8 a 15 dígitos).',
             'destinatarios.required' => 'Agrega al menos un número o elige "Todos mis contactos".',
             'instancia.exists' => 'Ese dispositivo no es tuyo o no existe.',

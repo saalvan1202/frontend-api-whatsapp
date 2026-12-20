@@ -19,7 +19,7 @@ class SuperAdminSeeder extends Seeder
         $admin = User::where('usuario', 'admin')->first();
 
         if (! $admin) {
-            $admin = new User();
+            $admin = new User;
             $admin->forceFill([
                 'name' => 'Super Admin',
                 'usuario' => 'admin',

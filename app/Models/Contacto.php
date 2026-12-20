@@ -9,9 +9,9 @@ class Contacto extends Model
 {
     protected $table = 'contactos';
 
-    protected $fillable = ['id_cuenta', 'jid', 'telefono', 'nombre', 'correo', 'ultimo_mensaje_en', 'nombre_editado_en'];
+    protected $fillable = ['id_cuenta', 'jid', 'telefono', 'nombre', 'correo', 'ultimo_mensaje_en', 'nombre_editado_en', 'recordatorios_baja_en'];
 
-    protected $casts = ['ultimo_mensaje_en' => 'datetime', 'nombre_editado_en' => 'datetime'];
+    protected $casts = ['ultimo_mensaje_en' => 'datetime', 'nombre_editado_en' => 'datetime', 'recordatorios_baja_en' => 'datetime'];
 
     public function casos(): HasMany
     {

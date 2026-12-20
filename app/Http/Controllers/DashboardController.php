@@ -33,7 +33,7 @@ class DashboardController extends Controller
 
     private function build(EvolutionApi $api, EstadisticasWhatsapp $estadisticas, int $userId): array
     {
-        $dispositivos = Dispositivos::where('id_usuario', $userId)->orderBy('created_at')->get();
+        $dispositivos = Dispositivos::whatsapp()->where('id_usuario', $userId)->orderBy('created_at')->get();
 
         $days = collect(range(self::DAYS - 1, 0))
             ->map(fn ($i) => Carbon::now(self::TZ)->subDays($i)->startOfDay())

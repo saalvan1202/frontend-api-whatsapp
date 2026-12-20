@@ -47,7 +47,7 @@ class UsuarioController extends Controller
 
         // Datos de las cuentas de esta página: equipo, dispositivos y mensajes enviados (histórico).
         $equipos = User::whereIn('id_cuenta', $ids)->with('rol:id,nombre')->orderBy('name')->get()->groupBy('id_cuenta');
-        $dispositivos = Dispositivos::whereIn('id_usuario', $ids)->get(['id_usuario', 'instancia', 'numero', 'nombre_perfil', 'estado_conexion'])->groupBy('id_usuario');
+        $dispositivos = Dispositivos::whatsapp()->whereIn('id_usuario', $ids)->get(['id_usuario', 'instancia', 'numero', 'nombre_perfil', 'estado_conexion'])->groupBy('id_usuario');
         $uso = DB::table('uso_whatsapp')
             ->whereIn('instancia', $dispositivos->flatten()->pluck('instancia'))
             ->groupBy('instancia')

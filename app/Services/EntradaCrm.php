@@ -42,7 +42,7 @@ class EntradaCrm
     public function alRecibir(Dispositivos $dispositivo, array $mensaje): void
     {
         $jid = (string) ($mensaje['jid'] ?? '');
-        if ($mensaje['deMi'] || $jid === '' || ! (str_ends_with($jid, '@lid') || str_ends_with($jid, '@s.whatsapp.net')) || $mensaje['tipo'] === 'reaccion') {
+        if ($mensaje['deMi'] || $jid === '' || ! AgenteIa::esChatDeCliente($jid) || $mensaje['tipo'] === 'reaccion') {
             return;
         }
 

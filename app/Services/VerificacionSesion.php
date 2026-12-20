@@ -17,7 +17,9 @@ use Illuminate\Support\Str;
 class VerificacionSesion
 {
     public const COOKIE = 'navegador_confiable';
+
     private const SESION = 'otp_verificado';
+
     private const ESPERA_REENVIO = 60; // segundos entre envíos
 
     public function activa(): bool
@@ -40,7 +42,7 @@ class VerificacionSesion
         }
 
         $valor = $request->cookie(self::COOKIE);
-        if (!$valor) {
+        if (! $valor) {
             return false;
         }
 
@@ -49,7 +51,7 @@ class VerificacionSesion
             ->where('expira_en', '>', now())
             ->first();
 
-        if (!$confiable) {
+        if (! $confiable) {
             return false;
         }
 
@@ -63,7 +65,7 @@ class VerificacionSesion
     {
         $request->session()->put(self::SESION, $user->id);
 
-        if (!$user->email_verified_at) {
+        if (! $user->email_verified_at) {
             $user->forceFill(['email_verified_at' => now()])->save();
         }
     }
@@ -106,7 +108,7 @@ class VerificacionSesion
         Cache::put($this->claveEspera($user), now()->timestamp + self::ESPERA_REENVIO, self::ESPERA_REENVIO);
 
         $destino
-            ? \Illuminate\Support\Facades\Notification::route("mail", $destino)->notify(new CodigoVerificacion($codigo, $minutos))
+            ? \Illuminate\Support\Facades\Notification::route('mail', $destino)->notify(new CodigoVerificacion($codigo, $minutos))
             : $user->notify(new CodigoVerificacion($codigo, $minutos));
 
         return 0;
@@ -118,23 +120,25 @@ class VerificacionSesion
     }
 
     /**
-     * @return string|null  null si el código es correcto; si no, el mensaje de error.
+     * @return string|null null si el código es correcto; si no, el mensaje de error.
      */
     public function verificar(User $user, string $codigo): ?string
     {
         $datos = Cache::get($this->clave($user));
-        if (!$datos) {
+        if (! $datos) {
             return 'El código venció. Pide uno nuevo.';
         }
 
         if ($datos['intentos'] >= (int) config('auth.otp.intentos', 5)) {
             Cache::forget($this->clave($user));
+
             return 'Demasiados intentos. Pide un código nuevo.';
         }
 
-        if (!Hash::check($codigo, $datos['hash'])) {
+        if (! Hash::check($codigo, $datos['hash'])) {
             $datos['intentos']++;
             Cache::put($this->clave($user), $datos, now()->addMinutes((int) config('auth.otp.minutos', 10)));
+
             return 'El código no es correcto.';
         }
 

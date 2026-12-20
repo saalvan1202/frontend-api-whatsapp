@@ -47,15 +47,22 @@ class ChatController extends Controller
 
         $apiOnline = true;
         try {
-            $remote = $this->api->instances();
+            $remote = $dispositivos->contains(fn ($d) => ! $d->esInstagram()) ? $this->api->instances() : collect();
         } catch (\Throwable $e) {
             $apiOnline = false;
             $remote = collect();
         }
 
         $lista = $dispositivos
-            ->filter(fn ($d) => $remote->has($d->instancia))
+            // Las cuentas de Instagram no están en la API de WhatsApp: sus datos son los nuestros.
+            ->filter(fn ($d) => $d->esInstagram() || $remote->has($d->instancia))
             ->map(function ($d) use ($remote) {
+                if ($d->esInstagram()) {
+                    return [
+                        'instancia' => $d->instancia, 'nombre' => $d->nombre_perfil, 'numero' => null, 'foto' => $d->foto,
+                        'estado' => $d->estado_conexion === 'open' ? 'open' : 'close', 'canal' => 'instagram',
+                    ];
+                }
                 $r = $remote->get($d->instancia);
 
                 return [
@@ -64,6 +71,7 @@ class ChatController extends Controller
                     'numero' => isset($r['ownerJid']) ? explode('@', $r['ownerJid'])[0] : $d->numero,
                     'foto' => $r['profilePicUrl'] ?? $d->foto,
                     'estado' => $r['connectionStatus'] ?? 'close',
+                    'canal' => 'whatsapp',
                 ];
             })->values();
 
@@ -78,7 +86,7 @@ class ChatController extends Controller
             // Que la instancia mande mensajes al webhook (se revisa como mucho una vez por hora).
             Cache::remember("chat:webhook:{$actual['instancia']}", 3600, fn () => $this->api->setWebhook($actual['instancia']) ?: null);
 
-            if ($user->tienePermiso('estados.ver')) {
+            if ($user->tienePermiso('estados.ver') && ($actual['canal'] ?? null) !== 'instagram') {
                 try {
                     $leerEstados = (bool) ($this->api->settings($actual['instancia'])['readStatus'] ?? false);
                 } catch (\Throwable $e) {

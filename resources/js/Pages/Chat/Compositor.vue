@@ -100,7 +100,7 @@
             <template v-if="!grabando">
                 <button type="button" class="boton" :class="{ 'text-vino': panel === 'emojis' }" title="Emojis" @click="alternar('emojis')"><Smile class="size-5" /></button>
                 <button type="button" class="boton" :class="{ 'text-vino': panel === 'adjuntos' }" title="Adjuntar" @click="alternar('adjuntos')"><Paperclip class="size-5" /></button>
-                <button type="button" class="boton" :class="{ 'text-vino': panel === 'stickers' }" title="Stickers" @click="abrirStickers"><Sticker class="size-5" /></button>
+                <button v-if="!esInstagram" type="button" class="boton" :class="{ 'text-vino': panel === 'stickers' }" title="Stickers" @click="abrirStickers"><Sticker class="size-5" /></button>
 
                 <textarea
                     ref="campo"
@@ -125,7 +125,7 @@
                     <SendHorizontal v-else class="size-5" />
                 </button>
                 <button
-                    v-else
+                    v-else-if="!esInstagram"
                     type="button"
                     class="flex size-10 shrink-0 items-center justify-center rounded-full bg-vino text-white shadow-cta transition hover:bg-vino-hover"
                     title="Grabar nota de voz"
@@ -245,7 +245,10 @@ const props = defineProps({
     citado: { type: Object, default: null },
     contactos: { type: Array, default: () => [] },
     enviando: { type: Boolean, default: false },
+    // Instagram solo permite texto, fotos, videos y archivos (sin stickers, notas de voz, ubicación, contacto ni encuestas).
+    canal: { type: String, default: 'whatsapp' },
 });
+const esInstagram = computed(() => props.canal === 'instagram');
 
 // enviar: (datos, vista) → datos para el backend; vista = mensaje provisional para mostrar al instante.
 const emit = defineEmits(['enviar', 'cancelarCita', 'error']);
@@ -334,13 +337,13 @@ const abrirModal = (nombre) => {
     modal.value = nombre;
 };
 
-const adjuntos = [
-    { texto: 'Fotos y videos', icono: ImageIcon, color: 'bg-sky-500', accion: () => inputMedia.value.click() },
-    { texto: 'Documento', icono: FileText, color: 'bg-violet-500', accion: () => inputDocumento.value.click() },
+const adjuntos = computed(() => [
+    { texto: 'Fotos y videos', icono: ImageIcon, color: 'bg-sky-500', accion: () => inputMedia.value.click(), ig: true },
+    { texto: 'Documento', icono: FileText, color: 'bg-violet-500', accion: () => inputDocumento.value.click(), ig: true },
     { texto: 'Ubicación', icono: MapPin, color: 'bg-emerald-500', accion: () => abrirModal('ubicacion') },
     { texto: 'Contacto', icono: Contact, color: 'bg-amber-500', accion: () => abrirModal('contacto') },
     { texto: 'Encuesta', icono: BarChart3, color: 'bg-rose-500', accion: () => abrirModal('encuesta') },
-];
+].filter((op) => !esInstagram.value || op.ig));
 
 // ───── Ubicación ─────
 

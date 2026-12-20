@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\CorreoEnviado;
 use App\Models\Dispositivos;
 use App\Models\User;
-use App\Services\EvolutionApi;
 use App\Services\EstadisticasWhatsapp;
+use App\Services\EvolutionApi;
 use App\Support\UsoWhatsapp;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
@@ -28,7 +28,7 @@ class PanelController extends Controller
         $hasta = now(UsoWhatsapp::ZONA)->startOfDay();
         $desde = $hasta->copy()->subDays($dias - 1);
 
-        $dispositivos = Dispositivos::query()->get(['id', 'id_usuario', 'instancia', 'numero', 'nombre_perfil', 'estado_conexion', 'created_at', 'vinculado_en']);
+        $dispositivos = Dispositivos::whatsapp()->get(['id', 'id_usuario', 'instancia', 'numero', 'nombre_perfil', 'estado_conexion', 'created_at', 'vinculado_en']);
 
         // Uso del periodo, solo desde que se vinculó cada número (el historial del celular no cuenta).
         $filas = EstadisticasWhatsapp::filas(EstadisticasWhatsapp::desdePorInstancia($dispositivos), $desde->toDateString(), $hasta->toDateString());
@@ -162,7 +162,7 @@ class PanelController extends Controller
         $dias = min(max((int) $request->input('dias', 30), 1), 30);
         $hasta = now(UsoWhatsapp::ZONA)->startOfDay();
         $fechas = collect(CarbonPeriod::create($hasta->copy()->subDays($dias - 1), $hasta))->map(fn ($d) => $d->copy())->all();
-        $vinculados = Dispositivos::whereNotNull('vinculado_en')->get(['instancia', 'vinculado_en']);
+        $vinculados = Dispositivos::whatsapp()->whereNotNull('vinculado_en')->get(['instancia', 'vinculado_en']);
         $desdeDia = EstadisticasWhatsapp::desdePorInstancia($vinculados);
         $instancias = array_keys($desdeDia);
 

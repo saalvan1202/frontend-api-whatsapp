@@ -4,7 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     /**
      * Dispositivos (instancias de WhatsApp) de cada usuario.
      * La tabla se creó a mano en la base local; en una base nueva (producción) se crea aquí.

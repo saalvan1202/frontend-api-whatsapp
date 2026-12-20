@@ -16,6 +16,7 @@ class ContactosWebhookTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+
     private Dispositivos $dispositivo;
 
     protected function setUp(): void

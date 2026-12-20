@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
-    ArrowRight, Bell, BellOff, BellRing, CheckCheck, Clock, Inbox, Loader2, MessageCircle, Share, Sparkles, Tag, UserCheck, UserPlus,
+    ArrowRight, Bell, BellOff, BellRing, Bot, CheckCheck, Clock, Inbox, Loader2, MessageCircle, Share, Sparkles, Tag, UserCheck, UserPlus,
 } from 'lucide-vue-next';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/Components/ui/dropdown-menu';
 import { hace } from '@/Pages/Crm/util';
@@ -23,7 +23,7 @@ onBeforeUnmount(soltarNotificaciones);
 
 const ICONOS = {
     caso_nuevo: Inbox, para_ti: UserCheck, derivar: Sparkles, derivado: ArrowRight, clasificado: Tag,
-    asignacion: UserPlus, chat: MessageCircle, pendiente: Clock, prueba: BellRing,
+    asignacion: UserPlus, chat: MessageCircle, pendiente: Clock, prueba: BellRing, agente: Bot,
 };
 const URGENTES = ['caso_nuevo', 'para_ti', 'derivar', 'pendiente', 'asignacion', 'chat'];
 

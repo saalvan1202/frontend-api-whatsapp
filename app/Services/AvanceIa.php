@@ -42,7 +42,7 @@ class AvanceIa
     {
         $jid = (string) ($mensaje['jid'] ?? '');
         $texto = trim((string) ($mensaje['texto'] ?? ''));
-        if ($texto === '' || ! (str_ends_with($jid, '@lid') || str_ends_with($jid, '@s.whatsapp.net')) || $mensaje['tipo'] === 'reaccion') {
+        if ($texto === '' || ! AgenteIa::esChatDeCliente($jid) || $mensaje['tipo'] === 'reaccion') {
             return;
         }
         // Los mensajes automáticos del CRM no se evalúan (evita que la IA reaccione a lo que mandó ella misma).
@@ -138,6 +138,12 @@ class AvanceIa
     {
         // Se marca antes de enviar: el webhook del envío puede llegar antes de que responda la API.
         Cache::put(self::claveAutomatico($instancia, $texto), true, now()->addMinutes(10));
+    }
+
+    /** ¿Este texto lo mandó una automatización del CRM? (el agente de IA no lo toma como respuesta de una persona). */
+    public static function esAutomatico(string $instancia, string $texto): bool
+    {
+        return Cache::has(self::claveAutomatico($instancia, $texto));
     }
 
     private static function claveAutomatico(string $instancia, string $texto): string

@@ -7,8 +7,8 @@ use App\Providers\RouteServiceProvider;
 use App\Services\VerificacionSesion;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 /**
@@ -16,15 +16,13 @@ use Inertia\Inertia;
  */
 class VerificacionSesionController extends Controller
 {
-    public function __construct(private VerificacionSesion $verificacion)
-    {
-    }
+    public function __construct(private VerificacionSesion $verificacion) {}
 
     public function mostrar(Request $request)
     {
         $user = $request->user();
 
-        if (!$this->verificacion->activa() || $this->verificacion->verificada($request, $user)) {
+        if (! $this->verificacion->activa() || $this->verificacion->verificada($request, $user)) {
             return redirect()->intended(RouteServiceProvider::HOME);
         }
 
@@ -43,7 +41,7 @@ class VerificacionSesionController extends Controller
 
         // Al entrar se envía un código, salvo que ya haya uno vigente.
         $error = null;
-        if (!$this->verificacion->hayCodigoVigente($user)) {
+        if (! $this->verificacion->hayCodigoVigente($user)) {
             $error = $this->enviar($user);
         }
 
@@ -120,6 +118,7 @@ class VerificacionSesionController extends Controller
             $espera = $this->verificacion->enviarCodigo($user, $destino);
         } catch (\Throwable $e) {
             Log::error('No se pudo enviar el código OTP', ['usuario' => $user->id, 'error' => $e->getMessage()]);
+
             return 'No se pudo enviar el correo. Intenta de nuevo en unos minutos o avisa al administrador.';
         }
 

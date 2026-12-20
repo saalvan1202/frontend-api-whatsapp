@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\AgenteController;
+use App\Http\Controllers\AgenteEventoController;
 use App\Http\Controllers\Auth\InvitacionController;
 use App\Http\Controllers\Auth\VerificacionSesionController;
 use App\Http\Controllers\ChatController;
@@ -11,9 +13,10 @@ use App\Http\Controllers\EmbudoController;
 use App\Http\Controllers\EstadoController;
 use App\Http\Controllers\IntegracionController;
 use App\Http\Controllers\NotificacionController;
-use App\Http\Controllers\ReunionController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReunionController;
 use App\Http\Controllers\RolController;
+use App\Http\Controllers\SuperAdmin\AgenteController as SuperAgenteController;
 use App\Http\Controllers\SuperAdmin\CanalController;
 use App\Http\Controllers\SuperAdmin\PanelController;
 use App\Http\Controllers\SuperAdmin\UsuarioController as SuperUsuarioController;
@@ -90,6 +93,28 @@ Route::middleware(['auth', 'verified', 'admin'])->group(function () {
     Route::get('/integraciones/google/conectar', [IntegracionController::class, 'conectarGoogle'])->middleware('throttle:10,1')->name('integraciones.google.conectar');
     Route::get('/integraciones/google/callback', [IntegracionController::class, 'callbackGoogle'])->middleware('throttle:10,1')->name('integraciones.google.callback');
     Route::delete('/integraciones/google', [IntegracionController::class, 'desconectarGoogle'])->name('integraciones.google.desconectar');
+    Route::get('/integraciones/instagram/conectar', [IntegracionController::class, 'conectarInstagram'])->middleware('throttle:10,1')->name('integraciones.instagram.conectar');
+    Route::get('/integraciones/instagram/callback', [IntegracionController::class, 'callbackInstagram'])->middleware('throttle:10,1')->name('integraciones.instagram.callback');
+    Route::delete('/integraciones/instagram/{instancia}', [IntegracionController::class, 'desconectarInstagram'])->name('integraciones.instagram.desconectar');
+
+    // Agentes de IA que la plataforma le asignó a la cuenta: los personaliza la empresa.
+    Route::get('/agentes', [AgenteController::class, 'index'])->name('agentes');
+    Route::get('/agentes/{agente}', [AgenteController::class, 'show'])->name('agentes.show');
+    Route::patch('/agentes/{agente}', [AgenteController::class, 'update'])->name('agentes.update');
+    Route::patch('/agentes/{agente}/activo', [AgenteController::class, 'activar'])->name('agentes.activar');
+    Route::post('/agentes/{agente}/documentos', [AgenteController::class, 'subirDocumento'])->middleware('throttle:20,1')->name('agentes.documentos.store');
+    Route::delete('/agentes/{agente}/documentos/{documento}', [AgenteController::class, 'eliminarDocumento'])->name('agentes.documentos.destroy');
+    Route::post('/agentes/{agente}/probar', [AgenteController::class, 'probar'])->middleware('throttle:20,1')->name('agentes.probar');
+    // Eventos del agente (capacidad "eventos"): inscritos, Excel y recordatorios.
+    Route::post('/agentes/{agente}/eventos', [AgenteEventoController::class, 'store'])->name('agentes.eventos.store');
+    Route::patch('/agentes/{agente}/eventos/{evento}', [AgenteEventoController::class, 'update'])->name('agentes.eventos.update');
+    Route::delete('/agentes/{agente}/eventos/{evento}', [AgenteEventoController::class, 'destroy'])->name('agentes.eventos.destroy');
+    Route::get('/agentes/{agente}/eventos/{evento}/inscritos', [AgenteEventoController::class, 'inscritos'])->name('agentes.eventos.inscritos');
+    Route::post('/agentes/{agente}/eventos/{evento}/inscritos', [AgenteEventoController::class, 'inscribir'])->name('agentes.eventos.inscribir');
+    Route::delete('/agentes/{agente}/inscripciones/{inscripcion}', [AgenteEventoController::class, 'quitarInscripcion'])->name('agentes.inscripciones.destroy');
+    Route::get('/agentes/{agente}/inscripciones/excel', [AgenteEventoController::class, 'excel'])->name('agentes.inscripciones.excel');
+    Route::post('/agentes/{agente}/recordatorios', [AgenteEventoController::class, 'programar'])->name('agentes.recordatorios.store');
+    Route::delete('/agentes/{agente}/recordatorios/{recordatorio}', [AgenteEventoController::class, 'cancelarRecordatorio'])->name('agentes.recordatorios.destroy');
 
     Route::get('/api-docs', function () {
         return Inertia::render('ApiDocs', [
@@ -133,6 +158,14 @@ Route::middleware(['auth', 'verified', 'superadmin'])->prefix('super')->name('su
     Route::get('/waba/{cuenta}/plantillas', [WabaController::class, 'plantillas'])->name('waba.plantillas');
     Route::post('/waba/{cuenta}/plantillas', [WabaController::class, 'crearPlantilla'])->middleware('throttle:20,1')->name('waba.plantillas.store');
     Route::delete('/waba/{cuenta}/plantillas', [WabaController::class, 'eliminarPlantilla'])->name('waba.plantillas.destroy');
+
+    Route::get('/agentes', [SuperAgenteController::class, 'index'])->name('agentes');
+    Route::post('/agentes', [SuperAgenteController::class, 'store'])->name('agentes.store');
+    Route::patch('/agentes/{agente}', [SuperAgenteController::class, 'update'])->name('agentes.update');
+    Route::delete('/agentes/{agente}', [SuperAgenteController::class, 'destroy'])->name('agentes.destroy');
+    Route::post('/agentes-asignados', [SuperAgenteController::class, 'asignar'])->name('agentes.asignar');
+    Route::patch('/agentes-asignados/{asignacion}', [SuperAgenteController::class, 'habilitar'])->name('agentes.habilitar');
+    Route::delete('/agentes-asignados/{asignacion}', [SuperAgenteController::class, 'quitar'])->name('agentes.quitar');
 });
 
 // ───── CRM: admin y colaboradores con permiso (cada acción revisa crm.ver / crm.gestionar / embudos.configurar) ─────
@@ -227,4 +260,4 @@ Route::middleware('auth')->group(function () {
 // Health check de Railway (railway.json → healthcheckPath): responde 200 si la app arranca.
 Route::get('/up', fn () => response('ok', 200))->name('up');
 
-require __DIR__ . '/auth.php';
+require __DIR__.'/auth.php';

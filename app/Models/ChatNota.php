@@ -23,7 +23,7 @@ class ChatNota extends Model
     public function resumen(): array
     {
         return [
-            'id' => 'nota-' . $this->id,
+            'id' => 'nota-'.$this->id,
             'jid' => $this->jid,
             'tipo' => 'nota',
             'evento' => $this->tipo,
