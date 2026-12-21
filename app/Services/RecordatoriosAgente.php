@@ -154,8 +154,8 @@ class RecordatoriosAgente
 
             return;
         }
-        // Si el evento ya empezó, ya no tiene sentido recordarlo.
-        if (! $evento->inicio($fecha)->gt($ahora)) {
+        // Ya empezó, se desactivó o se movió a otro día: no tiene sentido recordarlo.
+        if (! $evento->activo || ! $evento->ocurreEl($fecha) || ! $evento->inicio($fecha)->gt($ahora)) {
             $r->update(['estado' => 'vencido']);
 
             return;

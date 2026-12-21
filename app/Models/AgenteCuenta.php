@@ -63,6 +63,44 @@ class AgenteCuenta extends Model
         return $this->hasMany(AgenteRecordatorio::class, 'id_agente_cuenta');
     }
 
+    public function cambios(): HasMany
+    {
+        return $this->hasMany(AgenteCambio::class, 'id_agente_cuenta');
+    }
+
+    /**
+     * Campos de datos que llena la empresa: los de la plantilla y "Ofertas y promociones" (_ofertas), que se agrega
+     * solo si la plantilla no trae ya un campo de ofertas.
+     *
+     * @return array<int, array{clave: string, etiqueta: string, tipo: string, ayuda: string, requerido: bool}>
+     */
+    public function campos(): array
+    {
+        $campos = array_values($this->agente?->campos ?? []);
+        $trae = collect($campos)->contains(fn ($c) => preg_match('/ofert|promo/i', $c['etiqueta'].' '.$c['clave']));
+        if (! $trae || trim((string) ($this->datos['_ofertas'] ?? '')) !== '') {
+            $campos[] = [
+                'clave' => '_ofertas', 'etiqueta' => 'Ofertas y promociones', 'tipo' => 'largo',
+                'ayuda' => 'Ej: 2x1 en matrícula hasta el 31 de enero.', 'requerido' => false,
+            ];
+        }
+
+        return $campos;
+    }
+
+    /** Lo que un administrador del bot puede cambiar por WhatsApp: el nombre del negocio y los campos(). */
+    public function camposEditables(): array
+    {
+        return collect([['clave' => '_negocio', 'etiqueta' => 'Nombre del negocio'], ...$this->campos()])
+            ->map(fn ($c) => ['clave' => $c['clave'], 'etiqueta' => $c['etiqueta'], 'requerido' => (bool) ($c['requerido'] ?? false)])
+            ->all();
+    }
+
+    public function campoEditable(string $clave): ?array
+    {
+        return collect($this->camposEditables())->firstWhere('clave', $clave);
+    }
+
     /** La plantilla habilita esta capacidad (eventos | admin). */
     public function puede(string $capacidad): bool
     {

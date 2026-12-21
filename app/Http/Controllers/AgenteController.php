@@ -72,7 +72,7 @@ class AgenteController extends Controller
                 'nombre' => $agente->nombre,
                 'plantilla' => $agente->agente?->nombre,
                 'descripcion' => $agente->agente?->descripcion,
-                'campos' => $agente->agente?->campos ?? [],
+                'campos' => $agente->campos(),
                 'tono' => $agente->tono,
                 'tono_detalle' => $agente->tono_detalle,
                 'datos' => (object) ($agente->datos ?? []),
@@ -103,6 +103,8 @@ class AgenteController extends Controller
             'recordatorios' => $agente->puede('eventos') ? $agente->recordatorios()->with('evento:id,nombre')
                 ->where(fn ($q) => $q->whereIn('estado', ['pendiente', 'enviando'])->orWhere('enviar_en', '>=', now()->subDays(7)))
                 ->orderByDesc('enviar_en')->limit(30)->get()->map->resumen() : [],
+            // Lo que los administradores del bot cambiaron por WhatsApp.
+            'cambios' => $agente->cambios()->latest('id')->limit(20)->get()->map->resumen(),
             'textoRecordatorio' => AgenteEvento::TEXTO_RECORDATORIO,
             'documentos' => $agente->documentos->map->resumen(),
             'dispositivos' => $this->dispositivos($cuenta)->map(fn ($d) => $d + ['ocupadoPor' => $ocupados[$d['instancia']] ?? null])->values(),
@@ -150,8 +152,8 @@ class AgenteController extends Controller
             throw ValidationException::withMessages(['tono_detalle' => 'Describe cómo quieres que hable tu agente.']);
         }
 
-        // Solo los campos de la plantilla (y el nombre del negocio).
-        $claves = collect($agente->agente?->campos ?? [])->pluck('clave')->push('_negocio')->all();
+        // Solo los campos de la plantilla, las ofertas y el nombre del negocio.
+        $claves = array_column($agente->camposEditables(), 'clave');
         $data['datos'] = collect($data['datos'] ?? [])->only($claves)->map(fn ($v) => trim((string) $v))->filter()->all();
 
         $data['instancias'] = $this->validarInstancias($agente, $data['instancias'] ?? []);

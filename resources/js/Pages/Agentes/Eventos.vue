@@ -38,9 +38,11 @@ const hoyLima = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Americ
 
 // ── Evento (crear / editar) ──
 const modalEvento = ref(false);
+// Se repite cada semana (días) o es de una sola fecha.
+const unaVez = ref(false);
 const editando = ref(null);
 const form = useForm({
-    nombre: '', descripcion: '', dias: [1, 2, 3, 4, 5, 6], hora: '09:00', duracion_minutos: 60, cupo: null, promocionar: true, activo: true,
+    nombre: '', descripcion: '', dias: [1, 2, 3, 4, 5, 6], fecha: '', hora: '09:00', duracion_minutos: 60, cupo: null, promocionar: true, activo: true,
     recordatorio: { activo: false, minutos_antes: 60, destinatarios: 'ambos', texto: '' },
 });
 
@@ -50,6 +52,8 @@ const abrirEvento = (e = null) => {
     form.nombre = e?.nombre || '';
     form.descripcion = e?.descripcion || '';
     form.dias = e ? [...e.dias] : [1, 2, 3, 4, 5, 6];
+    form.fecha = e?.fecha || '';
+    unaVez.value = !!e?.fecha;
     form.hora = e?.hora || '09:00';
     form.duracion_minutos = e?.duracion_minutos || 60;
     form.cupo = e?.cupo ?? null;
@@ -64,7 +68,7 @@ const alternarDia = (d) => {
 };
 const guardarEvento = () => {
     const opciones = { preserveScroll: true, onSuccess: () => { modalEvento.value = false; } };
-    const datos = (d) => ({ ...d, cupo: d.cupo || null });
+    const datos = (d) => ({ ...d, cupo: d.cupo || null, fecha: unaVez.value ? d.fecha : null, dias: unaVez.value ? null : d.dias });
     editando.value
         ? form.transform(datos).patch(route('agentes.eventos.update', [props.agente.id, editando.value.id]), opciones)
         : form.transform(datos).post(route('agentes.eventos.store', props.agente.id), opciones);
@@ -302,8 +306,12 @@ onBeforeUnmount(() => clearInterval(sondeo));
                 <InputError :message="form.errors.hora || form.errors.duracion_minutos || form.errors.cupo" />
 
                 <div>
-                    <InputLabel value="Días" />
-                    <div class="mt-1.5 flex flex-wrap gap-1.5">
+                    <InputLabel value="¿Cuándo es?" />
+                    <div class="mt-1.5 flex w-fit rounded-full bg-surface p-0.5 text-sm">
+                        <button v-for="o in [[false, 'Cada semana'], [true, 'Una sola fecha']]" :key="o[1]" type="button" class="rounded-full px-3 py-1 transition" :class="unaVez === o[0] ? 'bg-vino text-vino-fg' : 'text-ink/60'" @click="unaVez = o[0]">{{ o[1] }}</button>
+                    </div>
+                    <input v-if="unaVez" v-model="form.fecha" type="date" required :class="campoClase" class="mt-2 max-w-xs" />
+                    <div v-else class="mt-2 flex flex-wrap gap-1.5">
                         <button
                             v-for="d in DIAS"
                             :key="d[0]"
@@ -313,7 +321,7 @@ onBeforeUnmount(() => clearInterval(sondeo));
                             @click="alternarDia(d[0])"
                         >{{ d[1] }}</button>
                     </div>
-                    <InputError class="mt-1" :message="form.errors.dias" />
+                    <InputError class="mt-1" :message="form.errors.dias || form.errors.fecha" />
                 </div>
 
                 <div>

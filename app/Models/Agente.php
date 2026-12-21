@@ -18,7 +18,7 @@ class Agente extends Model
 
     public const CAPACIDADES = [
         'eventos' => ['Eventos e inscripciones', 'La empresa crea eventos (p. ej. una clase diaria), el bot los promociona, inscribe a los clientes y se envían recordatorios.'],
-        'admin' => ['Modo administrador por WhatsApp', 'Números que la empresa elija pueden consultar inscritos y programar recordatorios escribiéndole al bot.'],
+        'admin' => ['Modo administrador por WhatsApp', 'Números que la empresa elija pueden cambiar los datos del negocio y las ofertas, crear y editar eventos, consultar inscritos y programar recordatorios escribiéndole al bot.'],
     ];
 
     protected $fillable = ['nombre', 'descripcion', 'instrucciones', 'campos', 'capacidades', 'activo'];

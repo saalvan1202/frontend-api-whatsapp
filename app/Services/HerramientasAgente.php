@@ -16,9 +16,11 @@ use Illuminate\Support\Facades\Cache;
  *  - Cliente: inscribir, cancelar_inscripcion, baja_recordatorios.
  *  - Administrador del bot (números de agentes_cuenta.admins): además consultar_inscritos, consultar_habituales,
  *    listar_recordatorios, programar_recordatorio, cancelar_recordatorio, configurar_automatico, inscribir a otros.
- *    Lo que envía mensajes a mucha gente (programar, configurar) queda pendiente hasta que el admin responde "sí".
+ *    Con cualquier agente que tenga la capacidad "admin", también cambia datos y ofertas (actualizar_dato) y, si hay
+ *    eventos, los crea y edita (GestionAgente). Lo que cambia algo o envía mensajes a mucha gente (programar,
+ *    configurar, GestionAgente::TIPOS) queda pendiente hasta que el admin responde "sí".
  *
- * $ctx: {contacto: ?Contacto, admin: bool, simular: bool, clave: string (de la confirmación pendiente), usuario: ?int}
+ * $ctx: {contacto: ?Contacto, nombre: ?string, admin: bool, simular: bool, clave: string (de la confirmación pendiente), usuario: ?int}
  */
 class HerramientasAgente
 {
@@ -26,26 +28,41 @@ class HerramientasAgente
 
     private const ADMIN = [
         'inscribir', 'cancelar_inscripcion', 'consultar_inscritos', 'consultar_habituales', 'listar_recordatorios',
-        'programar_recordatorio', 'cancelar_recordatorio', 'configurar_automatico',
+        'programar_recordatorio', 'cancelar_recordatorio', 'configurar_automatico', 'crear_evento', 'editar_evento',
     ];
 
     private const CONFIRMAR_TTL = 15;
 
-    public function __construct(private EventosAgente $eventos, private RecordatoriosAgente $recordatorios) {}
+    /** Acciones de este turno que esperan el "sí" del administrador. */
+    private array $pendientes = [];
+
+    public function __construct(private EventosAgente $eventos, private RecordatoriosAgente $recordatorios, private GestionAgente $gestion) {}
+
+    /** Acciones que puede pedir quien escribe, según las capacidades de la plantilla. */
+    private function permitidas(AgenteCuenta $agente, bool $admin): array
+    {
+        return [
+            ...($admin && $agente->puede('admin') ? ['actualizar_dato'] : []),
+            ...($agente->puede('eventos') ? ($admin ? self::ADMIN : self::CLIENTE) : []),
+        ];
+    }
 
     /** Esquema de "acciones" para Gemini, o null si el agente no tiene herramientas. */
     public function esquema(AgenteCuenta $agente, bool $admin): ?array
     {
-        if (! $agente->puede('eventos')) {
+        $tipos = $this->permitidas($agente, $admin);
+        if (! $tipos) {
             return null;
         }
 
-        return [
-            'type' => 'ARRAY',
-            'items' => [
+        // Los cambios del administrador llevan su propio esquema; las demás acciones comparten uno.
+        $formas = array_values(array_intersect_key($this->esquemasGestion($agente), array_flip($tipos)));
+        $comunes = array_values(array_diff($tipos, GestionAgente::TIPOS));
+        if ($comunes) {
+            $formas[] = [
                 'type' => 'OBJECT',
                 'properties' => [
-                    'tipo' => ['type' => 'STRING', 'enum' => $admin ? self::ADMIN : self::CLIENTE],
+                    'tipo' => ['type' => 'STRING', 'enum' => $comunes],
                     'evento_id' => ['type' => 'INTEGER'],
                     'fecha' => ['type' => 'STRING', 'description' => 'Fecha del evento, AAAA-MM-DD'],
                     'nombre' => ['type' => 'STRING'],
@@ -58,15 +75,51 @@ class HerramientasAgente
                     'recordatorio_id' => ['type' => 'INTEGER'],
                 ],
                 'required' => ['tipo'],
-            ],
+            ];
+        }
+
+        return ['type' => 'ARRAY', 'items' => count($formas) === 1 ? $formas[0] : ['anyOf' => $formas]];
+    }
+
+    /**
+     * Esquema de cada cambio del administrador. Todos los campos son obligatorios pero admiten null: con campos
+     * opcionales la IA los omite (creaba eventos sin días ni hora).
+     */
+    private function esquemasGestion(AgenteCuenta $agente): array
+    {
+        $evento = [
+            'nombre' => ['type' => 'STRING', 'nullable' => true],
+            'dias' => ['type' => 'ARRAY', 'nullable' => true, 'items' => ['type' => 'INTEGER'], 'description' => 'Si se repite cada semana: 1 = lunes … 7 = domingo'],
+            'fecha' => ['type' => 'STRING', 'nullable' => true, 'description' => 'Si es una sola vez: AAAA-MM-DD'],
+            'hora' => ['type' => 'STRING', 'nullable' => true, 'description' => 'HH:MM en 24 horas'],
+            'duracion_minutos' => ['type' => 'INTEGER', 'nullable' => true],
+            'cupo' => ['type' => 'INTEGER', 'nullable' => true, 'description' => '0 = quitar el límite'],
+            'descripcion' => ['type' => 'STRING', 'nullable' => true],
+            'promocionar' => ['type' => 'BOOLEAN', 'nullable' => true],
+        ];
+        $forma = fn (string $tipo, array $campos) => [
+            'type' => 'OBJECT',
+            'properties' => $campos = ['tipo' => ['type' => 'STRING', 'enum' => [$tipo]], ...$campos],
+            'required' => array_keys($campos),
+            'propertyOrdering' => array_keys($campos),
+        ];
+
+        return [
+            'actualizar_dato' => $forma('actualizar_dato', [
+                'clave' => ['type' => 'STRING', 'enum' => array_column($agente->camposEditables(), 'clave')],
+                'valor' => ['type' => 'STRING', 'description' => 'Texto completo nuevo del dato'],
+            ]),
+            'crear_evento' => $forma('crear_evento', $evento),
+            'editar_evento' => $forma('editar_evento', ['evento_id' => ['type' => 'INTEGER'], ...$evento, 'activo' => ['type' => 'BOOLEAN', 'nullable' => true]]),
         ];
     }
 
     /** Instrucciones de uso de las acciones para el prompt. */
     public function instrucciones(AgenteCuenta $agente, bool $admin): string
     {
+        $datos = $admin && $agente->puede('admin') ? $this->instruccionesDatos($agente) : '';
         if (! $agente->puede('eventos')) {
-            return '';
+            return $datos;
         }
 
         $cliente = <<<'TXT'
@@ -82,8 +135,18 @@ TXT;
             return $cliente;
         }
 
-        return <<<'TXT'
-ACCIONES DE ADMINISTRADOR (en "acciones"; puedes pedir varias):
+        return $datos.<<<'TXT'
+
+
+ACCIONES DE EVENTOS (solo para el administrador, en "acciones"; puedes pedir varias):
+- crear_evento {nombre, hora, dias o fecha, duracion_minutos, cupo, descripcion, promocionar}: si se repite cada semana
+  usa dias (1 = lunes … 7 = domingo); si es una sola vez usa fecha (AAAA-MM-DD) y no pongas dias. Imprescindibles: nombre,
+  hora y días o fecha. Lo que no dijo va en null (por defecto 60 min, sin límite de cupos): no se lo preguntes.
+- editar_evento {evento_id, lo que cambia y null en lo demás}: también activo = false para desactivarlo o suspenderlo y activo = true
+  para volver a activarlo; cupo = 0 quita el límite. El cambio vale para todas
+  las fechas del evento: no preguntes desde cuándo ni para qué fecha, pide la acción de una vez. Si pide cambiar solo un
+  día suelto, dile que eso no se puede. No se pueden borrar eventos por aquí: ofrece desactivarlo (se borra
+  en el panel de Hilead).
 - consultar_inscritos {evento_id, fecha}: lista de inscritos de esa fecha.
 - consultar_habituales {evento_id}: quiénes vienen seguido (últimos 30 días).
 - listar_recordatorios {}: recordatorios programados.
@@ -93,9 +156,27 @@ ACCIONES DE ADMINISTRADOR (en "acciones"; puedes pedir varias):
 - cancelar_recordatorio {recordatorio_id}.
 - configurar_automatico {evento_id, activo, minutos_antes, destinatarios, texto}: recordatorio automático antes de cada fecha.
 - inscribir {evento_id, fecha, nombre, telefono} / cancelar_inscripcion {evento_id, fecha, telefono}: por otra persona.
-Programar y configurar quedan pendientes: el sistema le pedirá al administrador que confirme con "sí".
+Programar, configurar, crear y editar quedan pendientes: el sistema le pedirá al administrador que confirme con "sí".
 Si falta un dato imprescindible (qué evento, qué día, a qué hora), pregúntalo en vez de suponer.
 Responde con los datos reales del RESULTADO DE LAS ACCIONES; las listas, con guiones (nombre y teléfono).
+TXT;
+    }
+
+    private function instruccionesDatos(AgenteCuenta $agente): string
+    {
+        $campos = collect($agente->camposEditables())->map(fn ($c) => "{$c['clave']} = {$c['etiqueta']}"
+            .(trim((string) ($agente->datos[$c['clave']] ?? '')) === '' ? ' (vacío)' : ''))->implode('; ');
+
+        return <<<TXT
+CAMBIAR DATOS DEL NEGOCIO (solo para el administrador, en "acciones"):
+- actualizar_dato {clave, valor}: cuando pide cambiar, agregar o quitar información del negocio (dirección, horario,
+  precios, ofertas…). Claves: {$campos}.
+  valor reemplaza todo el dato: escribe el texto COMPLETO como debe quedar. Parte del valor actual (en DATOS DEL NEGOCIO),
+  cambia solo lo que pidió y copia el resto igual, con sus saltos de línea. Para vaciar un dato, valor = "".
+  No agregues nada que el administrador no haya dicho. Si no está claro qué dato o qué valor, pregúntalo.
+- El cambio no se guarda hasta que confirme con "sí" (el sistema se lo pide). Nunca digas que algo quedó cambiado,
+  guardado o creado si no pediste la acción. Si pide cambiar algo que no está en estas claves (indicaciones, tono,
+  documentos), dile que eso se cambia en el panel de Hilead.
 TXT;
     }
 
@@ -106,8 +187,9 @@ TXT;
      */
     public function ejecutar(AgenteCuenta $agente, array $acciones, array $ctx): array
     {
-        $permitidas = $ctx['admin'] ? self::ADMIN : self::CLIENTE;
+        $permitidas = $this->permitidas($agente, (bool) $ctx['admin']);
         $resultados = [];
+        $this->pendientes = [];
 
         foreach (array_slice($acciones, 0, 5) as $a) {
             $tipo = (string) ($a['tipo'] ?? '');
@@ -122,6 +204,9 @@ TXT;
                 $resultados[] = "{$tipo}: error ({$e->getMessage()}).";
             }
         }
+        if ($this->pendientes) {
+            Cache::put($ctx['clave'], ['lista' => array_values($this->pendientes)], now()->addMinutes(self::CONFIRMAR_TTL));
+        }
 
         return $resultados;
     }
@@ -132,6 +217,16 @@ TXT;
         /** @var ?Contacto $contacto */
         $contacto = $ctx['contacto'] ?? null;
 
+        if (in_array($tipo, GestionAgente::TIPOS, true)) {
+            $cambio = $this->gestion->preparar($agente, $tipo, $a);
+            if (isset($cambio['error'])) {
+                return $cambio['error'];
+            }
+            // Dos cambios del mismo dato o evento en un turno: vale el último.
+            $this->pendientes[$cambio['llave']] = ['accion' => $cambio, 'resumen' => $cambio['texto']];
+
+            return "PENDIENTE DE CONFIRMACIÓN: {$cambio['texto']}";
+        }
         if ($tipo === 'baja_recordatorios') {
             if ($contacto && ! $simular) {
                 $contacto->update(['recordatorios_baja_en' => now()]);
@@ -236,9 +331,19 @@ TXT;
             $resumen .= " Mensaje: «{$texto}».";
         }
 
-        Cache::put($ctx['clave'], ['accion' => $accion, 'resumen' => $resumen], now()->addMinutes(self::CONFIRMAR_TTL));
+        $this->pendientes[] = ['accion' => $accion, 'resumen' => $resumen];
 
         return "PENDIENTE DE CONFIRMACIÓN: {$resumen} Pide al administrador que responda «sí» para confirmar o «no» para cancelar.";
+    }
+
+    /** Pregunta de confirmación escrita por el sistema, si en este turno se pidió cambiar datos o eventos. */
+    public function textoPorConfirmar(array $ctx): ?string
+    {
+        if (! collect($this->pendientes)->contains(fn ($p) => in_array($p['accion']['tipo'], GestionAgente::TIPOS, true))) {
+            return null;
+        }
+
+        return "Voy a hacer este cambio:\n\n".implode("\n\n", array_column($this->pendientes, 'resumen'))."\n\n¿Confirmas? Responde *sí* o *no*.";
     }
 
     /**
@@ -255,18 +360,40 @@ TXT;
         $t = trim(mb_strtolower(preg_replace('/[^\p{L}\s]/u', '', $texto)));
         $si = (bool) preg_match('/^(si|sí|sii+|confirmo|confirmar|dale|ok|okey|de acuerdo|hazlo|correcto)\b/u', $t);
         $no = (bool) preg_match('/^(no|cancela|cancelar|mejor no|olvidalo|olvídalo)\b/u', $t);
+        // "Sí, pero a las 8" no es una confirmación: es otro pedido.
+        $si = $si && ! preg_match('/\b(pero|mejor|excepto|menos|espera|cambia)\b/u', $t);
+        // Se resuelve o se descarta: si habla de otra cosa, un "ok" posterior no debe aplicar un cambio viejo.
+        Cache::forget($ctx['clave']);
         if (! $si && ! $no) {
             return null;
         }
-        Cache::forget($ctx['clave']);
         if ($no) {
             return ['Listo, no hice nada.'];
         }
 
+        $mensajes = [];
+        foreach ($pendiente['lista'] ?? [$pendiente] as $p) {
+            $mensajes[] = in_array($p['accion']['tipo'], GestionAgente::TIPOS, true)
+                ? $this->gestion->aplicar($agente, $p['accion'], self::autor($ctx), (bool) ($ctx['simular'] ?? false))
+                : $this->confirmarRecordatorio($agente, $ctx, $p);
+        }
+
+        return [implode("\n", $mensajes)];
+    }
+
+    private static function autor(array $ctx): ?string
+    {
+        $telefono = $ctx['contacto']?->telefono;
+
+        return trim(($ctx['nombre'] ?? '').($telefono ? " (+{$telefono})" : '')) ?: null;
+    }
+
+    private function confirmarRecordatorio(AgenteCuenta $agente, array $ctx, array $pendiente): string
+    {
         $a = $pendiente['accion'];
         $evento = $agente->eventos()->find($a['evento_id']);
         if (! $evento) {
-            return ['No encontré el evento, no se pudo hacer.'];
+            return 'No encontré el evento, no se pudo hacer.';
         }
         $simular = (bool) ($ctx['simular'] ?? false);
 
@@ -278,7 +405,7 @@ TXT;
                 ]]);
             }
 
-            return [($simular ? '(Prueba: no se guardó) ' : '').'✅ Hecho. '.$pendiente['resumen']];
+            return ($simular ? '(Prueba: no se guardó) ' : '').'✅ Hecho. '.$pendiente['resumen'];
         }
 
         $r = $this->recordatorios->programar(
@@ -286,6 +413,6 @@ TXT;
             $a['texto'], $a['destinatarios'], 'admin', $ctx['usuario'] ?? null, $simular,
         );
 
-        return [$r['ok'] ? '✅ '.$r['mensaje'] : 'No se pudo programar: '.$r['mensaje']];
+        return $r['ok'] ? '✅ '.$r['mensaje'] : 'No se pudo programar: '.$r['mensaje'];
     }
 }
