@@ -12,6 +12,7 @@ import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
+import Estadisticas from './Estadisticas.vue';
 import Eventos from './Eventos.vue';
 import Registro from './Registro.vue';
 import { Switch } from '@/Components/ui/switch';
@@ -35,6 +36,7 @@ const puedeAdmin = computed(() => (props.agente.capacidades || []).includes('adm
 const pestanas = computed(() => [
     ['configuracion', 'Configuración'],
     ...(puedeEventos.value ? [['eventos', 'Eventos y recordatorios']] : []),
+    ['estadisticas', 'Estadísticas'],
     ['registro', 'Registro'],
 ]);
 const pedida = new URLSearchParams(window.location.search).get('pestana');
@@ -240,6 +242,7 @@ onBeforeUnmount(() => clearTimeout(temporizador));
             <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
                 <!-- ═════ Configuración ═════ -->
                 <Eventos v-if="pestana === 'eventos'" :agente="agente" :eventos="eventos" :recordatorios="recordatorios" :texto-recordatorio="textoRecordatorio" />
+                <Estadisticas v-if="pestana === 'estadisticas'" :agente="agente" />
                 <Registro v-if="pestana === 'registro'" :agente="agente" />
                 <form v-show="pestana === 'configuracion'" class="space-y-5" @submit.prevent="guardar">
                     <!-- Identidad -->

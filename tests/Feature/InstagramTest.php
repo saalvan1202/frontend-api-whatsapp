@@ -39,6 +39,7 @@ class InstagramTest extends TestCase
         config([
             'services.instagram.client_id' => 'app-id',
             'services.instagram.client_secret' => 'secreto-app',
+            'services.instagram.config_id' => null, // inicio de sesión de Instagram (apps antiguas)
             'services.instagram.verify_token' => 'verificar-123',
             'services.gemini.key' => 'clave-prueba',
         ]);

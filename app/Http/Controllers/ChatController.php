@@ -18,6 +18,7 @@ use App\Support\ChatEquipo;
 use App\Support\ChatEventos;
 use App\Support\ChatMensaje;
 use App\Support\Contactos;
+use App\Support\MensajesIa;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -338,7 +339,7 @@ class ChatController extends Controller
         }
 
         return response()->json([
-            'mensajes' => $mensajes,
+            'mensajes' => MensajesIa::marcar($instancia, $mensajes),
             'pagina' => $pagina,
             'paginas' => $res['pages'],
         ] + $extra);

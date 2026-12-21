@@ -168,6 +168,7 @@
 
                 <!-- Hora y estado de entrega -->
                 <div class="mt-0.5 flex items-center justify-end gap-1 text-[10px]" :class="m.deMi ? 'text-white/70' : 'text-ink/45'">
+                    <span v-if="m.ia" class="flex items-center gap-1" :title="`Lo escribió el agente «${m.ia}»`"><Bot class="size-3" /> Respondido por IA ·</span>
                     <span>{{ horaMensaje(m.hora) }}</span>
                     <template v-if="m.deMi">
                         <Clock v-if="m.estado === 'pendiente'" class="size-3" />
@@ -192,7 +193,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import {
-    AlertCircle, BarChart3, BookmarkPlus, Check, CheckCheck, Clock, Download, FileText, MapPin, Mic, Reply, UserRound,
+    AlertCircle, BarChart3, BookmarkPlus, Bot, Check, CheckCheck, Clock, Download, FileText, MapPin, Mic, Reply, UserRound,
 } from 'lucide-vue-next';
 import { EMOJIS_REACCION, formatoWhatsapp, horaMensaje, tamanoArchivo } from './util';
 

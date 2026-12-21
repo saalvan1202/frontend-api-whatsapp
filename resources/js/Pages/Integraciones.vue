@@ -156,7 +156,7 @@ const pasada = (r) => new Date(r.fin) < new Date();
                         <div class="min-w-0 flex-1">
                             <p class="truncate text-sm font-medium text-ink">@{{ c.usuario }}</p>
                             <p class="text-xs text-ink/55">
-                                <template v-if="c.conectada">Conectada · el permiso se renueva solo (vence el {{ dia(c.venceEn) }})</template>
+                                <template v-if="c.conectada">Conectada{{ c.venceEn ? ` · permiso hasta el ${dia(c.venceEn)}` : '' }}</template>
                                 <span v-else class="flex items-center gap-1 text-amber-700 dark:text-amber-300"><AlertTriangle class="size-3.5" /> El permiso venció: vuelve a conectarla.</span>
                             </p>
                         </div>
@@ -172,10 +172,10 @@ const pasada = (r) => new Date(r.fin) < new Date();
                 <div v-if="!instagram.configurado" class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
                     <p class="font-semibold">Falta configurar Instagram en el servidor</p>
                     <ol class="mt-1 list-decimal space-y-0.5 pl-5">
-                        <li>En Meta for Developers crea una app con el producto <b>Instagram API con inicio de sesión de Instagram</b>.</li>
+                        <li>En Meta for Developers agrega a tu app el caso de uso de <b>Instagram</b> y crea la configuración en <b>API setup with Unified login</b>.</li>
                         <li>Agrega esta URI de redirección:
                             <code class="break-all rounded bg-white/60 px-1 dark:bg-black/20">{{ instagram.redirectUri }}</code></li>
-                        <li>Pon <code>INSTAGRAM_APP_ID</code>, <code>INSTAGRAM_APP_SECRET</code> e <code>INSTAGRAM_WEBHOOK_VERIFY_TOKEN</code> en el <code>.env</code>.</li>
+                        <li>Pon <code>INSTAGRAM_APP_ID</code> e <code>INSTAGRAM_APP_SECRET</code> (los de Configuración de la app → Básica), <code>INSTAGRAM_CONFIG_ID</code> e <code>INSTAGRAM_WEBHOOK_VERIFY_TOKEN</code> en el <code>.env</code>.</li>
                     </ol>
                 </div>
             </section>

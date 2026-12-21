@@ -8,6 +8,7 @@ use App\Support\ChatEquipo;
 use App\Support\ChatEventos;
 use App\Support\ChatMensaje;
 use App\Support\Contactos;
+use App\Support\MensajesIa;
 use App\Support\UsoWhatsapp;
 use Illuminate\Support\Facades\Cache;
 
@@ -28,7 +29,7 @@ class MensajeEntrante
             return;
         }
 
-        ChatEventos::agregar($instancia, ['tipo' => 'mensaje', 'mensaje' => $mensaje]);
+        ChatEventos::agregar($instancia, ['tipo' => 'mensaje', 'mensaje' => MensajesIa::marcarEnVivo($instancia, $mensaje)]);
         UsoWhatsapp::registrar($instancia, $mensaje, $dispositivo->vinculado_en);
         $this->contarSinVer($instancia, $mensaje);
         // CRM: con el caso ya en un embudo, la IA sigue la conversación (cliente y respuestas) para moverlo de etapa.

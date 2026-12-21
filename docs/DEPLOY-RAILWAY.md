@@ -105,7 +105,7 @@ Las automatizaciones del CRM (mensajes automáticos, seguimientos, reservas y re
 3. **Settings → Config-as-code → Railway config file**: `/railway/worker.json` (comando de inicio `bash railway/worker.sh`, sin pre-deploy ni health check: las migraciones ya las corre la web).
 4. Sin dominio público.
 
-El script levanta `schedule:work` (cada minuto) y `queue:work`. Si este servicio está caído, el chat sigue funcionando pero no salen mensajes automáticos, ni las notificaciones push, ni los avisos de casos pendientes (`crm:avisar-pendientes`, cada 5 min).
+El script levanta `schedule:work` (cada minuto) y `queue:work`. Si uno termina o se cae, el script lo vuelve a levantar (en los logs: `[worker] cola terminó…`). Si este servicio está caído, el chat sigue funcionando pero no salen mensajes automáticos, ni las notificaciones push, ni los avisos de casos pendientes (`crm:avisar-pendientes`, cada 5 min).
 
 ## Archivos subidos (estados)
 

@@ -69,9 +69,11 @@ return [
     'instagram' => [
         'client_id' => env('INSTAGRAM_APP_ID'),
         'client_secret' => env('INSTAGRAM_APP_SECRET'),
+        // Configuración de "Unified login" (apps nuevas de Meta). Vacío = inicio de sesión de Instagram (apps antiguas).
+        'config_id' => env('INSTAGRAM_CONFIG_ID'),
         'redirect' => env('INSTAGRAM_REDIRECT_URI'),
         'verify_token' => env('INSTAGRAM_WEBHOOK_VERIFY_TOKEN'),
-        'version' => env('INSTAGRAM_GRAPH_VERSION', 'v23.0'),
+        'version' => env('INSTAGRAM_GRAPH_VERSION', 'v27.0'),
     ],
 
 ];

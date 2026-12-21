@@ -10,6 +10,7 @@ use App\Models\AgenteRegistro;
 use App\Models\Dispositivos;
 use App\Services\AgenteIa;
 use App\Services\DocumentosAgente;
+use App\Services\EstadisticasAgente;
 use App\Services\EventosAgente;
 use App\Services\RegistroAgente;
 use Illuminate\Http\Request;
@@ -231,6 +232,15 @@ class AgenteController extends Controller
         return isset($r['error'])
             ? response()->json(['error' => 'La IA no pudo responder: '.$r['error']], 422)
             : response()->json($r);
+    }
+
+    /** Cuántos mensajes respondió la IA, derivaciones y fallas por día (JSON). */
+    public function estadisticas(Request $request, AgenteCuenta $agente, EstadisticasAgente $estadisticas)
+    {
+        $this->propio($agente);
+        $dias = (int) ($request->validate(['dias' => ['nullable', Rule::in([7, 30, 90])]])['dias'] ?? 7);
+
+        return response()->json($estadisticas->resumen($agente, $dias));
     }
 
     /** Consola del bot (JSON): últimos turnos con su resultado, resumen de 24 h y lo que impide responder. */
