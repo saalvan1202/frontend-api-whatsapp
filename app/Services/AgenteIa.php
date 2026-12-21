@@ -5,12 +5,14 @@ namespace App\Services;
 use App\Exceptions\IaOcupada;
 use App\Jobs\ResponderAgente;
 use App\Models\AgenteCuenta;
+use App\Models\AgenteRegistro;
 use App\Models\Caso;
 use App\Models\Contacto;
 use App\Models\Dispositivos;
 use App\Models\User;
 use App\Support\ChatEquipo;
 use App\Support\ChatMensaje;
+use App\Support\MensajesIa;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -234,6 +236,7 @@ class AgenteIa
             }
             Log::warning("Agente IA {$agente->id}: {$r['error']}");
             RegistroAgente::resultado($token, 'error', ['motivo' => RegistroAgente::motivoIa($r['error']), 'detalle' => $r['error']]);
+            self::avisarFalla($token);
 
             return;
         }
@@ -266,9 +269,10 @@ class AgenteIa
                 break;
             }
             self::marcarPropio($instancia, $parte);
+            MensajesIa::anunciar($instancia, $jid, $parte, $agente->nombre);
             // delay: la API muestra "escribiendo…" ese tiempo y luego envía.
             try {
-                $this->api->send($instancia, 'sendText', ['number' => $jid, 'text' => $parte, 'delay' => self::tiempoEscribiendo($parte, $i)]);
+                $enviado = $this->api->send($instancia, 'sendText', ['number' => $jid, 'text' => $parte, 'delay' => self::tiempoEscribiendo($parte, $i)]);
             } catch (\Throwable $e) {
                 RegistroAgente::resultado($token, 'error', [
                     'motivo' => $enviadas ? 'envio_parcial' : 'envio', 'detalle' => $e->getMessage(), 'respuesta' => implode("\n", $enviadas ?: $partes),
@@ -276,6 +280,7 @@ class AgenteIa
                 throw $e;
             }
             $enviadas[] = $parte;
+            MensajesIa::guardar($instancia, data_get($enviado, 'key.id'), $agente->nombre);
             // Desde la primera parte ya respondió: si el cliente escribe en medio, eso es otro turno.
             RegistroAgente::resultado($token, $r['derivar'] ? 'derivo' : 'respondio', [
                 'respuesta' => implode("\n", $enviadas), 'ms' => (int) ((microtime(true) - $inicio) * 1000),
@@ -407,6 +412,31 @@ class AgenteIa
         $telefono = $cuenta ? Contacto::where('id_cuenta', $cuenta)->where('jid', $jid)->value('telefono') : null;
 
         return $telefono && Cache::has(self::claveEscribiendo($instancia, preg_replace('/\D/', '', $telefono).'@s.whatsapp.net'));
+    }
+
+    /**
+     * El turno terminó en error y el cliente se quedó sin respuesta: se avisa al equipo (campanita + push) para que lo
+     * atienda una persona. Un aviso por chat cada media hora. Si el turno no quedó en error, no hace nada.
+     */
+    public static function avisarFalla(string $token): void
+    {
+        try {
+            $registro = $token !== '' ? AgenteRegistro::where('token', $token)->where('estado', 'error')->first() : null;
+            $agente = $registro ? AgenteCuenta::find($registro->id_agente_cuenta) : null;
+            if (! $agente || ! Cache::add("agente:falla:{$registro->instancia}:{$registro->jid}", true, now()->addMinutes(30))) {
+                return;
+            }
+            $causa = str_starts_with((string) $registro->motivo, 'ia_') ? 'La IA no estuvo disponible.' : 'Hubo una falla al leer o enviar los mensajes.';
+            Notificar::a(
+                Notificar::receptor($agente->id_cuenta),
+                'chat',
+                'El bot no pudo responder a '.($registro->resumen()['cliente'] ?: 'un cliente'),
+                "{$causa} Respóndele desde el chat.",
+                route('chat', ['instancia' => $registro->instancia, 'jid' => $registro->jid]),
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Agente IA (aviso de falla): '.$e->getMessage());
+        }
     }
 
     /** El agente pasa la conversación a una persona: se aparta del chat, lo anota en el chat y avisa. */

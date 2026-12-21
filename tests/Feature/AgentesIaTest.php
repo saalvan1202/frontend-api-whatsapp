@@ -7,11 +7,13 @@ use App\Models\Agente;
 use App\Models\AgenteCuenta;
 use App\Models\Dispositivos;
 use App\Models\User;
+use App\Notifications\AvisoCrm;
 use App\Services\AgenteIa;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as PeticionHttp;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -383,9 +385,33 @@ class AgentesIaTest extends TestCase
         $r = $this->registros($agente)['registros'][0];
         $this->assertSame(['reintentando', 'ia_saturada'], [$r['estado'], $r['motivo']]);
 
+        // Mientras reintenta no se molesta al equipo; al agotar los intentos se avisa una sola vez y al cliente no se le envía nada.
+        $this->assertSame(5, $job->tries);
+        $this->assertSame(0, $this->empresa->notifications()->where('data', 'like', '%no pudo responder%')->count());
+        Notification::fake();
         $job->tries = 1;
         $job->handle(app(AgenteIa::class));
+        $job->handle(app(AgenteIa::class));
         $this->assertSame('error', $this->registros($agente)['registros'][0]['estado']);
+        Notification::assertSentToTimes($this->empresa, AvisoCrm::class, 1);
+        $this->assertSame([], $this->envios());
+    }
+
+    public function test_no_avisa_falla_si_el_cliente_ya_volvio_a_escribir(): void
+    {
+        $agente = $this->crearYAsignar();
+        $this->configurarYActivar($agente);
+        Queue::fake();
+        $this->escribe('Hola');
+        $this->escribe('¿Hay alguien?');
+        Notification::fake();
+
+        // El primer job muere, pero el turno ya lo lleva el segundo.
+        Queue::pushed(ResponderAgente::class)->first()->failed(new \RuntimeException('timeout'));
+        Notification::assertNothingSent();
+
+        Queue::pushed(ResponderAgente::class)->last()->failed(new \RuntimeException('timeout'));
+        Notification::assertSentToTimes($this->empresa, AvisoCrm::class, 1);
     }
 
     public function test_registro_junta_mensajes_detecta_la_cola_detenida_y_se_limpia(): void
@@ -423,5 +449,59 @@ class AgentesIaTest extends TestCase
         $this->escribe('probando', deMi: true);
         $this->assertSame('propio', $this->registros($agente)['registros'][0]['motivo']);
         $this->assertSame([], $this->envios());
+    }
+
+    public function test_estadisticas_cuentan_lo_respondido_y_se_conservan_al_limpiar(): void
+    {
+        $agente = $this->crearYAsignar();
+        $this->configurarYActivar($agente);
+        // 23:30 en Lima (ya es el día siguiente en UTC): debe contar en el día de Lima.
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-21 23:30', 'America/Lima'));
+        $fila = fn (string $estado, int $mensajes, string $jid, array $extra = []) => \App\Models\AgenteRegistro::create($extra + [
+            'id_agente_cuenta' => $agente->id, 'instancia' => 'inst1', 'jid' => $jid, 'estado' => $estado, 'mensajes' => $mensajes,
+        ]);
+        $fila('respondio', 2, 'a', ['ms' => 1000]);
+        $fila('respondio', 1, 'a', ['ms' => 3000]);
+        $fila('derivo', 1, 'b', ['ms' => 2000]);
+        $fila('error', 1, 'c', ['motivo' => 'ia_saturada']);
+        $fila('omitido', 3, 'd', ['motivo' => 'pausa']);
+        $fila('omitido', 9, 'e', ['motivo' => 'propio']);
+        $fila('respondio', 9, 'f', ['origen' => 'prueba']);
+
+        $pedir = fn (int $dias) => $this->actingAs($this->empresa)->getJson("/agentes/{$agente->id}/estadisticas?dias={$dias}")->assertOk()->json();
+        $esperado = ['recibidos' => 8, 'respondidos' => 4, 'respuestas' => 3, 'derivados' => 1, 'fallas' => 1, 'sin_responder' => 3, 'conversaciones' => 2, 'ms' => 6000, 'msPromedio' => 2000];
+        $r = $pedir(7);
+        $this->assertSame($esperado, $r['totales']);
+        $this->assertCount(7, $r['serie']);
+        $this->assertSame(['2026-12-21', 4], [$r['serie'][6]['fecha'], $r['serie'][6]['respondidos']]);
+
+        // Al borrar el detalle, el resumen del día queda igual (y repetir la limpieza no lo cambia).
+        $this->travel(20)->days();
+        $this->artisan('agentes:limpiar-registros')->assertSuccessful();
+        $this->artisan('agentes:limpiar-registros')->assertSuccessful();
+        $this->assertDatabaseCount('agente_registros', 0);
+        $this->assertSame($esperado, $pedir(30)['totales']);
+        $this->assertSame(0, $pedir(7)['totales']['recibidos']);
+
+        $this->actingAs(User::factory()->create())->getJson("/agentes/{$agente->id}/estadisticas")->assertNotFound();
+    }
+
+    public function test_el_chat_etiqueta_los_mensajes_de_la_ia(): void
+    {
+        $this->configurarYActivar($this->crearYAsignar());
+        $this->escribe('¿Cuánto cuesta?');
+        $this->assertDatabaseHas('agente_mensajes', ['instancia' => 'inst1', 'id_mensaje' => 'ENVIADO1', 'agente' => 'Sofía']);
+
+        // En vivo: el webhook del envío lleva la etiqueta; lo que escribe una persona, no.
+        $this->escribe('El plan mensual cuesta S/ 120.', deMi: true);
+        $this->escribe('Hola, soy Luis', deMi: true);
+        $eventos = collect(\App\Support\ChatEventos::desde('inst1', 0)['eventos'])->where('tipo', 'mensaje')->pluck('mensaje')->where('deMi', true)->values();
+        $this->assertSame(['Sofía', null], [$eventos[0]['ia'] ?? null, $eventos[1]['ia'] ?? null]);
+
+        // Al cargar el chat: por el id del mensaje.
+        $m = \App\Support\MensajesIa::marcar('inst1', [['id' => 'ENVIADO1', 'deMi' => true], ['id' => 'OTRO', 'deMi' => true], ['id' => 'ENVIADO1', 'deMi' => false]]);
+        $this->assertSame('Sofía', $m[0]['ia']);
+        $this->assertArrayNotHasKey('ia', $m[1]);
+        $this->actingAs($this->empresa)->getJson('/chat/inst1/mensajes?jid=51999000111@s.whatsapp.net')->assertOk();
     }
 }

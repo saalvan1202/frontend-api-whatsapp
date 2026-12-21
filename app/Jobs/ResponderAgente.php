@@ -17,10 +17,11 @@ class ResponderAgente implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    // Reintentos cuando la IA está saturada (IaOcupada): a los 10 s y 30 s. Una respuesta tardía ya no sirve.
-    private const ESPERAS = [10, 30];
+    // Reintentos cuando la IA está saturada (IaOcupada): 10 s, 30 s, 1 min y 2 min (unos 4 min en total). Si el
+    // cliente escribe o una persona contesta mientras tanto, el token ya no vale y no se responde dos veces.
+    private const ESPERAS = [10, 30, 60, 120];
 
-    public int $tries = 3;
+    public int $tries = 5;
 
     // Incluye la IA y el "escribiendo…" de cada parte (hasta 3).
     public int $timeout = 120;
@@ -39,12 +40,15 @@ class ResponderAgente implements ShouldQueue
                 'detalle' => "Intento {$this->attempts()} de {$this->tries}: ".$e->getMessage(),
             ]);
             if ($reintenta) {
-                $this->release(self::ESPERAS[$this->attempts() - 1] ?? 30);
+                $this->release(self::ESPERAS[$this->attempts() - 1] ?? 120);
+            } else {
+                AgenteIa::avisarFalla($this->token);
             }
         } catch (\Throwable $e) {
             // Un fallo al enviar no se reintenta: podría duplicar la respuesta.
             Log::warning("Agente IA {$this->agenteId}: ".$e->getMessage());
             RegistroAgente::fallo($this->token, 'envio', $e->getMessage());
+            AgenteIa::avisarFalla($this->token);
         }
     }
 
@@ -52,5 +56,6 @@ class ResponderAgente implements ShouldQueue
     public function failed(?\Throwable $e): void
     {
         RegistroAgente::fallo($this->token, 'proceso', (string) $e?->getMessage());
+        AgenteIa::avisarFalla($this->token);
     }
 }

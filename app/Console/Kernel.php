@@ -12,11 +12,12 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
+        // withoutOverlapping(10): si el worker se corta a mitad de la tarea, el bloqueo vence en 10 min (por defecto, 24 h).
         // Casos sin responder o sin derivar: campanita + push al responsable (crm_ajustes.minutos_pendiente).
-        $schedule->command('crm:avisar-pendientes')->everyFiveMinutes()->withoutOverlapping();
+        $schedule->command('crm:avisar-pendientes')->everyFiveMinutes()->withoutOverlapping(10);
 
         // Recordatorios de los eventos de los agentes de IA (automáticos y programados).
-        $schedule->command('agentes:recordatorios')->everyMinute()->withoutOverlapping();
+        $schedule->command('agentes:recordatorios')->everyMinute()->withoutOverlapping(10);
         // Registro de los agentes de IA: solo se guardan los últimos días.
         $schedule->command('agentes:limpiar-registros')->dailyAt('04:30')->withoutOverlapping();
         // Instagram: renueva los tokens (60 días) antes de que venzan y borra los archivos ya enviados.
