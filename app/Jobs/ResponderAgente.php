@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Exceptions\IaOcupada;
 use App\Services\AgenteIa;
+use App\Services\RegistroAgente;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -31,13 +32,25 @@ class ResponderAgente implements ShouldQueue
     {
         try {
             $agentes->responder($this->agenteId, $this->instancia, $this->jid, $this->token, $this->revisiones);
-        } catch (IaOcupada) {
-            if ($this->attempts() < $this->tries) {
+        } catch (IaOcupada $e) {
+            $reintenta = $this->attempts() < $this->tries;
+            RegistroAgente::resultado($this->token, $reintenta ? 'reintentando' : 'error', [
+                'motivo' => RegistroAgente::motivoIa($e->getMessage(), true),
+                'detalle' => "Intento {$this->attempts()} de {$this->tries}: ".$e->getMessage(),
+            ]);
+            if ($reintenta) {
                 $this->release(self::ESPERAS[$this->attempts() - 1] ?? 30);
             }
         } catch (\Throwable $e) {
             // Un fallo al enviar no se reintenta: podría duplicar la respuesta.
             Log::warning("Agente IA {$this->agenteId}: ".$e->getMessage());
+            RegistroAgente::fallo($this->token, 'envio', $e->getMessage());
         }
+    }
+
+    /** El proceso murió o se pasó del tiempo (no llega al catch de handle). */
+    public function failed(?\Throwable $e): void
+    {
+        RegistroAgente::fallo($this->token, 'proceso', (string) $e?->getMessage());
     }
 }

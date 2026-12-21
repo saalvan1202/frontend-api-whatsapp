@@ -104,6 +104,7 @@ Route::middleware(['auth', 'verified', 'admin'])->group(function () {
     Route::patch('/agentes/{agente}/activo', [AgenteController::class, 'activar'])->name('agentes.activar');
     Route::post('/agentes/{agente}/documentos', [AgenteController::class, 'subirDocumento'])->middleware('throttle:20,1')->name('agentes.documentos.store');
     Route::delete('/agentes/{agente}/documentos/{documento}', [AgenteController::class, 'eliminarDocumento'])->name('agentes.documentos.destroy');
+    Route::get('/agentes/{agente}/registros', [AgenteController::class, 'registros'])->name('agentes.registros');
     Route::post('/agentes/{agente}/probar', [AgenteController::class, 'probar'])->middleware('throttle:20,1')->name('agentes.probar');
     // Eventos del agente (capacidad "eventos"): inscritos, Excel y recordatorios.
     Route::post('/agentes/{agente}/eventos', [AgenteEventoController::class, 'store'])->name('agentes.eventos.store');

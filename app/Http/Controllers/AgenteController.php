@@ -6,10 +6,12 @@ use App\Models\AgenteCuenta;
 use App\Models\AgenteDocumento;
 use App\Models\AgenteEvento;
 use App\Models\AgenteInscripcion;
+use App\Models\AgenteRegistro;
 use App\Models\Dispositivos;
 use App\Services\AgenteIa;
 use App\Services\DocumentosAgente;
 use App\Services\EventosAgente;
+use App\Services\RegistroAgente;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -222,11 +224,50 @@ class AgenteController extends Controller
             'como' => ['nullable', Rule::in(['cliente', 'admin'])],
         ]);
 
+        $inicio = microtime(true);
         $r = $agentes->probar($agente, $data['turnos'], Auth::user(), $data['como'] ?? 'cliente');
+        RegistroAgente::prueba($agente, end($data['turnos'])['texto'], $r, (int) ((microtime(true) - $inicio) * 1000));
 
         return isset($r['error'])
             ? response()->json(['error' => 'La IA no pudo responder: '.$r['error']], 422)
             : response()->json($r);
+    }
+
+    /** Consola del bot (JSON): últimos turnos con su resultado, resumen de 24 h y lo que impide responder. */
+    public function registros(Request $request, AgenteCuenta $agente)
+    {
+        $this->propio($agente);
+        $data = $request->validate([
+            'filtro' => ['nullable', Rule::in(['errores', 'respondidos', 'omitidos', 'pruebas'])],
+            'limite' => 'nullable|integer|min:1|max:500',
+        ]);
+        $limite = (int) ($data['limite'] ?? 50);
+        $atascado = now()->subMinutes(AgenteRegistro::MINUTOS_ATASCADO);
+        $errores = fn ($q) => $q->whereIn('estado', ['error', 'reintentando'])
+            ->orWhere(fn ($x) => $x->where('estado', 'esperando')->where('updated_at', '<', $atascado));
+
+        $registros = AgenteRegistro::where('id_agente_cuenta', $agente->id)
+            ->when($data['filtro'] ?? null, fn ($q, $f) => match ($f) {
+                'errores' => $q->where($errores),
+                'respondidos' => $q->whereIn('estado', ['respondio', 'derivo']),
+                'omitidos' => $q->where('estado', 'omitido'),
+                'pruebas' => $q->where('origen', 'prueba'),
+            })
+            ->latest('id')->limit($limite + 1)->get();
+
+        $dia = fn () => AgenteRegistro::where('id_agente_cuenta', $agente->id)->where('origen', 'chat')->where('created_at', '>=', now()->subDay());
+
+        return response()->json([
+            'registros' => $registros->take($limite)->map->resumen()->values(),
+            'hayMas' => $registros->count() > $limite && $limite < 500,
+            'problemas' => RegistroAgente::problemas($agente->load('agente')),
+            'resumen' => [
+                'respondidos' => $dia()->whereIn('estado', ['respondio', 'derivo'])->count(),
+                'errores' => $dia()->where($errores)->count(),
+                'omitidos' => $dia()->where('estado', 'omitido')->count(),
+                'dias' => RegistroAgente::DIAS,
+            ],
+        ]);
     }
 
     // ─────────────────────────────────────────────

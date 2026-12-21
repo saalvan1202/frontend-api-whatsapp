@@ -90,7 +90,7 @@ class AgentesIaTest extends TestCase
                 'pushName' => 'Carla',
                 'message' => ['conversation' => $texto],
                 'messageType' => 'conversation',
-                'messageTimestamp' => time(),
+                'messageTimestamp' => now()->timestamp,
             ],
         ], ['X-Webhook-Secret' => 'secreto'])->assertOk();
     }
@@ -311,5 +311,117 @@ class AgentesIaTest extends TestCase
         $this->assertSame($normalizar($largo), $normalizar(implode("\n\n", $partes)));
         $this->assertSame(['corto'], AgenteIa::partir(['corto']));
         $this->assertCount(3, AgenteIa::partir(['a', 'b', 'c', 'd', 'e']));
+    }
+
+    private function registros(AgenteCuenta $agente, string $filtro = ''): array
+    {
+        return $this->actingAs($this->empresa)->getJson("/agentes/{$agente->id}/registros?filtro={$filtro}")->assertOk()->json();
+    }
+
+    public function test_registro_muestra_respuesta_derivacion_y_pausa(): void
+    {
+        $agente = $this->crearYAsignar();
+        $this->configurarYActivar($agente);
+
+        $this->escribe('¿Cuánto cuesta?');
+        $this->respuestaIa = ['mensajes' => ['Te paso con el equipo.'], 'derivar' => true];
+        $this->escribe('Quiero una persona');
+        $this->escribe('¿Siguen ahí?');
+        $this->escribe('¿Hola?');
+
+        $r = $this->registros($agente);
+        $this->assertSame(['omitido', 'derivo', 'respondio'], array_column($r['registros'], 'estado'));
+        $this->assertSame('El plan mensual cuesta S/ 120.', $r['registros'][2]['respuesta']);
+        $this->assertSame('pausa', $r['registros'][0]['motivo']);
+        $this->assertSame(2, $r['registros'][0]['mensajes']);
+        $this->assertStringContainsString('el bot pasó la conversación', $r['registros'][0]['detalle']);
+        $this->assertSame(2, $r['resumen']['respondidos']);
+
+        // Otra empresa no lo ve.
+        $this->actingAs(User::factory()->create())->getJson("/agentes/{$agente->id}/registros")->assertNotFound();
+    }
+
+    public function test_registro_muestra_fallas_de_la_ia_del_envio_y_de_la_prueba(): void
+    {
+        $agente = $this->crearYAsignar();
+        $this->configurarYActivar($agente);
+
+        config(['services.gemini.key' => '']);
+        $this->escribe('Hola');
+        $this->actingAs($this->empresa)->postJson("/agentes/{$agente->id}/probar", ['turnos' => [['rol' => 'cliente', 'texto' => 'Hola']]])->assertStatus(422);
+        $r = $this->registros($agente, 'errores');
+        $this->assertSame([['prueba', 'ia_sin_clave'], ['chat', 'ia_sin_clave']], array_map(fn ($x) => [$x['origen'], $x['motivo']], $r['registros']));
+        $this->assertStringContainsString('GEMINI_API_KEY', $r['problemas'][0]);
+
+        config(['services.gemini.key' => 'clave-prueba']);
+        $this->mock(\App\Services\EvolutionApi::class, function ($m) {
+            $m->shouldReceive('messages')->andReturn(['records' => [[
+                'key' => ['id' => 'C1', 'remoteJid' => '51999000111@s.whatsapp.net', 'fromMe' => false],
+                'message' => ['conversation' => 'Hola'], 'messageType' => 'conversation', 'messageTimestamp' => time(),
+            ]]]);
+            $m->shouldReceive('send')->andThrow(new \RuntimeException('Connection Closed'));
+            $m->shouldIgnoreMissing();
+        });
+        $this->escribe('Hola otra vez');
+        $r = $this->registros($agente, 'errores')['registros'][0];
+        $this->assertSame(['envio', 'Connection Closed'], [$r['motivo'], $r['detalle']]);
+    }
+
+    public function test_registro_reintenta_si_la_ia_esta_saturada(): void
+    {
+        $agente = $this->crearYAsignar();
+        $this->configurarYActivar($agente);
+        Queue::fake();
+        $this->escribe('Hola');
+        $job = Queue::pushed(ResponderAgente::class)->first();
+
+        $this->mock(\App\Services\Gemini::class, function ($m) {
+            $m->shouldReceive('responderAgente')->andReturn(['error' => 'The model is experiencing high demand.', 'temporal' => true]);
+            $m->shouldIgnoreMissing();
+        });
+        $job->handle(app(AgenteIa::class));
+        $r = $this->registros($agente)['registros'][0];
+        $this->assertSame(['reintentando', 'ia_saturada'], [$r['estado'], $r['motivo']]);
+
+        $job->tries = 1;
+        $job->handle(app(AgenteIa::class));
+        $this->assertSame('error', $this->registros($agente)['registros'][0]['estado']);
+    }
+
+    public function test_registro_junta_mensajes_detecta_la_cola_detenida_y_se_limpia(): void
+    {
+        $agente = $this->crearYAsignar();
+        $this->configurarYActivar($agente);
+        Queue::fake();
+
+        $this->escribe('Hola');
+        $this->escribe('una consulta');
+        $r = $this->registros($agente)['registros'];
+        $this->assertCount(1, $r);
+        $this->assertSame(['esperando', 2], [$r[0]['estado'], $r[0]['mensajes']]);
+
+        $this->travel(5)->minutes();
+        $r = $this->registros($agente, 'errores');
+        $this->assertSame('atascado', $r['registros'][0]['estado']);
+        $this->assertStringContainsString('worker', implode(' ', $r['problemas']));
+
+        // Una persona contesta: ya no queda pendiente.
+        $this->escribe('Hola, soy Luis', deMi: true);
+        $this->assertSame('persona', $this->registros($agente)['registros'][0]['motivo']);
+
+        $this->travel(15)->days();
+        $this->artisan('agentes:limpiar-registros')->assertSuccessful();
+        $this->assertDatabaseCount('agente_registros', 0);
+    }
+
+    public function test_registro_explica_que_no_responde_a_si_mismo(): void
+    {
+        $agente = $this->crearYAsignar();
+        $this->configurarYActivar($agente);
+        Dispositivos::where('instancia', 'inst1')->update(['numero' => '51999000111']);
+
+        $this->escribe('probando', deMi: true);
+        $this->assertSame('propio', $this->registros($agente)['registros'][0]['motivo']);
+        $this->assertSame([], $this->envios());
     }
 }

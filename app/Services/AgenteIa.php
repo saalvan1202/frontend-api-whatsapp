@@ -88,15 +88,27 @@ class AgenteIa
             if ($mensaje['deMi']) {
                 // Lo mandó una persona (no el agente ni una automatización del CRM): el agente se aparta de ese chat.
                 $texto = (string) ($mensaje['texto'] ?? '');
+                $propio = Cache::has(self::clavePropio($instancia, $texto)) || AvanceIa::esAutomatico($instancia, $texto);
+                if (! $propio && self::esElMismoNumero($dispositivo, $jid)) {
+                    RegistroAgente::omitido($agente, $instancia, $jid, 'propio', self::textoDe($mensaje));
+                }
                 // En el chat de un administrador del bot no: el bot sigue atendiéndolo aunque alguien le escriba desde el celular.
-                if (! Cache::has(self::clavePropio($instancia, $texto)) && ! AvanceIa::esAutomatico($instancia, $texto) && ! self::esChatDeAdmin($agente, $jid)) {
+                if (! $propio && ! self::esChatDeAdmin($agente, $jid)) {
+                    RegistroAgente::atendioPersona($agente, $instancia, $jid);
                     self::pausar($instancia, $jid, max(1, (int) $agente->pausa_minutos));
                 }
 
                 return;
             }
 
-            if ($mensaje['tipo'] === 'sticker' || (self::pausado($instancia, $jid) && ! self::esChatDeAdmin($agente, $jid))) {
+            if ($mensaje['tipo'] === 'sticker') {
+                RegistroAgente::omitido($agente, $instancia, $jid, 'sticker', '[Sticker]');
+
+                return;
+            }
+            if (self::pausado($instancia, $jid) && ! self::esChatDeAdmin($agente, $jid)) {
+                RegistroAgente::omitido($agente, $instancia, $jid, 'pausa', self::textoDe($mensaje), self::detallePausa($instancia, $jid));
+
                 return;
             }
 
@@ -110,6 +122,8 @@ class AgenteIa
 
             $token = Str::random(12);
             Cache::put(self::claveToken($instancia, $jid), $token, now()->addMinutes(10));
+            // Antes de encolar: si la cola no corre, el registro lo muestra como atascado.
+            RegistroAgente::esperando($agente, $instancia, $jid, $token, self::textoDe($mensaje));
             ResponderAgente::dispatch($agente->id, $instancia, $jid, $token)->delay(now()->addSeconds($espera));
         } catch (\Throwable $e) {
             Log::warning('Agente IA (webhook): '.$e->getMessage());
@@ -145,7 +159,16 @@ class AgenteIa
     /** Lo ejecuta el job. Lanza IaOcupada si Gemini está saturado (el job reintenta). */
     public function responder(int $agenteId, string $instancia, string $jid, string $token, int $revisiones = 0): void
     {
-        if (! self::vigente($instancia, $jid, $token) || (self::pausado($instancia, $jid) && ! self::esChatDeAdmin(AgenteCuenta::find($agenteId), $jid))) {
+        $inicio = microtime(true);
+        if (self::pausado($instancia, $jid) && ! self::esChatDeAdmin(AgenteCuenta::find($agenteId), $jid)) {
+            RegistroAgente::resultado($token, 'omitido', ['motivo' => 'pausa', 'detalle' => self::detallePausa($instancia, $jid)]);
+
+            return;
+        }
+        if (! self::vigente($instancia, $jid, $token)) {
+            // Si el cliente escribió de nuevo, el registro ya tiene el token nuevo y esto no lo toca.
+            RegistroAgente::resultado($token, 'omitido', ['motivo' => 'vencido']);
+
             return;
         }
         // Sigue escribiendo: se le da un poco más de tiempo, sin pasar el tope desde su primer mensaje.
@@ -160,10 +183,14 @@ class AgenteIa
 
         $agente = AgenteCuenta::with(['agente', 'cuenta', 'documentos'])->find($agenteId);
         if (! $agente || ! $agente->funcionando() || ! in_array($instancia, $agente->instancias ?? [], true)) {
+            RegistroAgente::resultado($token, 'omitido', ['motivo' => 'apagado']);
+
             return;
         }
         // El número debe seguir siendo de la cuenta.
         if (! Dispositivos::where('instancia', $instancia)->where('id_usuario', $agente->id_cuenta)->exists()) {
+            RegistroAgente::resultado($token, 'omitido', ['motivo' => 'apagado']);
+
             return;
         }
         $contacto = Contacto::where('id_cuenta', $agente->id_cuenta)->where('jid', $jid)->first();
@@ -173,17 +200,23 @@ class AgenteIa
 
         // El CRM lo marcó como chat personal: no es un cliente.
         if (! $admin && $contacto && Caso::where('id_contacto', $contacto->id)->where('instancia', $instancia)->where('estado', 'descartado')->exists()) {
+            RegistroAgente::resultado($token, 'omitido', ['motivo' => 'personal']);
+
             return;
         }
 
         $clave = "agente:dia:{$instancia}:{$jid}:".now()->format('Ymd');
         if ((int) Cache::get($clave, 0) >= self::MAX_DIA) {
+            RegistroAgente::resultado($token, 'omitido', ['motivo' => 'limite']);
+
             return;
         }
 
         $turnos = $this->conversacion($instancia, $jid);
         // Si lo último ya es nuestro (alguien respondió mientras tanto), no hay nada que contestar.
         if (! $turnos || end($turnos)['rol'] !== 'cliente') {
+            RegistroAgente::resultado($token, 'omitido', ['motivo' => $turnos ? 'atendido' : 'sin_texto']);
+
             return;
         }
 
@@ -200,11 +233,14 @@ class AgenteIa
                 throw new IaOcupada($r['error']);
             }
             Log::warning("Agente IA {$agente->id}: {$r['error']}");
+            RegistroAgente::resultado($token, 'error', ['motivo' => RegistroAgente::motivoIa($r['error']), 'detalle' => $r['error']]);
 
             return;
         }
         // El cliente escribió de nuevo mientras la IA pensaba: esta respuesta ya no sirve (la nueva lo incluye).
         if (! self::vigente($instancia, $jid, $token) || (self::pausado($instancia, $jid) && ! $admin)) {
+            RegistroAgente::resultado($token, 'omitido', ['motivo' => 'persona']);
+
             return;
         }
 
@@ -218,9 +254,12 @@ class AgenteIa
         }
         $partes = self::partir($mensajes, (bool) $agente->dividir_mensajes);
         if (! $partes) {
+            RegistroAgente::resultado($token, 'error', ['motivo' => 'ia_vacia']);
+
             return;
         }
 
+        $enviadas = [];
         foreach ($partes as $i => $parte) {
             // Si el cliente escribe en medio, no se mandan las partes que faltan.
             if ($i > 0 && ! self::vigente($instancia, $jid, $token)) {
@@ -228,7 +267,19 @@ class AgenteIa
             }
             self::marcarPropio($instancia, $parte);
             // delay: la API muestra "escribiendo…" ese tiempo y luego envía.
-            $this->api->send($instancia, 'sendText', ['number' => $jid, 'text' => $parte, 'delay' => self::tiempoEscribiendo($parte, $i)]);
+            try {
+                $this->api->send($instancia, 'sendText', ['number' => $jid, 'text' => $parte, 'delay' => self::tiempoEscribiendo($parte, $i)]);
+            } catch (\Throwable $e) {
+                RegistroAgente::resultado($token, 'error', [
+                    'motivo' => $enviadas ? 'envio_parcial' : 'envio', 'detalle' => $e->getMessage(), 'respuesta' => implode("\n", $enviadas ?: $partes),
+                ]);
+                throw $e;
+            }
+            $enviadas[] = $parte;
+            // Desde la primera parte ya respondió: si el cliente escribe en medio, eso es otro turno.
+            RegistroAgente::resultado($token, $r['derivar'] ? 'derivo' : 'respondio', [
+                'respuesta' => implode("\n", $enviadas), 'ms' => (int) ((microtime(true) - $inicio) * 1000),
+            ]);
         }
 
         Cache::put($clave, (int) Cache::get($clave, 0) + 1, now()->addDay());
@@ -361,7 +412,7 @@ class AgenteIa
     /** El agente pasa la conversación a una persona: se aparta del chat, lo anota en el chat y avisa. */
     private function derivar(AgenteCuenta $agente, string $instancia, string $jid, ?Contacto $contacto): void
     {
-        self::pausar($instancia, $jid, self::HORAS_DERIVADO * 60);
+        self::pausar($instancia, $jid, self::HORAS_DERIVADO * 60, 'el bot pasó la conversación a una persona');
         ChatEquipo::evento($instancia, $jid, null, 'agente', "El agente «{$agente->nombre}» pasó la conversación a una persona del equipo.");
 
         $quien = $contacto?->nombre ?: '+'.explode('@', $jid)[0];
@@ -537,8 +588,10 @@ TXT,
 
     // ───────────────────────── Pausas ─────────────────────────
 
-    public static function pausar(string $instancia, string $jid, int $minutos): void
+    /** $motivo: se muestra en el registro del bot. */
+    public static function pausar(string $instancia, string $jid, int $minutos, string $motivo = 'una persona del equipo escribió en el chat'): void
     {
+        Cache::put(self::clavePausa($instancia, $jid).':motivo', $motivo, now()->addMinutes($minutos));
         Cache::put(self::clavePausa($instancia, $jid), now()->addMinutes($minutos)->timestamp, now()->addMinutes($minutos));
         Cache::forget(self::claveToken($instancia, $jid));
         Cache::forget(self::clavePrimero($instancia, $jid));
@@ -560,6 +613,28 @@ TXT,
     public static function pausado(string $instancia, string $jid): bool
     {
         return self::pausadoHasta($instancia, $jid) !== null;
+    }
+
+    private static function detallePausa(string $instancia, string $jid): ?string
+    {
+        if (! $hasta = self::pausadoHasta($instancia, $jid)) {
+            return null;
+        }
+        $motivo = Cache::get(self::clavePausa($instancia, $jid).':motivo');
+
+        return 'Hasta el '.now()->setTimestamp($hasta)->setTimezone('America/Lima')->format('d/m H:i').($motivo ? ": {$motivo}." : '.');
+    }
+
+    /** El chat "Tú": el número conectado se escribe a sí mismo. */
+    private static function esElMismoNumero(Dispositivos $dispositivo, string $jid): bool
+    {
+        if (! $dispositivo->numero || str_ends_with($jid, Instagram::SUFIJO)) {
+            return false;
+        }
+        $telefono = str_ends_with($jid, '@s.whatsapp.net') ? explode('@', $jid)[0]
+            : Contacto::where('id_cuenta', $dispositivo->id_usuario)->where('jid', $jid)->value('telefono');
+
+        return $telefono && AgenteCuenta::mismoNumero($dispositivo->numero, $telefono);
     }
 
     /** Se marca antes de enviar: el webhook del envío puede llegar antes de que responda la API. */
