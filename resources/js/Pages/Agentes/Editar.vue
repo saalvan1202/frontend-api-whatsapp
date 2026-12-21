@@ -13,6 +13,7 @@ import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import Eventos from './Eventos.vue';
+import Registro from './Registro.vue';
 import { Switch } from '@/Components/ui/switch';
 
 const props = defineProps({
@@ -31,10 +32,16 @@ const props = defineProps({
 const puedeEventos = computed(() => (props.agente.capacidades || []).includes('eventos'));
 const puedeAdmin = computed(() => (props.agente.capacidades || []).includes('admin'));
 // Pestaña abierta (se recuerda en la URL para volver a ella tras guardar).
-const pestana = ref(new URLSearchParams(window.location.search).get('pestana') === 'eventos' && puedeEventos.value ? 'eventos' : 'configuracion');
+const pestanas = computed(() => [
+    ['configuracion', 'Configuración'],
+    ...(puedeEventos.value ? [['eventos', 'Eventos y recordatorios']] : []),
+    ['registro', 'Registro'],
+]);
+const pedida = new URLSearchParams(window.location.search).get('pestana');
+const pestana = ref(pestanas.value.some((t) => t[0] === pedida) ? pedida : 'configuracion');
 watch(pestana, (p) => {
     const url = new URL(window.location.href);
-    p === 'eventos' ? url.searchParams.set('pestana', 'eventos') : url.searchParams.delete('pestana');
+    p !== 'configuracion' ? url.searchParams.set('pestana', p) : url.searchParams.delete('pestana');
     window.history.replaceState(window.history.state, '', url);
 });
 
@@ -219,12 +226,12 @@ onBeforeUnmount(() => clearTimeout(temporizador));
                 <p><span class="font-medium">{{ estado[0] }}.</span> {{ estado[1] }}</p>
             </div>
 
-            <div v-if="puedeEventos" class="flex w-fit rounded-full bg-card p-1 shadow-soft">
+            <div class="flex w-fit max-w-full overflow-x-auto rounded-full bg-card p-1 shadow-soft">
                 <button
-                    v-for="t in [['configuracion', 'Configuración'], ['eventos', 'Eventos y recordatorios']]"
+                    v-for="t in pestanas"
                     :key="t[0]"
                     type="button"
-                    class="rounded-full px-4 py-1.5 text-sm font-medium transition"
+                    class="whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition"
                     :class="pestana === t[0] ? 'bg-vino text-vino-fg' : 'text-ink/60 hover:text-ink'"
                     @click="pestana = t[0]"
                 >{{ t[1] }}</button>
@@ -233,6 +240,7 @@ onBeforeUnmount(() => clearTimeout(temporizador));
             <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
                 <!-- ═════ Configuración ═════ -->
                 <Eventos v-if="pestana === 'eventos'" :agente="agente" :eventos="eventos" :recordatorios="recordatorios" :texto-recordatorio="textoRecordatorio" />
+                <Registro v-if="pestana === 'registro'" :agente="agente" />
                 <form v-show="pestana === 'configuracion'" class="space-y-5" @submit.prevent="guardar">
                     <!-- Identidad -->
                     <section class="rounded-2xl border border-border bg-card p-5 shadow-soft">
