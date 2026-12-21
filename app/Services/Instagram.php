@@ -17,7 +17,10 @@ use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 
 /**
- * Mensajes directos de Instagram con la API oficial de Meta ("Instagram API with Instagram Login").
+ * Mensajes directos de Instagram con la API oficial de Meta. Dos formas de conectar (cada cuenta recuerda la suya):
+ *  - Unified login (INSTAGRAM_CONFIG_ID, la única en las apps nuevas de Meta): facebook.com + graph.facebook.com, con el
+ *    id y el secreto de la app de Meta y el id de la cuenta en la ruta.
+ *  - Inicio de sesión de Instagram (apps antiguas, sin config_id): instagram.com + graph.instagram.com y "/me".
  *
  * Cada cuenta conectada es un dispositivo (canal = instagram, instancia "ig_<hex>"). EvolutionApi le pasa a esta clase
  * las llamadas de esas instancias (chats, mensajes, archivos, envíos) y aquí se responden con la misma forma que
@@ -54,15 +57,40 @@ class Instagram
         return is_string($instancia) && str_starts_with($instancia, self::PREFIJO);
     }
 
-    private static function graph(): string
+    /** ¿Las conexiones nuevas usan Unified login? */
+    public static function unificado(): bool
     {
-        return 'https://graph.instagram.com/'.config('services.instagram.version', 'v23.0');
+        return filled(config('services.instagram.config_id'));
+    }
+
+    private static function graph(bool $unificado): string
+    {
+        return ($unificado ? 'https://graph.facebook.com/' : 'https://graph.instagram.com/').config('services.instagram.version');
+    }
+
+    /** Ruta de la cuenta: con Unified login "/me" es el usuario del sistema, así que va el id de la cuenta. */
+    private static function nodo(CuentaInstagram $cuenta): string
+    {
+        return self::graph($cuenta->unificado).'/'.($cuenta->unificado ? $cuenta->ig_id : 'me');
     }
 
     // ───────────────────────── Conexión (OAuth) ─────────────────────────
 
     public function urlAutorizacion(string $state): string
     {
+        if (self::unificado()) {
+            // Los permisos van en la configuración de Meta (config_id), no en la URL.
+            return 'https://www.facebook.com/dialog/oauth?'.http_build_query([
+                'client_id' => config('services.instagram.client_id'),
+                'config_id' => config('services.instagram.config_id'),
+                'redirect_uri' => self::redirectUri(),
+                'response_type' => 'code',
+                'override_default_response_type' => 'true',
+                'state' => $state,
+                'prompt' => 'login',
+            ]);
+        }
+
         return 'https://www.instagram.com/oauth/authorize?'.http_build_query([
             'client_id' => config('services.instagram.client_id'),
             'redirect_uri' => self::redirectUri(),
@@ -75,10 +103,27 @@ class Instagram
     }
 
     /**
-     * Canjea el código por un token de larga duración (60 días), lee la cuenta, la guarda como dispositivo de la cuenta
+     * Canjea el código por un token, lee las cuentas que compartió el cliente, las guarda como dispositivos de su cuenta
      * de Hilead y suscribe sus mensajes al webhook. Volver a conectar la misma cuenta solo renueva el token.
+     *
+     * @return Dispositivos[]
      */
-    public function conectar(int $cuentaId, int $usuarioId, string $code): Dispositivos
+    public function conectar(int $cuentaId, int $usuarioId, string $code): array
+    {
+        [$token, $expira, $cuentas] = self::unificado() ? $this->permisoUnificado($code) : $this->permisoInstagram($code);
+
+        $ajenas = CuentaInstagram::with('dispositivo')->whereIn('ig_id', array_column($cuentas, 'id'))->get()
+            ->filter(fn ($c) => $c->dispositivo && $c->dispositivo->id_usuario !== $cuentaId)->pluck('ig_id')->all();
+        $cuentas = array_filter($cuentas, fn ($c) => ! in_array($c['id'], $ajenas, true));
+        if (! $cuentas) {
+            throw new \RuntimeException('Esa cuenta de Instagram ya está conectada en otra empresa.');
+        }
+
+        return array_values(array_map(fn ($c) => $this->guardarCuenta($cuentaId, $usuarioId, $c, $token, $expira), $cuentas));
+    }
+
+    /** Inicio de sesión de Instagram: token de 60 días de una sola cuenta. */
+    private function permisoInstagram(string $code): array
     {
         $corto = Http::asForm()->timeout(20)->post('https://api.instagram.com/oauth/access_token', [
             'client_id' => config('services.instagram.client_id'),
@@ -98,23 +143,60 @@ class Instagram
             'access_token' => $tokenCorto,
         ]);
         $token = $largo->json('access_token') ?: $tokenCorto;
-        $expira = now()->addSeconds((int) ($largo->json('expires_in') ?: 3600));
 
-        $yo = Http::timeout(20)->get(self::graph().'/me', [
+        $yo = Http::timeout(20)->get(self::graph(false).'/me', [
             'fields' => 'user_id,username,name,profile_picture_url,account_type',
             'access_token' => $token,
         ]);
-        $igId = (string) ($yo->json('user_id') ?? '');
-        if (! $yo->successful() || $igId === '') {
+        if (! $yo->successful() || ! $yo->json('user_id')) {
             throw new \RuntimeException('No se pudo leer la cuenta de Instagram: '.$this->error($yo));
         }
 
-        $existente = CuentaInstagram::with('dispositivo')->where('ig_id', $igId)->first();
-        if ($existente && $existente->dispositivo && $existente->dispositivo->id_usuario !== $cuentaId) {
-            throw new \RuntimeException('Esa cuenta de Instagram ya está conectada en otra empresa.');
+        return [$token, now()->addSeconds((int) ($largo->json('expires_in') ?: 3600)), [
+            ['id' => (string) $yo->json('user_id'), 'usuario' => $yo->json('username'), 'foto' => $yo->json('profile_picture_url')],
+        ]];
+    }
+
+    /** Unified login: un token del portafolio comercial del cliente que sirve para todas las cuentas que compartió. */
+    private function permisoUnificado(string $code): array
+    {
+        $datos = [
+            'client_id' => config('services.instagram.client_id'),
+            'client_secret' => config('services.instagram.client_secret'),
+            'code' => $code,
+        ];
+        $url = self::graph(true).'/oauth/access_token';
+        $r = Http::timeout(20)->get($url, $datos + ['redirect_uri' => self::redirectUri()]);
+        if (! $r->successful()) {
+            // La documentación de Meta lo canjea sin redirect_uri.
+            $r = Http::timeout(20)->get($url, $datos);
+        }
+        $token = $r->json('access_token');
+        if (! $r->successful() || ! $token) {
+            throw new \RuntimeException('Meta no aceptó el permiso: '.$this->error($r));
         }
 
-        $dispositivo = $existente?->dispositivo ?? new Dispositivos([
+        $lista = Http::timeout(20)->get(self::graph(true).'/me/assigned_instagram_accounts', ['fields' => 'id,username', 'access_token' => $token]);
+        if (! $lista->successful()) {
+            throw new \RuntimeException('No se pudieron leer las cuentas de Instagram: '.$this->error($lista));
+        }
+        $cuentas = collect((array) $lista->json('data'))->filter(fn ($c) => ! empty($c['id']))->map(fn ($c) => [
+            'id' => (string) $c['id'],
+            'usuario' => $c['username'] ?? null,
+            'foto' => Http::timeout(20)->get(self::graph(true)."/{$c['id']}", ['fields' => 'profile_picture_url', 'access_token' => $token])->json('profile_picture_url'),
+        ])->values()->all();
+        if (! $cuentas) {
+            throw new \RuntimeException('No compartiste ninguna cuenta de Instagram. Vuelve a conectar y elige una cuenta profesional.');
+        }
+
+        // Según la configuración de Meta, el token puede no vencer nunca.
+        return [$token, $r->json('expires_in') ? now()->addSeconds((int) $r->json('expires_in')) : null, $cuentas];
+    }
+
+    /** @param  array{id: string, usuario: ?string, foto: ?string}  $c */
+    private function guardarCuenta(int $cuentaId, int $usuarioId, array $c, string $token, ?\DateTimeInterface $expira): Dispositivos
+    {
+        $dispositivo = CuentaInstagram::with('dispositivo')->where('ig_id', $c['id'])->first()?->dispositivo ?? new Dispositivos([
             'instancia' => self::PREFIJO.Str::lower(Str::random(20)),
             'id_usuario' => $cuentaId,
             'canal' => 'instagram',
@@ -122,21 +204,22 @@ class Instagram
             'vinculado_en' => now(),
         ]);
         $dispositivo->fill([
-            'nombre_perfil' => '@'.$yo->json('username'),
-            'foto' => $yo->json('profile_picture_url'),
+            'nombre_perfil' => '@'.$c['usuario'],
+            'foto' => $c['foto'],
             'estado_conexion' => 'open',
             'conectado_en' => now(),
         ])->save();
 
-        CuentaInstagram::updateOrCreate(['id_dispositivo' => $dispositivo->id], [
-            'ig_id' => $igId,
-            'usuario' => $yo->json('username'),
+        $cuenta = CuentaInstagram::updateOrCreate(['id_dispositivo' => $dispositivo->id], [
+            'ig_id' => $c['id'],
+            'usuario' => $c['usuario'],
             'token' => $token,
             'token_expira_en' => $expira,
+            'unificado' => self::unificado(),
             'conectado_por' => $usuarioId,
         ]);
 
-        $suscripcion = Http::timeout(20)->withToken($token)->post(self::graph().'/me/subscribed_apps?'.http_build_query([
+        $suscripcion = Http::timeout(20)->withToken($token)->post(self::nodo($cuenta).'/subscribed_apps?'.http_build_query([
             'subscribed_fields' => 'messages,messaging_seen,message_reactions',
         ]));
         if (! $suscripcion->successful()) {
@@ -152,7 +235,7 @@ class Instagram
         $cuenta = $dispositivo->instagram;
         if ($cuenta) {
             try {
-                Http::timeout(15)->withToken($cuenta->token)->delete(self::graph().'/me/subscribed_apps');
+                Http::timeout(15)->withToken($cuenta->token)->delete(self::nodo($cuenta).'/subscribed_apps');
             } catch (\Throwable $e) {
                 Log::info('Instagram: no se pudo quitar la suscripción: '.$e->getMessage());
             }
@@ -177,7 +260,8 @@ class Instagram
 
                     return;
                 }
-                if ($c->updated_at && $c->updated_at->gt(now()->subDay())) {
+                // El token de Unified login no se renueva así: si la configuración le puso vencimiento, se reconecta la cuenta.
+                if ($c->unificado || ($c->updated_at && $c->updated_at->gt(now()->subDay()))) {
                     return;
                 }
                 $r = Http::timeout(20)->get('https://graph.instagram.com/refresh_access_token', [
@@ -225,7 +309,12 @@ class Instagram
                 continue;
             }
 
-            foreach ((array) ($entrada['messaging'] ?? []) as $evento) {
+            // Según la configuración, Meta manda los eventos en "messaging" o en "changes" ({field, value}).
+            $eventos = [
+                ...(array) ($entrada['messaging'] ?? []),
+                ...collect((array) ($entrada['changes'] ?? []))->whereIn('field', ['messages', 'messaging_seen'])->pluck('value')->filter(fn ($v) => is_array($v))->all(),
+            ];
+            foreach ($eventos as $evento) {
                 $emisor = (string) data_get($evento, 'sender.id', '');
                 $receptor = (string) data_get($evento, 'recipient.id', '');
                 $deMi = (bool) data_get($evento, 'message.is_echo', false) || $emisor === $cuenta->ig_id;
@@ -249,7 +338,7 @@ class Instagram
                     continue;
                 }
 
-                $hora = isset($evento['timestamp']) ? (int) floor($evento['timestamp'] / 1000) : now()->timestamp;
+                $hora = isset($evento['timestamp']) ? (int) ($evento['timestamp'] > 1e11 ? floor($evento['timestamp'] / 1000) : $evento['timestamp']) : now()->timestamp;
                 $nombre = $deMi ? null : $this->perfil($dispositivo, $cuenta, $cliente)['nombre'];
                 foreach ($this->guardar($dispositivo->instancia, $jid, $m, $deMi, $hora) as $guardado) {
                     $salida['mensajes'][] = [$dispositivo, $guardado->registro($nombre)];
@@ -314,7 +403,7 @@ class Instagram
 
         $perfil = ['nombre' => null, 'usuario' => null, 'foto' => null];
         try {
-            $r = Http::timeout(10)->get(self::graph()."/{$igsid}", ['fields' => 'name,username,profile_pic', 'access_token' => $cuenta->token]);
+            $r = Http::timeout(10)->get(self::graph($cuenta->unificado)."/{$igsid}", ['fields' => 'name,username,profile_pic', 'access_token' => $cuenta->token]);
             if ($r->successful()) {
                 $usuario = $r->json('username');
                 $perfil = [
@@ -527,8 +616,9 @@ class Instagram
             throw new \RuntimeException('La cuenta de Instagram no está conectada.');
         }
 
-        $r = $this->http($cuenta)->post(self::graph().'/me/messages', $cuerpo);
+        $r = $this->http($cuenta)->post(self::nodo($cuenta).'/messages', $cuerpo);
         if (! $r->successful()) {
+            Log::warning('Instagram: envío rechazado', ['instancia' => $instancia, 'estado' => $r->status(), 'error' => $r->json('error')]);
             // Token vencido o revocado: la cuenta queda desconectada hasta que la vuelvan a conectar.
             if ((int) $r->json('error.code') === 190) {
                 $cuenta->dispositivo?->update(['estado_conexion' => 'close']);

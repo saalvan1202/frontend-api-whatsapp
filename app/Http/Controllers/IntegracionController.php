@@ -108,6 +108,10 @@ class IntegracionController extends Controller
     {
         $esperado = $request->session()->pull('instagram_oauth_state');
 
+        // Meta explica el fallo en error_message (configuración) o error_description (la persona canceló).
+        if ($detalle = $request->query('error_message')) {
+            return redirect()->route('integraciones')->withErrors(['error' => 'Meta no permitió conectar: '.Str::limit((string) $detalle, 300)]);
+        }
         if ($request->query('error')) {
             return redirect()->route('integraciones')->withErrors(['error' => 'No se conectó Instagram: se canceló el permiso.']);
         }
@@ -117,7 +121,7 @@ class IntegracionController extends Controller
 
         try {
             // Instagram agrega "#_" al final del código.
-            $dispositivo = $this->instagram->conectar(Auth::user()->cuentaId(), Auth::id(), Str::before((string) $request->query('code'), '#'));
+            $dispositivos = $this->instagram->conectar(Auth::user()->cuentaId(), Auth::id(), Str::before((string) $request->query('code'), '#'));
         } catch (\Throwable $e) {
             report($e);
 
@@ -125,7 +129,7 @@ class IntegracionController extends Controller
         }
         Cache::forget('dashboard:'.Auth::id());
 
-        return redirect()->route('integraciones')->with('message', "Instagram {$dispositivo->nombre_perfil} conectado. Sus mensajes directos llegan al Chat.");
+        return redirect()->route('integraciones')->with('message', 'Instagram '.collect($dispositivos)->pluck('nombre_perfil')->join(', ', ' y ').' conectado. Sus mensajes directos llegan al Chat.');
     }
 
     public function desconectarInstagram(string $instancia)

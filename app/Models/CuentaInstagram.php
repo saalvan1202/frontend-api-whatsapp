@@ -10,13 +10,14 @@ class CuentaInstagram extends Model
 {
     protected $table = 'cuentas_instagram';
 
-    protected $fillable = ['id_dispositivo', 'ig_id', 'usuario', 'token', 'token_expira_en', 'conectado_por'];
+    protected $fillable = ['id_dispositivo', 'ig_id', 'usuario', 'token', 'token_expira_en', 'unificado', 'conectado_por'];
 
     protected $hidden = ['token'];
 
     protected $casts = [
         'token' => 'encrypted',
         'token_expira_en' => 'datetime',
+        'unificado' => 'boolean',
     ];
 
     public function dispositivo(): BelongsTo
