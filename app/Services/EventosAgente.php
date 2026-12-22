@@ -41,7 +41,7 @@ class EventosAgente
         if (! $evento->inicio($fecha)->isFuture()) {
             return ['ok' => false, 'mensaje' => "El {$evento->nombre} de ese día ya empezó o ya pasó."];
         }
-        if ($evento->inicio($fecha)->gt(CarbonImmutable::now()->addDays(self::DIAS_ADELANTE))) {
+        if (! $evento->fecha && $evento->inicio($fecha)->gt(CarbonImmutable::now()->addDays(self::DIAS_ADELANTE))) {
             return ['ok' => false, 'mensaje' => 'Solo se puede inscribir hasta '.self::DIAS_ADELANTE.' días antes.'];
         }
         if ($nombre === '') {
@@ -162,10 +162,10 @@ class EventosAgente
             ->get();
     }
 
-    /** Texto para el prompt: eventos activos con sus próximas fechas y cupos. */
-    public function paraPrompt(AgenteCuenta $agente, ?Contacto $contacto = null): string
+    /** Texto para el prompt: eventos activos con sus próximas fechas y cupos. El administrador ve también los desactivados. */
+    public function paraPrompt(AgenteCuenta $agente, ?Contacto $contacto = null, bool $admin = false): string
     {
-        $eventos = $agente->eventos()->where('activo', true)->orderBy('hora')->get();
+        $eventos = $agente->eventos()->when(! $admin, fn ($q) => $q->where('activo', true))->orderBy('hora')->get();
         if ($eventos->isEmpty()) {
             return '';
         }
@@ -177,7 +177,7 @@ class EventosAgente
                 return $f.' ('.self::fechaTexto($f).($libres !== null ? ", {$libres} cupos libres" : '').')';
             })->implode('; ');
 
-            return "- id {$e->id}: {$e->nombre} — {$e->diasTexto()} a las {$e->hora} ({$e->duracion_minutos} min)"
+            return "- id {$e->id}: {$e->nombre}".($e->activo ? '' : ' (DESACTIVADO, los clientes no lo ven)')." — {$e->diasTexto()} a las {$e->hora} ({$e->duracion_minutos} min)"
                 .($e->cupo ? ", cupo {$e->cupo}" : '')
                 .($e->descripcion ? ". {$e->descripcion}" : '')
                 .($e->promocionar ? '. PROMOCIONAR: sí' : '. PROMOCIONAR: no (solo si preguntan)')

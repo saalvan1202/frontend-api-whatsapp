@@ -13,6 +13,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Eventos del agente de la empresa (solo el admin de la cuenta y si la plantilla tiene la capacidad "eventos"):
@@ -33,7 +34,7 @@ class AgenteEventoController extends Controller
     public function update(Request $request, AgenteCuenta $agente, AgenteEvento $evento)
     {
         $this->propio($agente, $evento);
-        $evento->update($this->validar($request));
+        $evento->update($this->validar($request, $evento));
 
         return back()->with('message', 'Evento actualizado.');
     }
@@ -165,34 +166,27 @@ class AgenteEventoController extends Controller
         }
     }
 
-    private function validar(Request $request): array
+    private function validar(Request $request, ?AgenteEvento $evento = null): array
     {
         $data = $request->validate([
-            'nombre' => 'required|string|max:120',
-            'descripcion' => 'nullable|string|max:1000',
-            'dias' => 'required|array|min:1',
-            'dias.*' => 'integer|between:1,7',
-            'hora' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
-            'duracion_minutos' => 'required|integer|min:5|max:600',
-            'cupo' => 'nullable|integer|min:1|max:10000',
-            'promocionar' => 'boolean',
-            'activo' => 'boolean',
+            ...AgenteEvento::reglas(),
             'recordatorio.activo' => 'boolean',
             'recordatorio.minutos_antes' => 'nullable|integer|min:5|max:1440',
             'recordatorio.destinatarios' => ['nullable', Rule::in(['inscritos', 'habituales', 'ambos'])],
             'recordatorio.texto' => 'nullable|string|max:1000',
-        ], ['hora.regex' => 'Usa el formato HH:MM (ej: 09:00).', 'dias.required' => 'Elige al menos un día.']);
+        ], ['hora.regex' => 'Usa el formato HH:MM (ej: 09:00).', 'dias.required_without' => 'Elige al menos un día.']);
 
-        $data['dias'] = array_values(array_unique(array_map('intval', $data['dias'])));
-        sort($data['dias']);
+        $data = AgenteEvento::normalizar($data);
+        // Una fecha nueva debe ser futura (editar otra cosa de un evento que ya pasó sí se puede).
+        if ($data['fecha'] && $data['fecha'] !== $evento?->fecha?->toDateString() && ! (new AgenteEvento($data))->inicio($data['fecha'])->isFuture()) {
+            throw ValidationException::withMessages(['fecha' => 'Esa fecha y hora ya pasaron.']);
+        }
         $data['recordatorio'] = [
             'activo' => (bool) ($data['recordatorio']['activo'] ?? false),
             'minutos_antes' => (int) ($data['recordatorio']['minutos_antes'] ?? 60),
             'destinatarios' => $data['recordatorio']['destinatarios'] ?? 'ambos',
             'texto' => trim((string) ($data['recordatorio']['texto'] ?? '')),
         ];
-        $data['promocionar'] = (bool) ($data['promocionar'] ?? true);
-        $data['activo'] = (bool) ($data['activo'] ?? true);
 
         return $data;
     }

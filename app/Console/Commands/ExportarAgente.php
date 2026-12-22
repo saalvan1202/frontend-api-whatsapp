@@ -31,7 +31,7 @@ class ExportarAgente extends Command
             'plantilla' => $p->only(['nombre', 'descripcion', 'instrucciones', 'campos', 'capacidades', 'activo']),
             'copia' => $copia->only(['nombre', 'tono', 'tono_detalle', 'datos', 'instrucciones', 'pausa_minutos', 'mensaje_derivar',
                 'espera_segundos', 'dividir_mensajes', 'admins', 'habituales_minimo']),
-            'eventos' => $copia->eventos->map(fn ($e) => $e->only(['nombre', 'descripcion', 'dias', 'hora', 'duracion_minutos', 'cupo', 'promocionar', 'activo', 'recordatorio']))->all(),
+            'eventos' => $copia->eventos->map(fn ($e) => $e->only(['nombre', 'descripcion', 'dias', 'hora', 'duracion_minutos', 'cupo', 'promocionar', 'activo', 'recordatorio']) + ['fecha' => $e->fecha?->toDateString()])->all(),
         ];
 
         file_put_contents($this->argument('archivo'), json_encode($datos, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));

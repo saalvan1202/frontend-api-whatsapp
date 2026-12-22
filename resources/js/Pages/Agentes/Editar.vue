@@ -27,6 +27,7 @@ const props = defineProps({
     limites: { type: Object, default: () => ({}) },
     eventos: { type: Array, default: () => [] },
     recordatorios: { type: Array, default: () => [] },
+    cambios: { type: Array, default: () => [] },
     textoRecordatorio: { type: String, default: '' },
 });
 
@@ -379,8 +380,9 @@ onBeforeUnmount(() => clearTimeout(temporizador));
                     <section v-if="puedeAdmin || puedeEventos" class="rounded-2xl border border-border bg-card p-5 shadow-soft">
                         <h3 class="font-medium text-ink">{{ puedeAdmin ? 'Administradores del bot' : 'Habituales' }}</h3>
                         <p v-if="puedeAdmin" class="text-sm text-ink/60">
-                            Desde estos números puedes escribirle al bot por WhatsApp para consultar inscritos y habituales,
-                            o pedirle que envíe recordatorios («mándales un recordatorio a las 8:30»). Siempre te pedirá confirmar antes de enviar.
+                            Desde estos números puedes escribirle al bot por WhatsApp para cambiar los datos de tu negocio
+                            («cambia la dirección a…», «agrega esta oferta…»)<template v-if="puedeEventos">, crear o editar eventos, consultar inscritos y
+                            pedirle que envíe recordatorios («mándales un recordatorio a las 8:30»)</template>. Siempre te pedirá confirmar antes de guardar o enviar.
                         </p>
                         <div v-if="puedeAdmin" class="mt-3 space-y-2">
                             <div v-for="(_, i) in form.admins" :key="i" class="flex items-center gap-2">
@@ -390,6 +392,19 @@ onBeforeUnmount(() => clearTimeout(temporizador));
                             <button v-if="form.admins.length < 10" type="button" class="text-sm text-vino hover:underline" @click="form.admins.push('')">+ Agregar número</button>
                             <InputError :message="form.errors.admins || Object.entries(form.errors).find(([k]) => k.startsWith('admins.'))?.[1]" />
                         </div>
+                        <details v-if="cambios.length" class="mt-4 rounded-xl border border-border p-3">
+                            <summary class="cursor-pointer text-sm text-ink">Cambios hechos por WhatsApp ({{ cambios.length }})</summary>
+                            <ul class="mt-3 max-h-80 space-y-3 overflow-y-auto">
+                                <li v-for="c in cambios" :key="c.id" class="border-t border-border pt-3 text-sm first:border-0 first:pt-0">
+                                    <p class="text-ink">{{ c.tipo === 'evento' ? 'Evento: ' : '' }}{{ c.que }}</p>
+                                    <p class="text-xs text-ink/55">{{ new Date(c.fecha).toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' }) }}<template v-if="c.autor"> · {{ c.autor }}</template></p>
+                                    <div class="mt-1 grid gap-2 text-xs sm:grid-cols-2">
+                                        <p class="whitespace-pre-line rounded-lg bg-surface p-2 text-ink/60"><span class="block font-medium">Antes</span>{{ c.antes || '(vacío)' }}</p>
+                                        <p class="whitespace-pre-line rounded-lg bg-surface p-2 text-ink/80"><span class="block font-medium">Ahora</span>{{ c.despues || '(vacío)' }}</p>
+                                    </div>
+                                </li>
+                            </ul>
+                        </details>
                         <div v-if="puedeEventos" class="mt-4 max-w-xs">
                             <InputLabel for="habituales" value="Es habitual quien vino al menos" />
                             <select id="habituales" v-model.number="form.habituales_minimo" :class="campoClase" class="mt-1">

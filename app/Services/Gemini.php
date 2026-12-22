@@ -200,7 +200,7 @@ TXT;
             $propiedades['acciones'] = $acciones;
         }
 
-        $json = $this->generar($sistema, $contenidos, $propiedades, 0.5, 2048);
+        $json = $this->generar($sistema, $contenidos, $propiedades, 0.5, $acciones ? 4096 : 2048);
         if (isset($json['error'])) {
             return $json;
         }
